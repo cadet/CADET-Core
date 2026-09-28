@@ -268,10 +268,20 @@ namespace cadet
 			}
 
 			template <typename MatrixType>
-			void assembleTimeDerivativeSystem(MatrixType& mat, const Indexer& idxr, const SimulationTime& simTime,
+			void assembleTimeDerivativeSystem(MatrixType& mat, const Indexer& idxr, const SimulationTime& simTime, double const* vecStateY,
 				double* const rhs, bool withFluxTimeDerivative, util::ThreadLocalStorage& threadLocalMem);
 			template <typename RowIteratorType>
 			void addTimeDerivativeToJacobianNode(RowIteratorType& jac, const Indexer& idxr, double alpha, double invBetaP) const;
+			void addConservedMoietyTimeDerivativeToJacobianNode(linalg::BandedEigenSparseRowIterator& jac, const Indexer& idxr, double alpha, double invBeta) const;
+			unsigned int jacobianLowerBandwidth() const CADET_NOEXCEPT;
+			unsigned int jacobianUpperBandwidth() const CADET_NOEXCEPT;
+			void resizeConservedMoietyJacobianBuffer();
+
+			void consistentInitialLiquidEquilibrium(const SimulationTime& simTime, double* const vecStateY, double errorTol, util::ThreadLocalStorage& threadLocalMem);
+			void consistentInitialBindingEquilibrium(const SimulationTime& simTime, double* const vecStateY, double errorTol, util::ThreadLocalStorage& threadLocalMem);
+			void consistentInitialLiquidBindingEquilibrium(const SimulationTime& simTime, double* const vecStateY, double errorTol, util::ThreadLocalStorage& threadLocalMem);
+			void consistentInitialLiquidEquilibriumSensitivity(const SimulationTime& simTime, double const* vecStateY, double* const vecSensY, active const* adRes, unsigned int param, util::ThreadLocalStorage& threadLocalMem);
+			void consistentInitialLiquidBindingEquilibriumSensitivity(const SimulationTime& simTime, double const* vecStateY, double* const vecSensY, active const* adRes, unsigned int param, util::ThreadLocalStorage& threadLocalMem);
 
 #ifdef CADET_CHECK_ANALYTIC_JACOBIAN
 			void checkAnalyticJacobianAgainstAd(active const* const adRes, unsigned int adDirOffset);
@@ -360,6 +370,9 @@ namespace cadet
 			std::vector<active> _initCs; //!< Solid phase initial conditions
 			std::vector<double> _initState; //!< Initial conditions for state vector if given
 			std::vector<double> _initStateDot; //!< Initial conditions for time derivative
+			std::vector<double> _initQsBoundDelta; //!< Initial minus consistent quasi-stationary bound totals per node and component
+			std::vector<Eigen::Triplet<double>> _cMJacobianEntries; //!< Reusable scratch for in-place Jacobian transformations
+			std::vector<double> _cMVectorEntries; //!< Reusable scratch for conserved-moiety vector transformations
 
 			BENCH_TIMER(_timerResidual)
 				BENCH_TIMER(_timerResidualPar)
@@ -497,6 +510,10 @@ namespace cadet
 				_convDispOp.convDispJacPattern(tripletList);
 
 				bindingAndReactionPattern(tripletList, has_reaction);
+
+				const auto& cm = _reaction.conservedMoieties("liquid");
+				if (cm.isEnabled() && (cm.numEquilibriumReactions() > 0))
+					cm.addPatternToBlocks(tripletList, _disc.nComp, 0, _disc.nPoints, Indexer(_disc).strideColNode(), 0, mat.cols());
 
 				if (stateDer)
 					stateDerPattern(tripletList); // only adds [ d convDisp / d q_t ] because main diagonal is already included !
