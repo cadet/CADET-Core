@@ -25,7 +25,7 @@ The input group for parameters of single reactions is given by `phase_reaction_Y
 ## Reaction dynamics
 
 Every single phase reaction model accepts the following optional field in its input group, which selects whether a reaction is integrated in time or treated as being in rapid equilibrium.
-A rapid-equilibrium reaction is not integrated in time; its rate is fixed by the condition that the net flux vanishes, and the balance equations of the participating components are reformulated in terms of conserved moieties.
+A rapid-equilibrium reaction is not integrated in time; its rate is fixed by the condition that the net flux vanishes, and the balance equations of the participating components are reformulated in terms of conserved moieties, see {ref}`rapid-equilibrium-reactions`.
 
 `IS_KINETIC`
 
@@ -41,6 +41,7 @@ A rapid-equilibrium reaction is not integrated in time; its rate is fixed by the
   ```
 
 Rapid equilibrium is only available in the liquid phase, and only for unit operations that implement the reformulation.
+It is not planned for the specialized FV unit operations (`FV_ARROW_HEAD_OPTIMIZATION` = `1`).
 Any other combination is rejected with an error.
 Note that rapid-equilibrium reactions change the initial state: consistent initialization projects the configured initial values onto the equilibrium manifold.
 

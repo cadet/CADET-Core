@@ -64,6 +64,18 @@ For information on model equations, refer to {ref}`mass-action-law-model`.
     - **Length:** $\texttt{NVAR} \cdot \texttt{NREACT}$
   ```
 
+`IS_KINETIC`
+
+: Selects kinetic or quasi-stationary reaction mode: 1 = kinetic, 0 =
+  quasi-stationary.
+
+  ```{list-table}
+
+  * - **Type:** int
+    - **Range:** $\{0,1\}$
+    - **Length:** $\texttt{NREACT}$
+  ```
+
 ## CADET Python Interface Example
 
 This example shows the configuration of one mass-action-law reaction system.

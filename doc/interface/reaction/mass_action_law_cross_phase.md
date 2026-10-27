@@ -149,6 +149,18 @@ For information on model equations, refer to {ref}`mass-action-law-model-cross-p
     - **Length:** $\texttt{NCOMP} \cdot \texttt{NREACT}$
   ```
 
+`IS_KINETIC`
+
+: Selects kinetic or quasi-stationary reaction mode: 1 = kinetic, 0 =
+  quasi-stationary.
+
+  ```{list-table}
+
+  * - **Type:** int
+    - **Range:** $\{0,1\}$
+    - **Length:** $\texttt{NREACT}$
+  ```
+
 ## Examples
 
 Cross-phase reactions couple the particle liquid and the particle solid phase, so they are
