@@ -2628,6 +2628,11 @@ namespace column
 			CHECK(rd.exists("IDAS_FIRST_INTEGRATION_STEP_SIZE"));
 			CHECK(rd.exists("IDAS_INTEGRATION_STEP_SIZE"));
 
+			// The counters are totals over all sections (IDAS is reinitialized at section transitions)
+			const std::vector<int> cumSteps = rd.vector<int>("IDAS_KUMULATIVE_NTIMESTEPS");
+			CHECK(std::is_sorted(cumSteps.begin(), cumSteps.end()));
+			CHECK(rd.scalar<int>("IDAS_NTIMESTEPS") == cumSteps.back());
+
 			rd.popGroup();
 		}
 

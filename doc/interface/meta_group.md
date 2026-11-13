@@ -66,7 +66,7 @@ In the following, `NSOLUTIONTIMES` denotes the number of time points at which th
 
 `IDAS_NTIMESTEPS`
 
-: Number of time steps taken by the IDAS time integrator
+: Total number of time steps taken by the IDAS time integrator over all sections
 
   ```{list-table}
 
