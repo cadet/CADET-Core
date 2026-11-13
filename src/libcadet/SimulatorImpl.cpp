@@ -478,7 +478,7 @@ namespace cadet
 		_vecStateYdot(nullptr), _vecFwdYs(nullptr), _vecFwdYsDot(nullptr), _numFwdSensVecs(0),
 		_relTolS(1.0e-9), _absTol(1, 1.0e-12), _relTol(1.0e-9), _initStepSize(1, 1.0e-6), _maxSteps(10000), _maxStepSize(0.0),
 		_nThreads(0), _modifiedNewton(false), _sensErrorTestEnabled(true), _maxNewtonIter(4), _maxErrorTestFail(10), _maxConvTestFail(10),
-		_maxNewtonIterSens(4), _curSec(0), _skipConsistencyStateY(false), _skipConsistencySensitivity(false),
+		_maxNewtonIterSens(4), _curSec(0), _idasStatsOffset{0, 0, 0, 0}, _skipConsistencyStateY(false), _skipConsistencySensitivity(false),
 		_consistentInitMode(ConsistentInitialization::Full), _consistentInitModeSens(ConsistentInitialization::Full),
 		_vecADres(nullptr), _vecADy(nullptr), _lastIntTime(0.0), _notification(nullptr), _stoppedByCallback(false), _linearSolver(nullptr),
 		_sunctx(nullptr), _linSolverType(solver), _nonLinCoeff(0.33), _alpha(-1)
@@ -1316,6 +1316,8 @@ namespace cadet
 
 		double curT = static_cast<double>(_sectionTimes[0]);
 		_curSec = 0;
+		std::fill_n(_idasStatsOffset, 4, 0l);
+		bool firstReInit = true;
 		const double tEnd = writeAtUserTimes ? _solutionTimes.back() : static_cast<double>(_sectionTimes.back());
 		while (curT < tEnd)
 		{
@@ -1459,6 +1461,21 @@ namespace cadet
 					return;
 				}
 			}
+
+			// IDAReInit resets the counters of IDAS, keep those of the preceding sections
+			if (!firstReInit)
+			{
+				long int nsteps = 0, nrevals = 0, nlinsetups = 0, netfails = 0;
+				IDAGetNumSteps(_idaMemBlock, &nsteps);
+				IDAGetNumResEvals(_idaMemBlock, &nrevals);
+				IDAGetNumLinSolvSetups(_idaMemBlock, &nlinsetups);
+				IDAGetNumErrTestFails(_idaMemBlock, &netfails);
+				_idasStatsOffset[0] += nsteps;
+				_idasStatsOffset[1] += nrevals;
+				_idasStatsOffset[2] += nlinsetups;
+				_idasStatsOffset[3] += netfails;
+			}
+			firstReInit = false;
 
 			// IDAS Step 5.2: Re-initialization of the solver
 			IDAReInit(_idaMemBlock, startTime, _vecStateY, _vecStateYdot);
@@ -2014,10 +2031,11 @@ namespace cadet
 			&idasMeta.kcur, &idasMeta.hinused, &idasMeta.hlast,
 			&idasMeta.hcur, &idasMeta.tcur);
 
-		idasMeta.nsteps = static_cast<unsigned long>(nsteps);
-		idasMeta.nrevals = static_cast<unsigned long>(nrevals);
-		idasMeta.nlinsetups = static_cast<unsigned long>(nlinsetups);
-		idasMeta.netfails = static_cast<unsigned long>(netfails);
+		// Totals over all sections of the current integration
+		idasMeta.nsteps = static_cast<int>(_idasStatsOffset[0] + nsteps);
+		idasMeta.nrevals = static_cast<int>(_idasStatsOffset[1] + nrevals);
+		idasMeta.nlinsetups = static_cast<int>(_idasStatsOffset[2] + nlinsetups);
+		idasMeta.netfails = static_cast<int>(_idasStatsOffset[3] + netfails);
 
 		_solRecorder->integratorMetaData(idasMeta);
 

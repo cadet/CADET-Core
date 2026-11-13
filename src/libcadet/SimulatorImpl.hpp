@@ -306,6 +306,7 @@ protected:
 	unsigned int _maxNewtonIterSens; //!< Maximum number of Newton iterations for forward sensitivity systems
 
 	SectionIdx _curSec; //!< Index of the current section
+	long int _idasStatsOffset[4]; //!< IDAS counters (steps, residual calls, linear setups, error test failures) of the preceding sections, which IDAReInit resets
 
 	bool _skipConsistencyStateY; //!< Flag that determines whether the consistent initialization is skipped
 	bool _skipConsistencySensitivity; //!< Flag that determines whether the consistent initialization of the sensitivity systems is skipped
