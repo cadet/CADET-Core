@@ -307,6 +307,7 @@ protected:
 
 	SectionIdx _curSec; //!< Index of the current section
 	long int _idasStatsOffset[4]; //!< IDAS counters (steps, residual calls, linear setups, error test failures) of the preceding sections, which IDAReInit resets
+	long int _nLinSolverSetups; //!< Number of times the Jacobian was recomputed and refactorized, counted here because IDAS cannot: CADET attaches a matrix-free linear solver with no preconditioner, so idaLsInitialize() sets ida_lsetup to NULL and IDAS never increments its own counter
 
 	bool _skipConsistencyStateY; //!< Flag that determines whether the consistent initialization is skipped
 	bool _skipConsistencySensitivity; //!< Flag that determines whether the consistent initialization of the sensitivity systems is skipped

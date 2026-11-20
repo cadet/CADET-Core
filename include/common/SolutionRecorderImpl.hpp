@@ -1555,7 +1555,7 @@ protected:
 	unsigned int _nIDASTimeSteps; // number of steps taken by IDAS at the end of simulation
 	std::vector<int> _nsteps; // cumulative number of steps taken by IDAS
 	std::vector<int> _nrevals; // number of calls to the user’s residual evaluation function
-	std::vector<int> _nlinsetups; // cumulative number of calls made to the linear solver’s setup function
+	std::vector<int> _nlinsetups; // cumulative number of times the Jacobian was recomputed and refactorized (CADET counts these itself; IDAS cannot, see Simulator::writeSolution)
 	std::vector<int> _netfails; // cumulative number of local error test failures that have occurred
 	std::vector<int> _klast; // integration method order used during the last internal step
 	std::vector<double> _hinused; // value of the integration step size used on the first step

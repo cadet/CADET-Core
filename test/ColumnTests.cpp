@@ -2633,6 +2633,21 @@ namespace column
 			CHECK(std::is_sorted(cumSteps.begin(), cumSteps.end()));
 			CHECK(rd.scalar<int>("IDAS_NTIMESTEPS") == cumSteps.back());
 
+			// IDAS cannot count the linear solver setups for us: CADET attaches a matrix-free linear
+			// solver without a preconditioner, so idaLsInitialize() sets ida_lsetup to NULL,
+			// idaNlsLSetup() is never called and ida_nsetups stays zero for the whole integration.
+			// The counter used to report that zero. CADET now counts its own Jacobian factorizations,
+			// so the sequence has to be nondecreasing and has to actually grow.
+			const std::vector<int> cumSetups = rd.vector<int>("IDAS_N_LINSOLVER_SETUP_CALLS");
+			CHECK(std::is_sorted(cumSetups.begin(), cumSetups.end()));
+			CHECK(cumSetups.back() > 0);
+
+			// Every setup belongs to a linear solve, and every linear solve evaluates the residual,
+			// so the setups can never outnumber the residual calls
+			const std::vector<int> cumRes = rd.vector<int>("IDAS_N_RESIDUAL_CALLS");
+			CHECK(std::is_sorted(cumRes.begin(), cumRes.end()));
+			CHECK(cumSetups.back() <= cumRes.back());
+
 			rd.popGroup();
 		}
 

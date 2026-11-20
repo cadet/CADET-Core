@@ -426,7 +426,14 @@ namespace cadet
 				sim->_model->jacobian(cadet::SimulationTime{ t, secIdx }, cadet::ConstSimulationState{ NVEC_DATA(y), NVEC_DATA(yDot) }, NVEC_DATA(res),
 					cadet::AdJacobianParams{ sim->_vecADres, sim->_vecADy, sim->numSensitivityAdDirections() });
 				sim->_alpha = alpha;
+				++sim->_nLinSolverSetups;
 			}
+		}
+		else
+		{
+			// Full Newton: linearSolve() below assembles and factorizes the system matrix on every call,
+			// so every solve is also a setup
+			++sim->_nLinSolverSetups;
 		}
 
 
@@ -478,7 +485,7 @@ namespace cadet
 		_vecStateYdot(nullptr), _vecFwdYs(nullptr), _vecFwdYsDot(nullptr), _numFwdSensVecs(0),
 		_relTolS(1.0e-9), _absTol(1, 1.0e-12), _relTol(1.0e-9), _initStepSize(1, 1.0e-6), _maxSteps(10000), _maxStepSize(0.0),
 		_nThreads(0), _modifiedNewton(false), _sensErrorTestEnabled(true), _maxNewtonIter(4), _maxErrorTestFail(10), _maxConvTestFail(10),
-		_maxNewtonIterSens(4), _curSec(0), _idasStatsOffset{0, 0, 0, 0}, _skipConsistencyStateY(false), _skipConsistencySensitivity(false),
+		_maxNewtonIterSens(4), _curSec(0), _idasStatsOffset{0, 0, 0, 0}, _nLinSolverSetups(0), _skipConsistencyStateY(false), _skipConsistencySensitivity(false),
 		_consistentInitMode(ConsistentInitialization::Full), _consistentInitModeSens(ConsistentInitialization::Full),
 		_vecADres(nullptr), _vecADy(nullptr), _lastIntTime(0.0), _notification(nullptr), _stoppedByCallback(false), _linearSolver(nullptr),
 		_sunctx(nullptr), _linSolverType(solver), _nonLinCoeff(0.33), _alpha(-1)
@@ -1317,6 +1324,7 @@ namespace cadet
 		double curT = static_cast<double>(_sectionTimes[0]);
 		_curSec = 0;
 		std::fill_n(_idasStatsOffset, 4, 0l);
+		_nLinSolverSetups = 0;
 		bool firstReInit = true;
 		const double tEnd = writeAtUserTimes ? _solutionTimes.back() : static_cast<double>(_sectionTimes.back());
 		while (curT < tEnd)
@@ -1465,15 +1473,15 @@ namespace cadet
 			// IDAReInit resets the counters of IDAS, keep those of the preceding sections
 			if (!firstReInit)
 			{
-				long int nsteps = 0, nrevals = 0, nlinsetups = 0, netfails = 0;
+				long int nsteps = 0, nrevals = 0, netfails = 0;
 				IDAGetNumSteps(_idaMemBlock, &nsteps);
 				IDAGetNumResEvals(_idaMemBlock, &nrevals);
-				IDAGetNumLinSolvSetups(_idaMemBlock, &nlinsetups);
 				IDAGetNumErrTestFails(_idaMemBlock, &netfails);
 				_idasStatsOffset[0] += nsteps;
 				_idasStatsOffset[1] += nrevals;
-				_idasStatsOffset[2] += nlinsetups;
 				_idasStatsOffset[3] += netfails;
+				// _idasStatsOffset[2] is unused: the linear solver setups are counted in
+				// _nLinSolverSetups, which IDAReInit() does not touch. See below.
 			}
 			firstReInit = false;
 
@@ -2031,10 +2039,13 @@ namespace cadet
 			&idasMeta.kcur, &idasMeta.hinused, &idasMeta.hlast,
 			&idasMeta.hcur, &idasMeta.tcur);
 
-		// Totals over all sections of the current integration
+		// Totals over all sections of the current integration.
+		// IDAS cannot report the linear solver setups: CADET attaches a matrix-free linear solver with
+		// no preconditioner, so idaLsInitialize() sets ida_lsetup to NULL, idaNlsLSetup() is never called
+		// and ida_nsetups stays zero for the whole integration. Report the setups CADET performs itself.
 		idasMeta.nsteps = static_cast<int>(_idasStatsOffset[0] + nsteps);
 		idasMeta.nrevals = static_cast<int>(_idasStatsOffset[1] + nrevals);
-		idasMeta.nlinsetups = static_cast<int>(_idasStatsOffset[2] + nlinsetups);
+		idasMeta.nlinsetups = static_cast<int>(_nLinSolverSetups);
 		idasMeta.netfails = static_cast<int>(_idasStatsOffset[3] + netfails);
 
 		_solRecorder->integratorMetaData(idasMeta);
