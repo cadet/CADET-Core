@@ -298,7 +298,7 @@ VectorXd evalLagrangeBasis(const int j, const VectorXd baseNodes, const VectorXd
 }
 /**
  * @brief calculates the Gauss quadrature mass matrix for LGL interpolation polynomial on LG points
- * @detail exact integration of polynomials up to order 2N - 1
+ * @details exact integration of polynomials up to order 2N - 1
  * @param [in] LGLnodes Legendre Gauss Lobatto nodes
  * @param [in] nLGNodes number of Gauss quadrature nodes
  */
@@ -433,7 +433,7 @@ MatrixXd legVandermondeMatrix(const unsigned int polyDeg, const VectorXd nodes)
 }
 /**
  * @brief calculates the inverse mass matrix via transformation to orthonormal Jacobi (modal) basis
- * @detail the mass matrix used to compute integrals of the form \int_E \ell_i(\xi) \ell_j(\xi) (1 - \xi)^\alpha (1 + \xi)^\beta d\xi
+ * @details the mass matrix used to compute integrals of the form \int_E \ell_i(\xi) \ell_j(\xi) (1 - \xi)^\alpha (1 + \xi)^\beta d\xi
  * @param [in] polyDeg polynomial degree
  * @param [in] nodes polynomial interpolation nodes
  * @param [in] alpha Jacobi polynomial coefficient
@@ -445,7 +445,7 @@ Eigen::MatrixXd invMMatrix(const unsigned int polyDeg, const Eigen::VectorXd nod
 }
 /**
  * @brief calculates the mass matrix via transformation to orthonormal Jacobi (modal) basis
- * @detail mass matrix used to compute integrals of the form \int_E \ell_i(\xi) \ell_j(\xi) (1 - \xi)^\alpha (1 + \xi)^\beta d\xi
+ * @details mass matrix used to compute integrals of the form \int_E \ell_i(\xi) \ell_j(\xi) (1 - \xi)^\alpha (1 + \xi)^\beta d\xi
  * @param [in] polyDeg polynomial degree
  * @param [in] nodes polynomial interpolation nodes
  */
@@ -484,7 +484,7 @@ MatrixXd secondOrderStiffnessMatrix(const unsigned int polyDeg, const double alp
 }
 /**
  * @brief calculates the stiffness matrix via transformation to orthonormal Jacobi (modal) basis
- * @detail exact integration for integrals of the form \int_E \ell_i(\xi) \ell_j(\xi) (1 - \xi)^\alpha (1 + \xi)^\beta d\xi
+ * @details exact integration for integrals of the form \int_E \ell_i(\xi) \ell_j(\xi) (1 - \xi)^\alpha (1 + \xi)^\beta d\xi
  * @param [in] polyDeg polynomial degree
  * @param [in] nodes polynomial interpolation nodes
  * @param [in] alpha Jacobi polynomial coefficient
@@ -496,7 +496,7 @@ Eigen::MatrixXd stiffnessMatrix(const unsigned int polyDeg, const Eigen::VectorX
 }
 /**
  * @brief estimates if two double numbers are equal
- * @detail as we consider computational reference elements [-1, 1], the only exceptional cases we have to deal with are near the origin
+ * @details as we consider computational reference elements [-1, 1], the only exceptional cases we have to deal with are near the origin
  */
 bool almostEqual(double a, double b)
 {
@@ -589,7 +589,7 @@ MatrixXd liftingMatrix(const unsigned int size)
 
 /**
  * @brief Computes subcell integration matrix A_{ij} = \int_{subcell i} ell_j(x) dx
- * @detail Subcells are defined via LGL weights (partition of [-1,1])
+ * @details Subcells are defined via LGL weights (partition of [-1,1])
  * @param [in] LGLnodes LGL interpolation nodes
  * @param [in] LGLweights corresponding quadrature weights
  * @param [in] nQuad number of quadrature points per subcell (>= polyDeg+1 recommended)
@@ -655,7 +655,7 @@ void writeDGCoordinates(double* coords, const int nElem, const int nNodes, const
 }
 /**
  * @brief evaluates the derivative of the jth Lagrange basis function at given nodes
- * @detail Uses the formula: dL_j/dξ(x) = sum_{m≠j} [1/(ξ_j - ξ_m) * prod_{k≠j,m} (x - ξ_k)/(ξ_j - ξ_k)]
+ * @details Uses the formula: dL_j/dξ(x) = sum_{m≠j} [1/(ξ_j - ξ_m) * prod_{k≠j,m} (x - ξ_k)/(ξ_j - ξ_k)]
  * @param [in] j index of Lagrange basis function
  * @param [in] baseNodes interpolation nodes of Lagrange basis
  * @param [in] evalNodes evaluation nodes in [-1, 1]

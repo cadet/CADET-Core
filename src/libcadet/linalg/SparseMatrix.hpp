@@ -345,7 +345,7 @@ public:
 
 	/**
 	 * @brief Multiplies a row span of this sparse matrix with a vector and subtracts the result from another vector
-	 * @details Computes the matrix vector operation \f$ b - Ax \f$ for the row span [ @p startRow, @pendRow ),
+	 * @details Computes the matrix vector operation \f$ b - Ax \f$ for the row span [ @p startRow, @p endRow ),
 	 *          where \f$ b \f$ is given by @p out, which also receives the result.
 	 *
 	 * @param [in] x Vector to multiply with

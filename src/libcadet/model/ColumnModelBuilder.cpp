@@ -91,7 +91,7 @@ namespace model
 
 	/*
 	 * @brief Selects the stirred tank unit operation and rejects particle type combinations it cannot hold
-	 * @detail One unit operation covers the well mixed vessel with and without particles. Particles in rapid
+	 * @details One unit operation covers the well mixed vessel with and without particles. Particles in rapid
 	 *		   equilibrium with the bulk liquid have no liquid phase of their own, which gives the tank a
 	 *		   different state layout, so they must not be mixed with particle types that have pores.
 	 */
@@ -143,7 +143,7 @@ namespace model
 
 	/*
 	 * @brief Selects the appropriate column unit operation based on the given parameters
-	 * @detail We have different unit operation types based on: numerical discretization, particle model, column geometry and spatial resolution of the column.
+	 * @details We have different unit operation types based on: numerical discretization, particle model, column geometry and spatial resolution of the column.
 	 *		   We have a total of 3 different column geometries (axial, radial, frustum) and 2 different bulk discretization methods (FV, DG) and 3 different particle models (EPM, LRMP, GRM).
 	 *		   Some combinations yield the same unit operation due to various generalizations.
 	 */

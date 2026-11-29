@@ -370,7 +370,7 @@ namespace parts
 		* @brief calculates the volume Integral of the auxiliary equation
 		* @param [in] state state vector
 		* @param [in, out] stateDer state derivative vector
-		* @detail performs matrix-vector multiplication optimized depending on state types and stores the result in stateDer.
+		* @details performs matrix-vector multiplication optimized depending on state types and stores the result in stateDer.
 		*/
 		template<typename StateType, typename ResidualType>
 		void volumeIntegral(Eigen::Map<const Vector<StateType, Dynamic>, 0, InnerStride<Dynamic>>& state, Eigen::Map<Vector<ResidualType, Dynamic>, 0, InnerStride<Dynamic>>& stateDer) {
@@ -499,7 +499,7 @@ namespace parts
 			* @param [in] strideelement_state element stride w.r.t. state
 			* @param [in] strideNode_stateDer node stride w.r.t. stateDer
 			* @param [in] strideelement_stateDer element stride w.r.t. stateDer
-			* @detail calculates stateDer = M^-1 * B * (state - state^*) and exploits LGL sparsity if applied
+			* @details calculates stateDer = M^-1 * B * (state - state^*) and exploits LGL sparsity if applied
 			*/
 		template<typename StateType, typename ResidualType>
 		void surfaceIntegral(const StateType* state, ResidualType* stateDer,
@@ -519,7 +519,7 @@ namespace parts
 		}
 		/**
 			* @brief computes ghost nodes to implement boundary conditions
-			* @detail to implement Danckwert boundary conditions, we only need to set the solid wall BC values for auxiliary variable
+			* @details to implement Danckwert boundary conditions, we only need to set the solid wall BC values for auxiliary variable
 			*/
 		template<typename StateType>
 		void calcBoundaryValues() {
