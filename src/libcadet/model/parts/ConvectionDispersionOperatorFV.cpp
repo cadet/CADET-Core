@@ -398,8 +398,11 @@ void AxialConvectionDispersionOperatorBaseFV::convDispJacPattern(std::vector<T>&
 	const int strideComp = strideColComp();
 	const int blockSize = static_cast<int>(_nCol) * strideCell;
 
-	const int lb = static_cast<int>(jacobianLowerBandwidth());
-	const int ub = static_cast<int>(jacobianUpperBandwidth());
+	// The reconstruction stencil mirrors when the flow direction does, which swaps the two
+	// bandwidths. Their sum is unchanged, so the pattern keeps the width that the number of AD
+	// directions of a bulk row assumes.
+	const int lb = static_cast<int>(forwardFlow() ? jacobianLowerBandwidth() : jacobianUpperBandwidth());
+	const int ub = static_cast<int>(forwardFlow() ? jacobianUpperBandwidth() : jacobianLowerBandwidth());
 
 	for (int cell = 0; cell < static_cast<int>(_nCol); ++cell)
 	{
@@ -1187,8 +1190,11 @@ void RadialConvectionDispersionOperatorBaseFV::convDispJacPattern(std::vector<T>
 	const int strideComp = strideColComp();
 	const int blockSize = static_cast<int>(_nCol) * strideCell;
 
-	const int lb = static_cast<int>(jacobianLowerBandwidth());
-	const int ub = static_cast<int>(jacobianUpperBandwidth());
+	// The reconstruction stencil mirrors when the flow direction does, which swaps the two
+	// bandwidths. Their sum is unchanged, so the pattern keeps the width that the number of AD
+	// directions of a bulk row assumes.
+	const int lb = static_cast<int>(forwardFlow() ? jacobianLowerBandwidth() : jacobianUpperBandwidth());
+	const int ub = static_cast<int>(forwardFlow() ? jacobianUpperBandwidth() : jacobianLowerBandwidth());
 
 	for (int cell = 0; cell < static_cast<int>(_nCol); ++cell)
 	{
@@ -1998,8 +2004,11 @@ void FrustumConvectionDispersionOperatorBaseFV::convDispJacPattern(std::vector<T
 	const int strideComp = strideColComp();
 	const int blockSize = static_cast<int>(_nCol) * strideCell;
 
-	const int lb = static_cast<int>(jacobianLowerBandwidth());
-	const int ub = static_cast<int>(jacobianUpperBandwidth());
+	// The reconstruction stencil mirrors when the flow direction does, which swaps the two
+	// bandwidths. Their sum is unchanged, so the pattern keeps the width that the number of AD
+	// directions of a bulk row assumes.
+	const int lb = static_cast<int>(forwardFlow() ? jacobianLowerBandwidth() : jacobianUpperBandwidth());
+	const int ub = static_cast<int>(forwardFlow() ? jacobianUpperBandwidth() : jacobianLowerBandwidth());
 
 	for (int cell = 0; cell < static_cast<int>(_nCol); ++cell)
 	{
