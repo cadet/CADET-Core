@@ -594,7 +594,7 @@ namespace parts
 
 	/**
 	 * @brief calculates the particle dispersion jacobian Pattern, including entries for the dependence of particle entries on bulk entries through film diffusion boundary condition
-	 * @detail Does NOT add film diffusion entries for the dependence of bulk conc. on particle conc.
+	 * @details Does NOT add film diffusion entries for the dependence of bulk conc. on particle conc.
 	*/
 	void ParticleDiffusionOperatorFV::setParticleJacobianPattern(std::vector<ParticleDiffusionOperatorFV::T>& tripletList, unsigned int offsetPar, unsigned int offsetBulk, unsigned int colNode, unsigned int secIdx, const bulkFilmTransfer& bulkFilm)
 	{
@@ -646,7 +646,7 @@ namespace parts
 	}
 	/**
 	 * @brief adds jacobian entries which have been overwritten by the binding kernel (only use for surface diffusion combined with kinetic binding)
-	 * @detail only adds the entries d RHS_i / d c^s_i, which lie on the diagonal
+	 * @details only adds the entries d RHS_i / d c^s_i, which lie on the diagonal
 	 */
 	int ParticleDiffusionOperatorFV::addSolidDiagonalFVentries(const int secIdx, linalg::BandedEigenSparseRowIterator& jacBase, const int* const reqBinding)
 	{

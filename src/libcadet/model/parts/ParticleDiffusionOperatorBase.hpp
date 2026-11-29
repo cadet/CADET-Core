@@ -147,7 +147,7 @@ namespace parts
 
 		/**
 		 * @brief Number of non-zero Jacobian entries occuring from a single particle of this type
-		 * @detail includes intra-particle entries and film diffusion entries
+		 * @details includes intra-particle entries and film diffusion entries
 		 */
 		virtual unsigned int jacobianNNZperParticle() const = 0;
 		

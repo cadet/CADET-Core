@@ -74,7 +74,7 @@ ParamType mapPhysToRef(const std::vector<ParamType> deltaX, const unsigned int e
 void lglNodesWeights(const unsigned int polyDeg, Eigen::VectorXd& nodes, Eigen::VectorXd& invWeights, bool invertWeights = true);
 /**
  * @brief computes the Chebyshev-Gauss-Lobatto nodes and Clenshaw-Curtis quadrature weights
- * @detail CGL nodes include endpoints +-1: x_j = -cos(pi*j/N), j=0,...,N
+ * @details CGL nodes include endpoints +-1: x_j = -cos(pi*j/N), j=0,...,N
  * @param [in] polyDeg polynomial degree
  * @param [in, out] nodes Chebyshev Gauss Lobatto nodes
  * @param [in, out] invWeights Clenshaw-Curtis quadrature weights
@@ -83,7 +83,7 @@ void lglNodesWeights(const unsigned int polyDeg, Eigen::VectorXd& nodes, Eigen::
 void cglNodesWeights(const unsigned int polyDeg, Eigen::VectorXd& nodes, Eigen::VectorXd& invWeights, bool invertWeights = true);
 /**
  * @brief computes the Chebyshev-Gauss (interior) nodes and quadrature weights
- * @detail CG nodes do not include endpoints: x_j = -cos((2j+1)/(2N+2) * pi), j=0,...,N
+ * @details CG nodes do not include endpoints: x_j = -cos((2j+1)/(2N+2) * pi), j=0,...,N
  * @param [in] polyDeg polynomial degree (N where N+1 is number of points)
  * @param [in, out] nodes Chebyshev Gauss nodes
  * @param [in, out] weights Chebyshev Gauss quadrature weights
@@ -92,7 +92,7 @@ void cglNodesWeights(const unsigned int polyDeg, Eigen::VectorXd& nodes, Eigen::
 void cgNodesWeights(const unsigned int polyDeg, Eigen::VectorXd& nodes, Eigen::VectorXd& weights, bool invertWeights = true);
 /**
  * @brief computes the Legendre-Gauss nodes and quadrature weights
- * @detail Gauss quadrature exactly integrates polynomials up to degree 2N-1 with N points
+ * @details Gauss quadrature exactly integrates polynomials up to degree 2N-1 with N points
  * @param [in] polyDeg polynomial degree (N-1 where N is number of points)
  * @param [in, out] nodes Legendre Gauss nodes
  * @param [in, out] weights Legendre Gauss quadrature weights
@@ -109,7 +109,7 @@ void lgNodesWeights(const unsigned int polyDeg, Eigen::VectorXd& nodes, Eigen::V
 void legendrePolynomialAndDerivative(const int polyDeg, double& leg, double& legDer, const double x);
 /**
  * @brief calculates the Gauss quadrature mass matrix for LGL interpolation polynomial on LG points
- * @detail exact integration of polynomials up to order 2N - 1
+ * @details exact integration of polynomials up to order 2N - 1
  * @param [in] LGLnodes Legendre Gauss Lobatto nodes
  * @param [in] nLGNodes number of Gauss quadrature nodes
  */
@@ -128,7 +128,7 @@ Eigen::VectorXd barycentricWeights(const unsigned int polyDeg, const Eigen::Vect
 Eigen::MatrixXd derivativeMatrix(const unsigned int polyDeg, const Eigen::VectorXd nodes);
 /**
  * @brief calculates the inverse mass matrix via transformation to orthonormal Jacobi (modal) basis
- * @detail the mass matrix used to compute integrals of the form \int_E \ell_i(\xi) \ell_j(\xi) (1 - \xi)^\alpha (1 + \xi)^\beta d\xi
+ * @details the mass matrix used to compute integrals of the form \int_E \ell_i(\xi) \ell_j(\xi) (1 - \xi)^\alpha (1 + \xi)^\beta d\xi
  * @param [in] polyDeg polynomial degree
  * @param [in] nodes polynomial interpolation nodes
  * @param [in] alpha Jacobi polynomial coefficient
@@ -137,14 +137,14 @@ Eigen::MatrixXd derivativeMatrix(const unsigned int polyDeg, const Eigen::Vector
 Eigen::MatrixXd invMMatrix(const unsigned int polyDeg, const Eigen::VectorXd nodes, const double alpha = 0.0, const double beta = 0.0);
 /**
  * @brief calculates the mass matrix via transformation to orthonormal Jacobi (modal) basis
- * @detail mass matrix used to compute integrals of the form \int_E \ell_i(\xi) \ell_j(\xi) (1 - \xi)^\alpha (1 + \xi)^\beta d\xi
+ * @details mass matrix used to compute integrals of the form \int_E \ell_i(\xi) \ell_j(\xi) (1 - \xi)^\alpha (1 + \xi)^\beta d\xi
  * @param [in] polyDeg polynomial degree
  * @param [in] nodes polynomial interpolation nodes
  */
 Eigen::MatrixXd mMatrix(const unsigned int polyDeg, const Eigen::VectorXd nodes, const double alpha, const double beta);
 /**
  * @brief calculates a specific second order nodal stiffness matrix
- * @detail for integrals including terms of the form (1 - \xi)^\alpha (1 + \xi)^\beta. Computation via transformation to the respective Jacobi polynomial
+ * @details for integrals including terms of the form (1 - \xi)^\alpha (1 + \xi)^\beta. Computation via transformation to the respective Jacobi polynomial
  * @param [in] polyDeg polynomial degree
  * @param [in] alpha Jacobi polynomial parameter
  * @param [in] beta Jacobi polynomial parameter
@@ -153,7 +153,7 @@ Eigen::MatrixXd mMatrix(const unsigned int polyDeg, const Eigen::VectorXd nodes,
 Eigen::MatrixXd secondOrderStiffnessMatrix(const unsigned int polyDeg, const double alpha, const double beta, const Eigen::VectorXd nodes);
 /**
  * @brief calculates the stiffness matrix via transformation to orthonormal Jacobi (modal) basis
- * @detail exact integration for integrals of the form \int_E \ell_i(\xi) \ell_j(\xi) (1 - \xi)^\alpha (1 + \xi)^\beta d\xi
+ * @details exact integration for integrals of the form \int_E \ell_i(\xi) \ell_j(\xi) (1 - \xi)^\alpha (1 + \xi)^\beta d\xi
  * @param [in] polyDeg polynomial degree
  * @param [in] nodes polynomial interpolation nodes
  * @param [in] alpha Jacobi polynomial coefficient
@@ -186,7 +186,7 @@ Eigen::MatrixXd liftingMatrix(const unsigned int size);
 Eigen::VectorXd evalLagrangeBasis(const int j, const Eigen::VectorXd baseNodes, const Eigen::VectorXd evalNodes);
 /**
  * @brief Computes subcell integration matrix A_{ij} = \int_{subcell i} ell_j(x) dx
- * @detail Subcells are defined via LGL weights (partition of [-1,1])
+ * @details Subcells are defined via LGL weights (partition of [-1,1])
  * @param [in] LGLnodes LGL interpolation nodes
  * @param [in] LGLweights corresponding quadrature weights
  * @param [in] nQuad number of quadrature points per subcell (>= polyDeg+1 recommended)

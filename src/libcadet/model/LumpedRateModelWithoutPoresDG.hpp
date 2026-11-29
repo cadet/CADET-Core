@@ -432,7 +432,7 @@ namespace cadet
 
 			/**
 			 * @brief sets the sparsity pattern of the static Jacobian
-			 * @detail DG ConvDisp pattern and isotherm pattern. Independent of the isotherm,
+			 * @details DG ConvDisp pattern and isotherm pattern. Independent of the isotherm,
 				all liquid and solid entries at a discrete point are set.
 			 * @param [in] stateDer bool if state derivative pattern should be added (for _jacDisc)
 			 */
@@ -458,7 +458,7 @@ namespace cadet
 
 			/**
 			 * @brief computes the convection dispersion part of the state derivative pattern of the jacobian.
-			 * @detail the main also diagonal belongs to the state derivative pattern but is not set here, so it should be set previously.
+			 * @details the main also diagonal belongs to the state derivative pattern but is not set here, so it should be set previously.
 			 */
 			void stateDerPattern(std::vector<T>& tripletList) {
 
@@ -479,7 +479,7 @@ namespace cadet
 			}
 			/**
 			* @brief sets the sparsity pattern of the isotherm and reaction Jacobian
-			* @detail Independent of the isotherm, all liquid and solid entries (so all entries, the isotherm could theoretically depend on) at a discrete point are set.
+			* @details Independent of the isotherm, all liquid and solid entries (so all entries, the isotherm could theoretically depend on) at a discrete point are set.
 			*/
 			void bindingAndReactionPattern(std::vector<T>& tripletList, bool has_reaction) {
 

@@ -506,7 +506,7 @@ namespace parts
 	
 	/**
 	 * @brief promotes doubles to actives
-	 * @detail promotes consecutive doubles to consecutive actives (with zero gradients) based on input double pointer
+	 * @details promotes consecutive doubles to consecutive actives (with zero gradients) based on input double pointer
 	 */
 	void vectorPromoter(double* state, const unsigned int nVals)
 	{
@@ -902,7 +902,7 @@ namespace parts
 	}
 	/**
 	 * @brief solves the auxiliary system g = d c / d xi
-	 * @detail computes g = Dc - M^-1 B [c - c^*] and stores this in _g_p
+	 * @details computes g = Dc - M^-1 B [c - c^*] and stores this in _g_p
 	*/
 	template<typename StateType>
 	void ParticleDiffusionOperatorDG::solve_auxiliary_DG(Eigen::Map<const Vector<StateType, Dynamic>, 0, InnerStride<>>& conc, unsigned int strideelem, unsigned int strideNode, int comp)
@@ -947,7 +947,7 @@ namespace parts
 
 	/**
 	 * @brief calculates the particle dispersion jacobian Pattern, including entries for the dependence of particle entries on bulk entries through film diffusion boundary condition
-	 * @detail Does NOT add film diffusion entries for the dependence of bulk conc. on particle conc.
+	 * @details Does NOT add film diffusion entries for the dependence of bulk conc. on particle conc.
 	*/
 	void ParticleDiffusionOperatorDG::setParticleJacobianPattern(std::vector<ParticleDiffusionOperatorDG::T>& tripletList, unsigned int offsetPar, unsigned int offsetBulk, unsigned int colNode, unsigned int secIdx, const bulkFilmTransfer& bulkFilm)
 	{
@@ -1429,7 +1429,7 @@ namespace parts
 	}
 	/**
 	 * @brief adds jacobian entries which have been overwritten by the binding kernel (only use for surface diffusion combined with kinetic binding)
-	 * @detail only adds the entries d RHS_i / d c^s_i, which lie on the diagonal
+	 * @details only adds the entries d RHS_i / d c^s_i, which lie on the diagonal
 	 */
 	 int ParticleDiffusionOperatorDG::addSolidDiagonalDGentries(const int secIdx, linalg::BandedEigenSparseRowIterator& jacBase, const int* const reqBinding)
 	 {

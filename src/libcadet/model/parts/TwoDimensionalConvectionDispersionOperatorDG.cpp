@@ -1499,7 +1499,7 @@ typedef Eigen::Triplet<double> T;
 
 /**
  * @brief adds an element block for all components to the system Jacobian
- * @detail the element block has axNNodes * radNNodes rows and arbitrary number of columns
+ * @details the element block has axNNodes * radNNodes rows and arbitrary number of columns
  * @param [in] block to be added
  * @param [in] offRow offset to first considered row
  * @param [in] offColumn column to row offset
@@ -1542,7 +1542,7 @@ void TwoDimensionalConvectionDispersionOperatorDG::addAxElemBlockToJac(const Eig
 }
 /**
  * @brief inserts an element block for all components to the system Jacobian
- * @detail the element block has axNNodes * radNNodes rows and arbitrary number of columns
+ * @details the element block has axNNodes * radNNodes rows and arbitrary number of columns
  * @param [in] block to be added
  * @param [in] jacobian jacobian matrix
  * @param [in] offRow offset to first considered row
@@ -1559,7 +1559,7 @@ void TwoDimensionalConvectionDispersionOperatorDG::insertAxElemBlockToJac(const 
 }
 /**
  * @brief adds an element block for all components to the system Jacobian
- * @detail the element block has axNNodes * radNNodes rows and arbitrary number of columns
+ * @details the element block has axNNodes * radNNodes rows and arbitrary number of columns
  * @param [in] block to be added
  * @param [in] jacobian jacobian matrix
  * @param [in] offRow offset to first considered row
@@ -1576,7 +1576,7 @@ void TwoDimensionalConvectionDispersionOperatorDG::addAxElemBlockToJac(const Eig
 }
 /**
  * @brief adds an element block for all components to the system Jacobian
- * @detail the element block has axNNodes * radNNodes rows and arbitrary number of columns
+ * @details the element block has axNNodes * radNNodes rows and arbitrary number of columns
  * @param [in] block to be added
  * @param [in] jacobian sparsity triplet list
  * @param [in] offRow offset to first considered row
@@ -1594,7 +1594,7 @@ void TwoDimensionalConvectionDispersionOperatorDG::addAxElemBlockToJac(const Eig
 }
 /**
  * @brief adds an element block for all components to the system Jacobian
- * @detail the element block has axNNodes * radNNodes rows and arbitrary number of columns
+ * @details the element block has axNNodes * radNNodes rows and arbitrary number of columns
  * @param [in] block to be added
  * @param [in] offRow offset to first considered row
  * @param [in] nLeftRadElemDep number of left radial elements this block depends on
@@ -1637,7 +1637,7 @@ void TwoDimensionalConvectionDispersionOperatorDG::addRadElemBlockToJac(const Ei
 }
 /**
  * @brief adds an element block for all components to the system Jacobian
- * @detail the element block has axNNodes * radNNodes rows and arbitrary number of columns
+ * @details the element block has axNNodes * radNNodes rows and arbitrary number of columns
  * @param [in] block to be added
  * @param [in] jacobian jacobian matrix times -1.0
  * @param [in] offRow offset to first considered row
@@ -1654,7 +1654,7 @@ void TwoDimensionalConvectionDispersionOperatorDG::addRadElemBlockToJac(const Ei
 }
 /**
  * @brief inserts an element block for all components to the system Jacobian
- * @detail the element block has axNNodes * radNNodes rows and arbitrary number of columns
+ * @details the element block has axNNodes * radNNodes rows and arbitrary number of columns
  * @param [in] block to be added
  * @param [in] jacobian jacobian matrix times -1.0
  * @param [in] offRow offset to first considered row
@@ -1671,7 +1671,7 @@ void TwoDimensionalConvectionDispersionOperatorDG::insertRadElemBlockToJac(const
 }
 /**
  * @brief adds an element block for all components to the system Jacobian
- * @detail the element block has axNNodes * radNNodes rows and arbitrary number of columns
+ * @details the element block has axNNodes * radNNodes rows and arbitrary number of columns
  * @param [in] block to be added
  * @param [in] jacobian sparsity triplet list
  * @param [in] offRow offset to first considered row
@@ -1689,7 +1689,7 @@ void TwoDimensionalConvectionDispersionOperatorDG::addRadElemBlockToJac(const Ei
 }
 /**
  * @brief defines the convection dispersion Jacobian sparsity pattern in a tripletlist
- * @detail additionally sets the bulk reaction pattern. This way, the strides are always the same for the Bulk block
+ * @details additionally sets the bulk reaction pattern. This way, the strides are always the same for the Bulk block
  * @param [in,out] tripletList triplet list with Jacobian entries and row, column positions
  * @param [in] bulkOffset offset to first bulk entry
  */
