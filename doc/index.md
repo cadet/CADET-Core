@@ -98,6 +98,7 @@ modelling/index
 simulation/index
 interface/index
 developer_guide/index
+api_reference
 CADET-Match <https://cadet.github.io/CADET-Match/master/index.html>
 license
 publications

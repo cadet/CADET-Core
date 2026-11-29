@@ -1,0 +1,13 @@
+name: cadet-docs
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - doxygen
+  - sphinx<9
+  - sphinx-sitemap
+  - sphinxcontrib-bibtex
+  - sphinx-multiversion
+  - myst-parser>=5
+  - sphinx-book-theme
+  - breathe

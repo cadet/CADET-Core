@@ -1,12 +1,14 @@
 ## CADET Documentation
 
 
-To build the documentation locally, in the `doc` folder, install sphinx and other dependencies by running
+To build the documentation locally, in the `doc` folder, create the environment with Sphinx, Doxygen and the other dependencies and activate it:
 
 ```
-pip install -r requirements.txt
-
+conda env create -f environment.yml
+conda activate cadet-docs
 ```
+
+The Sphinx build runs Doxygen itself for the C++ API reference and fails if it is not installed.
 
 Then, in the `doc` folder, run:
 

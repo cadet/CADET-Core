@@ -53,7 +53,7 @@ $RECYCLE.BIN/
 *.so
 
 ### Ignore generated documentation and LaTeX aux files ###
-doc/doxy/html
+doc/doxy/
 doc/tex/*.aux
 doc/tex/*.fdb_latexmk
 doc/tex/*.bbl
