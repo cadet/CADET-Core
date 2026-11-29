@@ -530,20 +530,28 @@ namespace cadet
 		template <typename ConvDispOperator>
 		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, const ConstSimulationState& simState, const AdJacobianParams& adJac)
 		{
-			// TODO: reset pattern every time section?
-
 			Indexer idxr(_disc);
 
 			// ConvectionDispersionOperator tells us whether flow direction has changed
-			if (!_convDispOp.notifyDiscontinuousSectionTransition(t, secIdx, _jacInlet) && (secIdx != 0)) {
-				// (re)compute DG Jaconian blocks
-				updateSection(secIdx);
+			const bool flowDirectionChanged = _convDispOp.notifyDiscontinuousSectionTransition(t, secIdx, _jacInlet);
+
+			// The reconstruction stencil mirrors with the flow direction, which swaps the two
+			// bandwidths of the transport Jacobian and moves its pattern. The pattern is therefore
+			// rebuilt for the section that is about to be computed, after the operator has been
+			// told about it, and the sparse solver analyzes the pattern it will be handed.
+			setPattern(_jac, true, _reaction.hasReactions());
+
+			if (!_bandedSolver)
+			{
+				setPattern(_jacDisc, true, _reaction.hasReactions());
+				_linearSolver->analyzePattern(_jacDisc, 0, static_cast<int>(_jacDisc.rows()));
+			}
+
+			// (re)compute DG Jaconian blocks
+			updateSection(secIdx);
+
+			if (!flowDirectionChanged && (secIdx != 0))
 				return;
-			}
-			else {
-				// (re)compute DG Jaconian blocks
-				updateSection(secIdx);
-			}
 
 			prepareADvectors(adJac);
 		}
@@ -595,8 +603,9 @@ namespace cadet
 			// We have different jacobian structure for exact integration and collocation DG scheme, i.e. we need different seed vectors
 			// collocation DG: 2 * N_n * (N_c + N_q) + 1 = total bandwidth (main diagonal entries maximally depend on the next and last N_n liquid phase entries of same component)
 			//    ex. int. DG: 4 * N_n * (N_c + N_q) + 1 = total bandwidth (main diagonal entries maximally depend on the next and last 2*N_n liquid phase entries of same component)
-			const int lowerBandwidth = _convDispOp.jacobianLowerBandwidth();
-			const int upperBandwidth = _convDispOp.jacobianUpperBandwidth();
+			// The operator reports the bandwidths of forward flow, which the reversed flow swaps
+			const int lowerBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianLowerBandwidth() : _convDispOp.jacobianUpperBandwidth();
+			const int upperBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianUpperBandwidth() : _convDispOp.jacobianLowerBandwidth();
 
 			ad::prepareAdVectorSeedsForBandMatrix(adJac.adY + _disc.nComp, adJac.adDirOffset, _jac.rows(), lowerBandwidth, upperBandwidth, lowerBandwidth);
 		}
@@ -612,8 +621,9 @@ namespace cadet
 			Indexer idxr(_disc);
 
 			const active* const adVec = adRes + idxr.offsetC();
-			const int lowerBandwidth = _convDispOp.jacobianLowerBandwidth();
-			const int upperBandwidth = _convDispOp.jacobianUpperBandwidth();
+			// The operator reports the bandwidths of forward flow, which the reversed flow swaps
+			const int lowerBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianLowerBandwidth() : _convDispOp.jacobianUpperBandwidth();
+			const int upperBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianUpperBandwidth() : _convDispOp.jacobianLowerBandwidth();
 
 			int diagDir = lowerBandwidth;
 			const int nRows = _jac.rows();
@@ -636,8 +646,9 @@ namespace cadet
 		{
 			Indexer idxr(_disc);
 
-			const int lowerBandwidth = _convDispOp.jacobianLowerBandwidth();
-			const int upperBandwidth = _convDispOp.jacobianUpperBandwidth();
+			// The operator reports the bandwidths of forward flow, which the reversed flow swaps
+			const int lowerBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianLowerBandwidth() : _convDispOp.jacobianUpperBandwidth();
+			const int upperBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianUpperBandwidth() : _convDispOp.jacobianLowerBandwidth();
 			const int stride = lowerBandwidth + 1 + upperBandwidth;
 
 			const double maxDiff = ad::compareBandedEigenJacobianWithAd(adRes + idxr.offsetC(), adDirOffset, lowerBandwidth, lowerBandwidth, upperBandwidth, 0, _jac.rows(), _jac, 0);
