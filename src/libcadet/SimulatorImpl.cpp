@@ -1164,6 +1164,11 @@ namespace cadet
 			if (sectionTimes[i] > sectionTimes[i + 1])
 				throw InvalidParameterException("The end time of each section must be greater than its start time (failed for section " + std::to_string(i) + ")!");
 
+		// Every transition between two sections is looked up in the continuity flags
+		if (sectionContinuity.size() < sectionTimes.size() - 2)
+			throw InvalidParameterException("SECTION_CONTINUITY has " + std::to_string(sectionContinuity.size())
+				+ " entries, but there are " + std::to_string(sectionTimes.size() - 2) + " section transitions");
+
 		// Send section times to models
 		if (_model)
 		{
@@ -1273,6 +1278,12 @@ namespace cadet
 		if (!_solutionTimes.empty() && (_solutionTimes.back() > static_cast<double>(_sectionTimes.back())))
 			throw InvalidParameterException("Last entry of USER_SOLUTION_TIMES (" + std::to_string(_solutionTimes.back())
 				+ ") exceeds last entry of SECTION_TIMES (" + std::to_string(static_cast<double>(_sectionTimes.back())) + ")");
+
+		// Same for the initial step sizes, which are given either once or for each section
+		const std::size_t nSec = _sectionTimes.size() - 1;
+		if ((_initStepSize.size() > 1) && (_initStepSize.size() < nSec))
+			throw InvalidParameterException("INIT_STEP_SIZE has " + std::to_string(_initStepSize.size())
+				+ " entries, but there are " + std::to_string(nSec) + " sections (expected 1 or " + std::to_string(nSec) + ")");
 
 		_stoppedByCallback = false;
 

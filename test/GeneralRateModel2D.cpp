@@ -28,6 +28,7 @@
 #include "UnitOperationTests.hpp"
 #include "cadet/cadet.hpp"
 #include "model/UnitOperation.hpp"
+#include "common/Driver.hpp"
 #include "SimulationTypes.hpp"
 
 #include <algorithm>
@@ -575,4 +576,24 @@ TEST_CASE("2D column units apply the particle geometry", "[GRM2D],[FV],[DG2D],[U
 			}
 		}
 	}
+}
+
+const char* getTestDirectory();
+
+TEST_CASE("GRM2D rejects a section dependent film diffusion with too few sections", "[GRM2D],[FV],[Simulation],[CI]")
+{
+	// Three sections, but film diffusion is only given for two of them
+	cadet::JsonParameterProvider jpp(cadet::JsonParameterProvider::fromFile(std::string(getTestDirectory()) + "/data/model_2DGRMsd3Zone_dynLin_1Comp_benchmark1.json"));
+	nlohmann::json& config = *jpp.data();
+	config["solver"]["sections"]["NSEC"] = 3;
+	config["solver"]["sections"]["SECTION_TIMES"] = {0.0, 10.0, 20.0, 30.0};
+	config["solver"]["sections"]["SECTION_CONTINUITY"] = {0, 0};
+	config["solver"]["USER_SOLUTION_TIMES"] = {0.0, 10.0, 20.0, 30.0};
+	config["model"]["unit_000"]["discretization"]["NCOL"] = 4;
+	config["model"]["unit_000"]["particle_type_000"]["discretization"]["NCELLS"] = 2;
+	config["model"]["unit_000"]["particle_type_000"]["FILM_DIFFUSION"] = {6.9e-6, 6.9e-6};
+
+	cadet::Driver drv;
+	drv.configure(jpp);
+	REQUIRE_THROWS_WITH(drv.run(), Catch::Contains("Section dependent parameter has 2 sections, but section 2 is reached"));
 }

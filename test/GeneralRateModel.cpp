@@ -19,6 +19,7 @@
 #include "Weno.hpp"
 #include "Utils.hpp"
 #include "UnitOperationTests.hpp"
+#include "common/Driver.hpp"
 #include "cadet/cadet.hpp"
 #include "ModelBuilderImpl.hpp"
 #include "model/UnitOperation.hpp"
@@ -605,4 +606,21 @@ TEST_CASE("Unknown PAR_DISC_TYPE is rejected", "[GRM],[FV],[DG],[DGFV],[GRM2D],[
 			cadet::destroyModelBuilder(mb);
 		}
 	}
+}
+
+TEST_CASE("GRM rejects a section dependent film diffusion with too few sections", "[GRM],[FV],[Simulation],[CI]")
+{
+	// Four components and three sections, but film diffusion is only given for two sections
+	cadet::JsonParameterProvider jpp = createLWE("GENERAL_RATE_MODEL", "FV");
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	jpp.pushScope("particle_type_000");
+	jpp.set("FILM_DIFFUSION", std::vector<double>(8, 6.9e-6));
+	jpp.popScope();
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	drv.configure(jpp);
+	REQUIRE_THROWS_WITH(drv.run(), Catch::Contains("Section dependent parameter has 2 sections, but section 2 is reached"));
 }
