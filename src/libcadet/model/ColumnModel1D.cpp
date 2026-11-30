@@ -60,7 +60,7 @@ constexpr double SurfVolRatioSlab = 1.0;
 template <typename ConvDispOperator>
 ColumnModel1D<ConvDispOperator>::ColumnModel1D(UnitOpIdx unitOpIdx) : UnitOperationBase(unitOpIdx),
 	_globalJac(), _globalJacDisc(), _jacInlet(),
-	_colPorosity(1, 1.0), _unitPorosity(1.0), _axiallyConstantColPorosity(true), _analyticJac(true), _jacobianAdDirs(0), _factorizeJacobian(false), _blockSolver(false), _bulkBandwidth(0), _tempState(nullptr),
+	_colPorosity(1, 1.0), _unitPorosity(1.0), _axiallyConstantColPorosity(true), _analyticJac(true), _jacobianAdDirs(0), _factorizeJacobian(false), _checkJacobianPattern(true), _blockSolver(false), _bulkBandwidth(0), _tempState(nullptr),
 	_initC(0), _initCp(0), _initCs(0), _initState(0), _initStateDot(0)
 {
 }
@@ -737,6 +737,9 @@ void ColumnModel1D<ConvDispOperator>::notifyDiscontinuousSectionTransition(doubl
 	// sparse solver computed for the previous one no longer describes the matrix it factorizes.
 	_linearSolver->analyzePattern(_globalJacDisc, _disc.nComp, numPureDofs());
 
+	// The pattern has just been rebuilt, so the next Jacobian assembly is checked against it
+	_checkJacobianPattern = true;
+
 	for (int parType = 0; parType < _disc.nParType; parType++)
 	{
 		_particles[parType]->notifyDiscontinuousSectionTransition(t, secIdx);
@@ -953,6 +956,8 @@ void ColumnModel1D<ConvDispOperator>::extractJacobianFromAD(active const* const 
 		}
 	}
 
+	// The AD extraction writes every band position whose directional derivative is nonzero, which
+	// the pattern does not have to hold, so the matrix is compressed again rather than checked
 	if (!_globalJac.isCompressed())
 		_globalJac.makeCompressed();
 }
@@ -1228,10 +1233,13 @@ int ColumnModel1D<ConvDispOperator>::residualImpl(double t, unsigned int secIdx,
 			if (wantJac)
 			{
 				// estimate new static (per section) jacobian
-				bool success = calcTransportJacobian(t, secIdx, y);
+				calcTransportJacobian(t, secIdx, y);
 
-				if (cadet_unlikely(!success))
-					LOG(Error) << "Jacobian pattern did not fit the analytical transport Jacobian assembly";
+				if (cadet_unlikely(_checkJacobianPattern))
+				{
+					_checkJacobianPattern = false;
+					linalg::checkJacobianPattern(_globalJac, "analytic transport Jacobian", _unitOpIdx);
+				}
 			}
 
 			residualBulk<StateType, ResidualType, ParamType, wantJac, wantRes>(t, secIdx, y, yDot, res, threadLocalMem);

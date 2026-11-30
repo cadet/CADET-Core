@@ -50,7 +50,7 @@ namespace cadet
 
 		template <typename ConvDispOperator>
 		LumpedRateModelWithoutPoresDG<ConvDispOperator>::LumpedRateModelWithoutPoresDG(UnitOpIdx unitOpIdx) : UnitOperationBase(unitOpIdx),
-			/*_jacInlet(),*/ _analyticJac(true), _jacobianAdDirs(0), _factorizeJacobian(false), _bandedSolver(false), _tempState(nullptr), _initC(0),
+			/*_jacInlet(),*/ _analyticJac(true), _jacobianAdDirs(0), _factorizeJacobian(false), _checkJacobianPattern(true), _bandedSolver(false), _tempState(nullptr), _initC(0),
 			_initCs(0), _initState(0), _initStateDot(0)
 		{
 			// Multiple particle types are not supported
@@ -548,6 +548,9 @@ namespace cadet
 				_linearSolver->analyzePattern(_jacDisc, 0, static_cast<int>(_jacDisc.rows()));
 			}
 
+			// The pattern has just been rebuilt, so the next Jacobian assembly is checked against it
+			_checkJacobianPattern = true;
+
 			// (re)compute DG Jaconian blocks
 			updateSection(secIdx);
 
@@ -814,10 +817,13 @@ namespace cadet
 			if (wantJac)
 			{
 				_jac.coeffs().setZero();
-				success = _convDispOp.calcTransportJacobian(*this, t, secIdx, _jac, _jacInlet, 0, y_);
+				_convDispOp.calcTransportJacobian(*this, t, secIdx, _jac, _jacInlet, 0, y_);
 
-				if (cadet_unlikely(!success))
-					LOG(Error) << "Jacobian pattern did not fit the Jacobian estimation";
+				if (cadet_unlikely(_checkJacobianPattern))
+				{
+					_checkJacobianPattern = false;
+					linalg::checkJacobianPattern(_jac, "analytic transport Jacobian", _unitOpIdx);
+				}
 			}
 
 			/* Compute binding, reaction residual */

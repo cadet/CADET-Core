@@ -28,6 +28,7 @@
 #include "AutoDiff.hpp"
 #include "linalg/BandedEigenSparseRowIterator.hpp"
 #include "linalg/BandMatrix.hpp"
+#include "linalg/SparseJacobianPattern.hpp"
 #include "linalg/DenseMatrix.hpp"
 #include "linalg/EigenSolverWrapper.hpp"
 #include "Memory.hpp"
@@ -389,6 +390,7 @@ protected:
 	unsigned int _jacobianAdDirs; //!< Number of AD seed vectors required for Jacobian computation
 
 	bool _factorizeJacobian; //!< Determines whether the Jacobian needs to be factorized
+	bool _checkJacobianPattern; //!< Determines whether the next Jacobian assembly is checked against the sparsity pattern
 	double* _tempState; //!< Temporary storage with the size of the state vector or larger if binding models require it
 
 	//! @brief Block elimination of the particle states, selected by BLOCK_JACOBIAN
