@@ -598,3 +598,20 @@ TEST_CASE("CSTR constant volume rejects unbalanced flow rates", "[CSTR],[Simulat
 	drv.configure(jpp);
 	REQUIRE_THROWS_WITH(drv.run(), Catch::Contains("do not cancel"));
 }
+
+TEST_CASE("CSTR rejects solution times past the last section", "[CSTR],[Simulation],[CI]")
+{
+	cadet::JsonParameterProvider jpp = createCSTRBenchmark(1, 100.0, 1.0);
+	cadet::test::setSectionTimes(jpp, {0.0, 100.0});
+	cadet::test::setInitialConditions(jpp, {1.0}, {}, 10.0);
+	cadet::test::setInletProfile(jpp, 0, 0, 1.0, 0.0, 0.0, 0.0);
+	cadet::test::setFlowRates(jpp, 0, 1.0, 1.0, 0.0);
+
+	jpp.pushScope("solver");
+	jpp.set("USER_SOLUTION_TIMES", std::vector<double>{0.0, 50.0, 100.0, 150.0});
+	jpp.popScope();
+
+	cadet::Driver drv;
+	drv.configure(jpp);
+	REQUIRE_THROWS_WITH(drv.run(), Catch::Contains("exceeds last entry of SECTION_TIMES"));
+}

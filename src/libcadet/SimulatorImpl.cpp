@@ -1260,6 +1260,12 @@ namespace cadet
 		ad::setDirections(numSensitivityAdDirections() + _model->requiredADdirs());
 #endif
 
+		// Section times and solution times can be set in either order, so they are only checked against each
+		// other here. Past the last section, no section is found and the section index would be invalid.
+		if (!_solutionTimes.empty() && (_solutionTimes.back() > static_cast<double>(_sectionTimes.back())))
+			throw InvalidParameterException("Last entry of USER_SOLUTION_TIMES (" + std::to_string(_solutionTimes.back())
+				+ ") exceeds last entry of SECTION_TIMES (" + std::to_string(static_cast<double>(_sectionTimes.back())) + ")");
+
 		_stoppedByCallback = false;
 
 		if (_notification)
