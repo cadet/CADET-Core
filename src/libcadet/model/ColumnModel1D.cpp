@@ -627,6 +627,7 @@ unsigned int ColumnModel1D<ConvDispOperator>::threadLocalMemorySize() const CADE
 		: 0u;
 	lms.add<active>(_disc.nComp + maxStrideBound);
 	lms.add<double>((maxStrideBound + _disc.nComp) * (maxStrideBound + _disc.nComp));
+	lms.add<active>(_disc.nComp); // film flux of the surface diffusion, see GeneralRateParticle::residualImpl()
 
 	lms.commit();
 	const std::size_t resImplSize = lms.bufferSize();
