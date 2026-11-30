@@ -144,7 +144,7 @@ namespace parts
 
 		active discretizedFilmDiffusionFactor(const unsigned int secIdx, const int comp, const ColumnPosition& colPos, const active& velocity) const CADET_NOEXCEPT
 		{
-			if (_boundaryOrderFV == 2 && nDiscPoints() > 1)
+			if (_boundaryOrderFV == 2)
 			{
 				// Use the section dependent slices and the FILM_DIFFUSION_DEP modified film diffusion, i.e. exactly the
 				// coefficients that residualImpl() and calcFilmDiffJacobian() use for the outer shell boundary condition.
