@@ -342,44 +342,44 @@ namespace parts
 		return _nParPoints;
 	}
 
-	int ParticleDiffusionOperatorFV::residual(double t, unsigned int secIdx, double const* yPar, double const* yBulk, double const* yDotPar, double* resPar, const ColumnPosition& colPos, const active& velocity, linalg::BandedEigenSparseRowIterator& jacIt, WithoutParamSensitivity)
+	int ParticleDiffusionOperatorFV::residual(double t, unsigned int secIdx, double const* yPar, double const* yBulk, double const* yDotPar, double* resPar, double* surfDiffFilmFlux, const ColumnPosition& colPos, const active& velocity, linalg::BandedEigenSparseRowIterator& jacIt, WithoutParamSensitivity)
 	{
 		if (resPar)
 		{
 			if (jacIt.data())
-				return residualImpl<double, double, double, true, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, colPos, velocity, jacIt);
+				return residualImpl<double, double, double, true, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, surfDiffFilmFlux, colPos, velocity, jacIt);
 			else
-				return residualImpl<double, double, double, false, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, colPos, velocity, jacIt);
+				return residualImpl<double, double, double, false, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, surfDiffFilmFlux, colPos, velocity, jacIt);
 		}
 		else if (jacIt.data())
-			return residualImpl<double, double, double, true, false>(t, secIdx, yPar, yBulk, yDotPar, resPar, colPos, velocity, jacIt);
+			return residualImpl<double, double, double, true, false>(t, secIdx, yPar, yBulk, yDotPar, resPar, surfDiffFilmFlux, colPos, velocity, jacIt);
 		else
 			return -1;
 	}
-	int ParticleDiffusionOperatorFV::residual(double t, unsigned int secIdx, double const* yPar, double const* yBulk, double const* yDotPar, active* resPar, const ColumnPosition& colPos, const active& velocity, linalg::BandedEigenSparseRowIterator& jacIt, WithParamSensitivity)
+	int ParticleDiffusionOperatorFV::residual(double t, unsigned int secIdx, double const* yPar, double const* yBulk, double const* yDotPar, active* resPar, active* surfDiffFilmFlux, const ColumnPosition& colPos, const active& velocity, linalg::BandedEigenSparseRowIterator& jacIt, WithParamSensitivity)
 	{
 		 if (jacIt.data())
-			return residualImpl<double, active, active, true, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, colPos, velocity, jacIt);
+			return residualImpl<double, active, active, true, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, surfDiffFilmFlux, colPos, velocity, jacIt);
 		else
-			 return residualImpl<double, active, active, false, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, colPos, velocity, jacIt);
+			 return residualImpl<double, active, active, false, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, surfDiffFilmFlux, colPos, velocity, jacIt);
 	}
-	int ParticleDiffusionOperatorFV::residual(double t, unsigned int secIdx, active const* yPar, active const* yBulk, double const* yDotPar, active* resPar, const ColumnPosition& colPos, const active& velocity, linalg::BandedEigenSparseRowIterator& jacIt, WithoutParamSensitivity)
+	int ParticleDiffusionOperatorFV::residual(double t, unsigned int secIdx, active const* yPar, active const* yBulk, double const* yDotPar, active* resPar, active* surfDiffFilmFlux, const ColumnPosition& colPos, const active& velocity, linalg::BandedEigenSparseRowIterator& jacIt, WithoutParamSensitivity)
 	{
 		if (jacIt.data())
-			return residualImpl<active, active, double, true, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, colPos, velocity, jacIt);
+			return residualImpl<active, active, double, true, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, surfDiffFilmFlux, colPos, velocity, jacIt);
 		else
-			return residualImpl<active, active, double, false, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, colPos, velocity, jacIt);
+			return residualImpl<active, active, double, false, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, surfDiffFilmFlux, colPos, velocity, jacIt);
 	}
-	int ParticleDiffusionOperatorFV::residual(double t, unsigned int secIdx, active const* yPar, active const* yBulk, double const* yDotPar, active* resPar, const ColumnPosition& colPos, const active& velocity, linalg::BandedEigenSparseRowIterator& jacIt, WithParamSensitivity)
+	int ParticleDiffusionOperatorFV::residual(double t, unsigned int secIdx, active const* yPar, active const* yBulk, double const* yDotPar, active* resPar, active* surfDiffFilmFlux, const ColumnPosition& colPos, const active& velocity, linalg::BandedEigenSparseRowIterator& jacIt, WithParamSensitivity)
 	{
 		if (jacIt.data())
-			return residualImpl<active, active, active, true, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, colPos, velocity, jacIt);
+			return residualImpl<active, active, active, true, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, surfDiffFilmFlux, colPos, velocity, jacIt);
 		else
-			return residualImpl<active, active, active, false, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, colPos, velocity, jacIt);
+			return residualImpl<active, active, active, false, true>(t, secIdx, yPar, yBulk, yDotPar, resPar, surfDiffFilmFlux, colPos, velocity, jacIt);
 	}
 
 	template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes>
-	int ParticleDiffusionOperatorFV::residualImpl(double t, unsigned int secIdx, StateType const* yPar, StateType const* yBulk, double const* yDotPar, ResidualType* resPar, const ColumnPosition& colPos, const active& velocity, linalg::BandedEigenSparseRowIterator& jacBase)
+	int ParticleDiffusionOperatorFV::residualImpl(double t, unsigned int secIdx, StateType const* yPar, StateType const* yBulk, double const* yDotPar, ResidualType* resPar, ResidualType* surfDiffFilmFlux, const ColumnPosition& colPos, const active& velocity, linalg::BandedEigenSparseRowIterator& jacBase)
 	{
 		// Add the solid entries of the transport jacobian that get overwritten by the binding kernel.
 		// These entries only exist for the combination of dynamic reactions with surface diffusion
@@ -569,6 +569,11 @@ namespace parts
 				}
 
 				resPar[(_nParPoints - 1) * strideParPoint() + comp] += jacPF_val / static_cast<ParamType>(_poreAccessFactor[comp]) * surfFlux;
+
+				// The same flux leaves the bulk phase, so it is handed to the owning particle model,
+				// which adds it to the bulk equation with the prefactor of the film transfer term
+				if (surfDiffFilmFlux)
+					surfDiffFilmFlux[comp] += surfFlux;
 			}
 		}
 
@@ -635,12 +640,35 @@ namespace parts
 			tripletList.push_back(T(offsetPar + (_nParPoints - 1) * strideParPoint() + comp * strideParComp(),
 				offsetBulk + comp,
 				0.0));
+
+			// cb on cs dependence through the surface diffusion part of the film flux, see calcFilmDiffJacobian().
+			// The coefficient may be zero in some sections, so the pattern follows the structure of the term
+			if (cadet_unlikely(_hasSurfaceDiffusion && _hasReqReactions && (_nParPoints > 1)))
+			{
+				for (int bnd = 0; bnd < _nBound[comp]; ++bnd)
+				{
+					const int idxBnd = offsetBoundComp()[comp] + bnd;
+					if (!_reqBinding[idxBnd])
+						continue;
+
+					const int outerIdx = offsetPar + strideParBlock() - strideParPoint() + strideParLiquid() + idxBnd;
+
+					for (int k = 0; k < bulkFilm.stencilSize; ++k)
+					{
+						const int rowShift = bulkFilm.offsets ? bulkFilm.offset(colNode)[k] * bulkFilm.strideBulkPoint : 0;
+						tripletList.push_back(T(offsetBulk + rowShift + comp, outerIdx, 0.0));
+						tripletList.push_back(T(offsetBulk + rowShift + comp, outerIdx - strideParPoint(), 0.0));
+					}
+				}
+			}
 		}
 	}
 
 	unsigned int ParticleDiffusionOperatorFV::jacobianNNZperParticle() const
 	{
-		const int filmDiffNNZ = 2 * _nComp * (1 + 2);
+		// The bulk equation also sees the bound states of the two outer shells once the surface diffusion of
+		// rapid-equilibrium bound states carries part of the film flux, see setParticleJacobianPattern()
+		const int filmDiffNNZ = 2 * _nComp * (1 + 2) + 2 * _strideBound;
 
 		return filmDiffNNZ + strideParPoint() * 3; // FV stencil: 3
 	}
@@ -928,10 +956,8 @@ namespace parts
 				if (!outliersOnly)
 					jacCp[0] -= kf_FV * jacPF_val / static_cast<double>(_poreAccessFactor[comp]);
 
-				// Cp on Cs entries
-				// Both of these entries lie inside the particle block, which the AD Jacobian reads from its
-				// own dedicated directions, so they must not be added on top of it, see outliersOnly.
-				if (cadet_unlikely(!outliersOnly && _hasSurfaceDiffusion && _hasReqReactions && (_nParPoints > 1)))
+				// Cp on Cs and Cb on Cs entries
+				if (cadet_unlikely(_hasSurfaceDiffusion && _hasReqReactions && (_nParPoints > 1)))
 				{
 					// Ordering of particle surface diffusion:
 					// bnd0comp0, bnd1comp0, bnd0comp1, bnd1comp1, bnd0comp2, bnd1comp2
@@ -951,15 +977,37 @@ namespace parts
 						if (!_reqBinding[idxBnd])
 							continue;
 
-						const double v = kf_FV * static_cast<double>(parSurfDiff[idxBnd]) / dr * jacPF_val / static_cast<double>(_poreAccessFactor[comp]);
+						const double surfFlux = kf_FV * static_cast<double>(parSurfDiff[idxBnd]) / dr;
+						const double v = surfFlux * jacPF_val / static_cast<double>(_poreAccessFactor[comp]);
 						const int curIdx = strideParLiquid() - comp + idxBnd;
 
 						// Cp on Cs entries
 						// The residual adds jacPF_val / poreAccessFactor * kf_FV * parSurfDiff * (q^(p,j) - q^(p,j-1)) / dr
 						// to the outer shell liquid equation, see residualImpl(), so the derivative with respect to the
 						// outer bound state carries the sign of v and the one of the next inner bound state the opposite
-						jacCp[curIdx] += v;
-						jacCp[curIdx - strideParPoint()] -= v;
+						//
+						// Both of these entries lie inside the particle block, which the AD Jacobian reads from its
+						// own dedicated directions, so they must not be added on top of it, see outliersOnly.
+						if (!outliersOnly)
+						{
+							jacCp[curIdx] += v;
+							jacCp[curIdx - strideParPoint()] -= v;
+						}
+
+						// Cb on Cs entries
+						// The very same flux leaves the bulk phase, see residualImpl() and the particle model, and
+						// these entries lie outside the particle block, so they are written in either case
+						for (int k = 0; k < bulkFilm.stencilSize; ++k)
+						{
+							const double w = surfFlux * static_cast<double>(bulkWeight[k])
+								* _parGeomSurfToVol / static_cast<double>(_parRadius)
+								* static_cast<double>(parTypeVolFrac[_parTypeIdx + blk * nParType]);
+							const int rowShift = bulkOffset ? bulkOffset[k] * bulkFilm.strideBulkPoint : 0;
+
+							linalg::BandedEigenSparseRowIterator jacClk(globalJac, jacCl.row() + rowShift);
+							jacClk[jacCp.row() + curIdx - jacClk.row()] = w;
+							jacClk[jacCp.row() + curIdx - strideParPoint() - jacClk.row()] = -w;
+						}
 					}
 				}
 			}

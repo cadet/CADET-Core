@@ -308,7 +308,12 @@ namespace model
 		// particle diffusion, including film diffusion boundary condition
 		ResidualType* wantResPtr = wantRes ? resPar : nullptr;
 		linalg::BandedEigenSparseRowIterator jacSafe = wantNonLinJac ? jacBase : linalg::BandedEigenSparseRowIterator{};
-		_parDiffOp->residual(t, secIdx, yPar, yBulk, yDotPar, wantResPtr, packing.colPos, packing.velocity, jacSafe, typename ParamSens<ParamType>::enabled());
+
+		// Film flux that the discretization carries over from the surface diffusion of rapid-equilibrium bound states
+		BufferedArray<ResidualType> surfDiffFilmFlux = tlmAlloc.array<ResidualType>(_nComp);
+		std::fill_n(static_cast<ResidualType*>(surfDiffFilmFlux), _nComp, ResidualType(0.0));
+
+		_parDiffOp->residual(t, secIdx, yPar, yBulk, yDotPar, wantResPtr, wantRes ? static_cast<ResidualType*>(surfDiffFilmFlux) : nullptr, packing.colPos, packing.velocity, jacSafe, typename ParamSens<ParamType>::enabled());
 
 		if (wantRes)
 		{
@@ -332,6 +337,9 @@ namespace model
 
 				// + weight * (surfaceToVolumeRatio^p_j) * d_j * (k_f * [c^b - c^p])
 				resBulk[comp] += discretizedFilmDiffusionFactor * filmDiff_comp * jacCF_val * static_cast<ParamType>(packing.parTypeVolFrac) * (yBulk[comp] - yPar[(nDiscPoints() - 1) * stridePoint() + comp]);
+
+				// + weight * (surfaceToVolumeRatio^p_j) * d_j * (surface diffusion part of the film flux)
+				resBulk[comp] += jacCF_val * static_cast<ParamType>(packing.parTypeVolFrac) * surfDiffFilmFlux[comp];
 			}
 		}
 
