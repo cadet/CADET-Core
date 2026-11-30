@@ -1547,6 +1547,9 @@ int GeneralRateModel2D::residualParticle(double t, unsigned int parType, unsigne
 
 	// Prepare parameters
 	const int nSecPD = _parDiffusion.size() / _disc.nComp / _disc.nParType; // 1 if not section dependent
+	if (cadet_unlikely((nSecPD > 1) && (static_cast<int>(secIdx) >= nSecPD)))
+		throw InvalidParameterException("Section dependent parameter has " + std::to_string(nSecPD)
+			+ " sections, but section " + std::to_string(secIdx) + " is reached");
 	active const* const parDiff = getSectionDependentSlice(_parDiffusion, _disc.nComp * nSecPD, parType) + (nSecPD > 1 ? secIdx * _disc.nComp : 0);
 
 	// Ordering of particle surface diffusion:
@@ -1780,8 +1783,14 @@ int GeneralRateModel2D::residualFlux(double t, unsigned int secIdx, StateType co
 		const ParamType epsP = static_cast<ParamType>(_parPorosity[type]);
 
 		const int nSecFD = _filmDiffusion.size() / _disc.nComp / _disc.nParType; // 1 if not section dependent
+		if (cadet_unlikely((nSecFD > 1) && (static_cast<int>(secIdx) >= nSecFD)))
+			throw InvalidParameterException("Section dependent parameter has " + std::to_string(nSecFD)
+				+ " sections, but section " + std::to_string(secIdx) + " is reached");
 		active const* const filmDiff = getSectionDependentSlice(_filmDiffusion, _disc.nComp * nSecFD, type) + (nSecFD > 1 ? secIdx * _disc.nComp : 0);
 		const int nSecPD = _parDiffusion.size() / _disc.nComp / _disc.nParType; // 1 if not section dependent
+		if (cadet_unlikely((nSecPD > 1) && (static_cast<int>(secIdx) >= nSecPD)))
+			throw InvalidParameterException("Section dependent parameter has " + std::to_string(nSecPD)
+				+ " sections, but section " + std::to_string(secIdx) + " is reached");
 		active const* const parDiff = getSectionDependentSlice(_parDiffusion, _disc.nComp * nSecPD, type) + (nSecPD > 1 ? secIdx * _disc.nComp : 0);
 
 		const ParamType surfaceToVolumeRatio = _parGeomSurfToVol[type] / static_cast<ParamType>(_parRadius[type]);
@@ -1920,8 +1929,14 @@ void GeneralRateModel2D::assembleOffdiagJac(double t, unsigned int secIdx)
 		const double epsP = static_cast<double>(_parPorosity[type]);
 
 		const int nSecFD = _filmDiffusion.size() / _disc.nComp / _disc.nParType; // 1 if not section dependent
+		if (cadet_unlikely((nSecFD > 1) && (static_cast<int>(secIdx) >= nSecFD)))
+			throw InvalidParameterException("Section dependent parameter has " + std::to_string(nSecFD)
+				+ " sections, but section " + std::to_string(secIdx) + " is reached");
 		active const* const filmDiff = getSectionDependentSlice(_filmDiffusion, _disc.nComp * nSecFD, type) + (nSecFD > 1 ? secIdx * _disc.nComp : 0);
 		const int nSecPD = _parDiffusion.size() / _disc.nComp / _disc.nParType; // 1 if not section dependent
+		if (cadet_unlikely((nSecPD > 1) && (static_cast<int>(secIdx) >= nSecPD)))
+			throw InvalidParameterException("Section dependent parameter has " + std::to_string(nSecPD)
+				+ " sections, but section " + std::to_string(secIdx) + " is reached");
 		active const* const parDiff = getSectionDependentSlice(_parDiffusion, _disc.nComp * nSecPD, type) + (nSecPD > 1 ? secIdx * _disc.nComp : 0);
 
 		const double surfaceToVolumeRatio = _parGeomSurfToVol[type] / static_cast<double>(_parRadius[type]);

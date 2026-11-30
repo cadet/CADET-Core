@@ -615,3 +615,68 @@ TEST_CASE("CSTR rejects solution times past the last section", "[CSTR],[Simulati
 	drv.configure(jpp);
 	REQUIRE_THROWS_WITH(drv.run(), Catch::Contains("exceeds last entry of SECTION_TIMES"));
 }
+
+TEST_CASE("CSTR rejects a section dependent flow rate filter with too few entries", "[CSTR],[Simulation],[CI]")
+{
+	cadet::JsonParameterProvider jpp = createCSTRBenchmark(3, 30.0, 1.0);
+	cadet::test::setSectionTimes(jpp, {0.0, 10.0, 20.0, 30.0});
+	cadet::test::setInitialConditions(jpp, {0.0}, {}, 10.0);
+	for (int sec = 0; sec < 3; ++sec)
+	{
+		cadet::test::setInletProfile(jpp, sec, 0, 1.0, 0.0, 0.0, 0.0);
+		cadet::test::setFlowRates(jpp, sec, 1.0, 1.0, 0.0);
+	}
+
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	jpp.set("FLOWRATE_FILTER", std::vector<double>{0.0, 0.0});
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	drv.configure(jpp);
+	REQUIRE_THROWS_WITH(drv.run(), Catch::Contains("Section dependent parameter has 2 entries, but section 2 is reached"));
+}
+
+TEST_CASE("CSTR rejects initial step sizes with too few entries", "[CSTR],[Simulation],[CI]")
+{
+	cadet::JsonParameterProvider jpp = createCSTRBenchmark(3, 30.0, 1.0);
+	cadet::test::setSectionTimes(jpp, {0.0, 10.0, 20.0, 30.0});
+	cadet::test::setInitialConditions(jpp, {0.0}, {}, 10.0);
+	for (int sec = 0; sec < 3; ++sec)
+	{
+		cadet::test::setInletProfile(jpp, sec, 0, 1.0, 0.0, 0.0, 0.0);
+		cadet::test::setFlowRates(jpp, sec, 1.0, 1.0, 0.0);
+	}
+
+	jpp.pushScope("solver");
+	jpp.pushScope("time_integrator");
+	jpp.set("INIT_STEP_SIZE", std::vector<double>{1e-6, 1e-6});
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	drv.configure(jpp);
+	REQUIRE_THROWS_WITH(drv.run(), Catch::Contains("INIT_STEP_SIZE has 2 entries, but there are 3 sections"));
+}
+
+TEST_CASE("CSTR rejects section continuity with too few entries", "[CSTR],[Simulation],[CI]")
+{
+	cadet::JsonParameterProvider jpp = createCSTRBenchmark(3, 30.0, 1.0);
+	cadet::test::setSectionTimes(jpp, {0.0, 10.0, 20.0, 30.0});
+	cadet::test::setInitialConditions(jpp, {0.0}, {}, 10.0);
+	for (int sec = 0; sec < 3; ++sec)
+	{
+		cadet::test::setInletProfile(jpp, sec, 0, 1.0, 0.0, 0.0, 0.0);
+		cadet::test::setFlowRates(jpp, sec, 1.0, 1.0, 0.0);
+	}
+
+	jpp.pushScope("solver");
+	jpp.pushScope("sections");
+	jpp.set("SECTION_CONTINUITY", std::vector<int>{0});
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("SECTION_CONTINUITY has 1 entries, but there are 2 section transitions"));
+}

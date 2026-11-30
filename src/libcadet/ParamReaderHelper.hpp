@@ -276,6 +276,7 @@ namespace cadet
 	 * @param [in] parTypeIdx Index of the current particle type
 	 * @param [in] secIdx Index of the current section
 	 * @return Pointer to the first element of the correct vectorial parameter array
+	 * @throws InvalidParameterException if the parameter is section dependent but has no entries for @p secIdx
 	 */
 	template <typename T>
 	inline T const* getPartypeSecDependentCompSlice(const std::vector<T>& data, model::MultiplexMode mode, unsigned int nParType, unsigned int nComp, unsigned int parTypeIdx, unsigned int secIdx)
@@ -289,11 +290,20 @@ namespace cadet
 			return data.data() + parTypeIdx * nComp;
 			break;
 		case model::MultiplexMode::ComponentSection:
+		{
+			const unsigned int nSec = data.size() / nComp;
+			if (cadet_unlikely(secIdx >= nSec))
+				throw InvalidParameterException("Section dependent parameter has " + std::to_string(nSec)
+					+ " sections, but section " + std::to_string(secIdx) + " is reached");
 			return data.data() + secIdx * nComp;
+		}
 			break;
 		case model::MultiplexMode::ComponentSectionType:
 		{
 			const unsigned int nSec = data.size() / nComp / nParType;
+			if (cadet_unlikely(secIdx >= nSec))
+				throw InvalidParameterException("Section dependent parameter has " + std::to_string(nSec)
+					+ " sections, but section " + std::to_string(secIdx) + " is reached");
 			return data.data() + parTypeIdx * nSec * nComp + secIdx * nComp;
 		}
 			break;
@@ -322,6 +332,7 @@ namespace cadet
 	 * @param [in] parTypeIdx Index of the current particle type
 	 * @param [in] secIdx Index of the current section
 	 * @return Pointer to the first element of the correct vectorial parameter array
+	 * @throws InvalidParameterException if the parameter is section dependent but has no entries for @p secIdx
 	 */
 	template <typename T>
 	inline T const* getPartypeSecDependentBndSlice(const std::vector<T>& data, model::MultiplexMode mode, unsigned int nParType, unsigned int* nBnd, unsigned int parTypeIdx, unsigned int secIdx)
@@ -335,12 +346,22 @@ namespace cadet
 			return data.data() + std::accumulate(nBnd, nBnd + parTypeIdx, 0);
 			break;
 		case model::MultiplexMode::ComponentSection:
-			return data.data() + secIdx * std::accumulate(nBnd, nBnd + nParType, 0);
+		{
+			const unsigned int nBoundTotal = std::accumulate(nBnd, nBnd + nParType, 0);
+			const unsigned int nSec = data.size() / nBoundTotal;
+			if (cadet_unlikely(secIdx >= nSec))
+				throw InvalidParameterException("Section dependent parameter has " + std::to_string(nSec)
+					+ " sections, but section " + std::to_string(secIdx) + " is reached");
+			return data.data() + secIdx * nBoundTotal;
+		}
 			break;
 		case model::MultiplexMode::ComponentSectionType:
 		{
 			const unsigned int nBoundBeforeType = std::accumulate(nBnd, nBnd + parTypeIdx, 0);
 			const unsigned int nSec = data.size() / std::accumulate(nBnd, nBnd + nParType, 0);
+			if (cadet_unlikely(secIdx >= nSec))
+				throw InvalidParameterException("Section dependent parameter has " + std::to_string(nSec)
+					+ " sections, but section " + std::to_string(secIdx) + " is reached");
 			return data.data() + nBoundBeforeType * nSec + secIdx * nBnd[parTypeIdx];
 		}
 		break;
@@ -371,13 +392,17 @@ namespace cadet
 	 * @param [in] data Vector with all parameter values (for every section, or just one)
 	 * @param [in] secIdx Index of the current section
 	 * @return The correct scalar parameter
+	 * @throws InvalidParameterException if the parameter is section dependent but has no entry for @p secIdx
 	 */
 	template <typename T>
 	inline const T& getSectionDependentScalar(const std::vector<T>& data, unsigned int secIdx)
 	{
 		if (cadet_unlikely(data.size() > 1))
 		{
-			cadet_assert(data.size() > secIdx);
+			// The number of sections is not known when parameters are read, so a short array is detected here
+			if (cadet_unlikely(secIdx >= data.size()))
+				throw InvalidParameterException("Section dependent parameter has " + std::to_string(data.size())
+					+ " entries, but section " + std::to_string(secIdx) + " is reached");
 			return data[secIdx];
 		}
 		else

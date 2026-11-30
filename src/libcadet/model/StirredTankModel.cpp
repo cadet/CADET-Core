@@ -589,10 +589,8 @@ unsigned int StirredTankModel::requiredADdirs() const CADET_NOEXCEPT
 
 void StirredTankModel::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, const ConstSimulationState& simState, const AdJacobianParams& adJac)
 {
-	if (_flowRateFilter.size() > 1)
-		_curFlowRateFilter = _flowRateFilter[secIdx];
-	else if (_flowRateFilter.size() == 1)
-		_curFlowRateFilter = _flowRateFilter[0];
+	if (!_flowRateFilter.empty())
+		_curFlowRateFilter = getSectionDependentScalar(_flowRateFilter, secIdx);
 
 	// A prescribed constant liquid volume requires a vanishing net flow rate
 	if (_constantVolume)
