@@ -1507,7 +1507,7 @@ typedef Eigen::Triplet<double> T;
  * @param [in] addEntry function to add entry to Jacobian or sparsity list
  */
 template <typename Action>
-void TwoDimensionalConvectionDispersionOperatorDG::addAxElemBlockToJac(const Eigen::MatrixXd& block, const int offRow, const int offColumn, const int depElem, Action addEntry, const active* const compFac)
+void TwoDimensionalConvectionDispersionOperatorDG::addAxElemBlockToJac(const Eigen::MatrixXd& block, const int offRow, const int offColumn, const int depElem, Action addEntry, const active* const compFac, const bool skipZeros)
 {
 	const int depBlockStride = _axElemStride;
 	int jac = offRow;
@@ -1526,13 +1526,16 @@ void TwoDimensionalConvectionDispersionOperatorDG::addAxElemBlockToJac(const Eig
 						for (unsigned int j = 0; j < _radNNodes; j++) // iterate over all radial node dependencies
 						{
 							double entry = block(zNode * _radNNodes + rNode, depBlock * _elemNPoints + i * _radNNodes + j);
+
+							if (skipZeros && std::abs(entry) <= 1e-16)
+								continue;
+
 							if (compFac)
 								entry *= static_cast<double>(compFac[comp]);
 
-							if(std::abs(entry) > 1e-14)
-								// row: at current node and component
-								// col: add offset, go to current element, jump to current node
-								addEntry(jac, offRow + offColumn + depBlock * depBlockStride + j * _radNodeStride + i * _axNodeStride + comp, entry);
+							// row: at current node and component
+							// col: add offset, go to current element, jump to current node
+							addEntry(jac, offRow + offColumn + depBlock * depBlockStride + j * _radNodeStride + i * _axNodeStride + comp, entry);
 						}
 					}
 				}
@@ -1586,11 +1589,12 @@ void TwoDimensionalConvectionDispersionOperatorDG::addAxElemBlockToJac(const Eig
 void TwoDimensionalConvectionDispersionOperatorDG::addAxElemBlockToJac(const Eigen::MatrixXd& block, std::vector<T>& tripletList, const int offRow, const int offColumn, const int depElem)
 {
 	auto addEntry = [&tripletList](int row, int col, double value) {
-		//if (std::abs(value) > 1e-14)
 			tripletList.push_back(T(row, col, 0.0));
 		};
 
-	addAxElemBlockToJac(block, offRow, offColumn, depElem, addEntry);
+	// The pattern must hold every entry the assembly can write for any velocity and dispersion
+	// coefficient, so it is built from the structure of the block rather than from its values
+	addAxElemBlockToJac(block, offRow, offColumn, depElem, addEntry, nullptr, false);
 }
 /**
  * @brief adds an element block for all components to the system Jacobian
@@ -1602,7 +1606,7 @@ void TwoDimensionalConvectionDispersionOperatorDG::addAxElemBlockToJac(const Eig
  * @param [in] addEntry function to add entry to Jacobian or sparsity list
  */
 template <typename Action>
-void TwoDimensionalConvectionDispersionOperatorDG::addRadElemBlockToJac(const Eigen::MatrixXd* block, const int offRow, const int nLeftRadElemDep, const int depElem, Action addEntry)
+void TwoDimensionalConvectionDispersionOperatorDG::addRadElemBlockToJac(const Eigen::MatrixXd* block, const int offRow, const int nLeftRadElemDep, const int depElem, Action addEntry, const bool skipZeros)
 {
 	const int depBlockStride = _radElemStride; // stride in Jacobian per dependence block
 	const int offColumn = -nLeftRadElemDep * _radElemStride; // offset in Jacobian due to left element neighbours dependence
@@ -1624,7 +1628,7 @@ void TwoDimensionalConvectionDispersionOperatorDG::addRadElemBlockToJac(const Ei
 						{
 							const double entry = -block[comp](zNode * _radNNodes + rNode, offBlock + i * 5 * _radNNodes + depBlock * _radNNodes + j);
 
-							if (std::abs(entry) > 1e-14)
+							if (!skipZeros || std::abs(entry) > 1e-16)
 								// row: at current node and component
 								// col: add offset, go to current element, jump to current node
 								addEntry(jac, offRow + offColumn + depBlock * depBlockStride + j * _radNodeStride + i * _axNodeStride + comp, entry);
@@ -1681,11 +1685,11 @@ void TwoDimensionalConvectionDispersionOperatorDG::insertRadElemBlockToJac(const
 void TwoDimensionalConvectionDispersionOperatorDG::addRadElemBlockToJac(const Eigen::MatrixXd* block, std::vector<T>& tripletList, const int offRow, const int nLeftRadElemDep, const int depElem)
 {
 	auto addEntry = [&tripletList](int row, int col, double value) {
-		//if (std::abs(value) > 1e-14)
 			tripletList.push_back(T(row, col, 0.0));
 		};
 
-	addRadElemBlockToJac(block, offRow, nLeftRadElemDep, depElem, addEntry);
+	// See addAxElemBlockToJac(): the pattern follows the structure, not the values
+	addRadElemBlockToJac(block, offRow, nLeftRadElemDep, depElem, addEntry, false);
 }
 /**
  * @brief defines the convection dispersion Jacobian sparsity pattern in a tripletlist
