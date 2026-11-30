@@ -289,17 +289,17 @@ The models also differ in whether a mobile phase modifier (e.g., salt) is suppor
   - ✓
   - ×
 * - {ref}`spline-interpolation`
-  - ×
+  - ✓
   - ×
   - ✓
   - ✓
 * - {ref}`gaussian-process-regression`
-  - ×
+  - ✓
   - ×
   - ✓
   - ×
 * - {ref}`neural-network`
-  - ×
+  - ✓
   - ×
   - ✓
   - ×
