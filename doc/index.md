@@ -100,6 +100,7 @@ interface/index
 developer_guide/index
 api_reference
 CADET-Match <https://cadet.github.io/CADET-Match/master/index.html>
+CADET-RDM <https://cadet-rdm.readthedocs.io/en/latest/>
 license
 publications
 zbibliography
