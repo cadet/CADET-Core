@@ -250,6 +250,19 @@ Each particle type is specified in another subgroup `particle_type_XXX`, see {re
     - **Length:** 1
   ```
 
+`LINEAR_SOLVER`
+
+: Specifies the linear solver used to factorize the semidiscretized system. Optional, defaults to `Band`, and applies to both spatial discretization methods.
+  `Band` stores and factorizes the Jacobian as a band matrix. Where particles are present, their states are eliminated first, so that only the resulting banded Schur complement of the bulk phase and the particle blocks themselves are factorized.
+  Any other value selects a global sparse Eigen solver instead; for those we refer to the [Eigen documentation](https://eigen.tuxfamily.org/).
+
+  ```{list-table}
+
+  * - **Type:** string
+    - **Range:** $\{\texttt{Band}, \texttt{SparseLU}, \texttt{SparseQR}, ..., \texttt{BiCGSTAB}\}$
+    - **Length:** 1
+  ```
+
 ## Spatial discretization - Numerical Methods
 
 CADET offers two spatial discretization methods: Finite Volumes (FV) and Discontinuous Galerkin (DG). Each method has its own set of input fields.
@@ -316,19 +329,8 @@ For further information on the choice of discretization methods and their parame
     - **Length:** 1
   ```
 
-`LINEAR_SOLVER`
-
-: Specifies the linear solver variant used to factorize the semidiscretized system. Optional, defaults to `SparseLU`. For more information on these solvers, we refer to the [Eigen documentation](https://eigen.tuxfamily.org/)
-
-  ```{list-table}
-
-  * - **Type:** string
-    - **Range:** $\{\texttt{SparseLU}, \texttt{SparseQR}, ..., \texttt{BiCGSTAB}\}$
-    - **Length:** 1
-  ```
-
-  When using the DG method, we generally recommend specifying `USE_MODIFIED_NEWTON = 1` in {ref}`ffsolvertime`, i.e. to use the modified Newton method to solve the linear system within the time integrator.
-  For further information on discretization parameters, see also {ref}`non-consistency-solver-parameters`.
+When using the DG method, we generally recommend specifying `USE_MODIFIED_NEWTON = 1` in {ref}`ffsolvertime`, i.e. to use the modified Newton method to solve the linear system within the time integrator.
+For further information on discretization parameters, see also {ref}`non-consistency-solver-parameters`.
 
 ## Finite Volumes
 

@@ -138,10 +138,13 @@ bool ColumnModel1D<ConvDispOperator>::configureModelDiscretization(IParameterPro
 
 	const bool firstConfigCall = _tempState == nullptr; // used to not multiply allocate memory
 
-	if (firstConfigCall)
-		_linearSolver = cadet::linalg::setLinearSolver(paramProvider.exists("LINEAR_SOLVER") ? paramProvider.getString("LINEAR_SOLVER") : "SparseLU");
+	const std::string linearSolverName = paramProvider.exists("LINEAR_SOLVER") ? paramProvider.getString("LINEAR_SOLVER") : "Band";
 
-	_blockSolver = paramProvider.exists("BLOCK_JACOBIAN") ? paramProvider.getBool("BLOCK_JACOBIAN") : false;
+	_blockSolver = (linearSolverName == "Band");
+
+	// Consistent initialization solves against the global sparse Jacobian in either case
+	if (firstConfigCall)
+		_linearSolver = cadet::linalg::setLinearSolver(_blockSolver ? "SparseLU" : linearSolverName);
 
 	const std::string spatialMethod = paramProvider.getString("SPATIAL_METHOD");
 

@@ -395,7 +395,7 @@ protected:
 	bool _checkJacobianPattern; //!< Determines whether the next Jacobian assembly is checked against the sparsity pattern
 	double* _tempState; //!< Temporary storage with the size of the state vector or larger if binding models require it
 
-	//! @brief Block elimination of the particle states, selected by BLOCK_JACOBIAN
+	//! @brief Block elimination of the particle states, selected by LINEAR_SOLVER = Band
 	//! @details Particles of different axial nodes never couple, and film transfer ties a particle
 	//!          block to a contiguous range of bulk degrees of freedom around the node it sits at.
 	//!          That range is the node itself wherever the mass matrix is diagonal, and the whole

@@ -410,15 +410,15 @@ TEST_CASE("Column_1D as GRM with FV particles is invariant to an equivalent cons
 namespace
 {
 	/**
-	 * @brief Enables the block elimination of the particle states for the given unit
+	 * @brief Selects the global sparse linear solver for the given unit, instead of the default block elimination
 	 * @param [in,out] jpp ParameterProvider holding a full simulation setup
 	 */
-	void enableBlockJacobian(cadet::JsonParameterProvider& jpp)
+	void useSparseLinearSolver(cadet::JsonParameterProvider& jpp)
 	{
 		jpp.pushScope("model");
 		jpp.pushScope("unit_000");
 		jpp.pushScope("discretization");
-		jpp.set("BLOCK_JACOBIAN", true);
+		jpp.set("LINEAR_SOLVER", "SparseLU");
 		jpp.popScope();
 		jpp.popScope();
 		jpp.popScope();
@@ -448,7 +448,7 @@ TEST_CASE("Column_1D as GRM with DG equivalence of block elimination and sparse 
 	disc.setDisc(jpp1);
 	disc.setDisc(jpp2);
 
-	enableBlockJacobian(jpp2);
+	useSparseLinearSolver(jpp2);
 
 	tightenTimeIntegration(jpp1);
 	tightenTimeIntegration(jpp2);
@@ -465,7 +465,7 @@ TEST_CASE("Column_1D as LRMP with DG equivalence of block elimination and sparse
 	disc.setDisc(jpp1);
 	disc.setDisc(jpp2);
 
-	enableBlockJacobian(jpp2);
+	useSparseLinearSolver(jpp2);
 
 	tightenTimeIntegration(jpp1);
 	tightenTimeIntegration(jpp2);
@@ -500,7 +500,7 @@ TEST_CASE("Column_1D as GRM with DG equivalence of block elimination under surfa
 		jpp1.popScope();
 
 		cadet::JsonParameterProvider jpp2 = jpp1;
-		enableBlockJacobian(jpp2);
+		useSparseLinearSolver(jpp2);
 
 		tightenTimeIntegration(jpp1);
 		tightenTimeIntegration(jpp2);
@@ -534,7 +534,7 @@ TEST_CASE("Column_1D as GRM with DG equivalence of block elimination for differe
 	jpp1.popScope();
 
 	cadet::JsonParameterProvider jpp2 = jpp1;
-	enableBlockJacobian(jpp2);
+	useSparseLinearSolver(jpp2);
 
 	tightenTimeIntegration(jpp1);
 	tightenTimeIntegration(jpp2);

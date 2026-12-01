@@ -139,10 +139,12 @@ namespace cadet
 
 			paramProvider.pushScope("discretization");
 
-			if (firstConfigCall)
-				_linearSolver = cadet::linalg::setLinearSolver(paramProvider.exists("LINEAR_SOLVER") ? paramProvider.getString("LINEAR_SOLVER") : "SparseLU");
+			const std::string linearSolverName = paramProvider.exists("LINEAR_SOLVER") ? paramProvider.getString("LINEAR_SOLVER") : "Band";
 
-			_bandedSolver = paramProvider.exists("BANDED_JACOBIAN") ? paramProvider.getBool("BANDED_JACOBIAN") : false;
+			_bandedSolver = (linearSolverName == "Band");
+
+			if (firstConfigCall)
+				_linearSolver = cadet::linalg::setLinearSolver(_bandedSolver ? "SparseLU" : linearSolverName);
 
 			// A finite volume cell is a single node, which is all that separates the two
 			// discretizations here: everything below this point is expressed in discrete points.
