@@ -215,6 +215,39 @@ int ColumnModel1D<ConvDispOperator>::linearSolve(double t, double alpha, double 
 }
 
 /**
+ * @brief Measures the lower and upper bandwidth of the bulk block in the current sparsity pattern
+ * @details The reconstruction stencil mirrors with the flow direction, which swaps the two bandwidths
+ *          of the bulk block. Since the band factorization costs @f$ n l (l + u) @f$, the partition
+ *          follows the pattern that is about to be factorized instead of covering both cases with the
+ *          wider bandwidth on either side. Requires _blkOwner, so it runs after setupBlockSolver().
+ * @param [in] idxr Indexer
+ */
+template <typename ConvDispOperator>
+void ColumnModel1D<ConvDispOperator>::updateBulkBandwidths(const Indexer& idxr)
+{
+	const int nPureDofs = static_cast<int>(numPureDofs());
+
+	_bulkLowerBandwidth = 0;
+	_bulkUpperBandwidth = 0;
+
+	for (int row = 0; row < nPureDofs; ++row)
+	{
+		if (_blkOwner[row] >= 0)
+			continue;
+
+		for (Eigen::SparseMatrix<double, RowMajor>::InnerIterator it(_globalJac, row + idxr.offsetC()); it; ++it)
+		{
+			const int col = static_cast<int>(it.col()) - idxr.offsetC();
+			if ((col < 0) || (col >= nPureDofs) || (_blkOwner[col] >= 0))
+				continue;
+
+			_bulkLowerBandwidth = std::max(_bulkLowerBandwidth, row - col);
+			_bulkUpperBandwidth = std::max(_bulkUpperBandwidth, col - row);
+		}
+	}
+}
+
+/**
  * @brief Prepares the block elimination of the particle states
  * @details Determines which pure DOF belongs to which particle block and how wide the bulk and
  *          particle blocks are, and allocates the matrices the elimination works on. Called once
@@ -252,16 +285,17 @@ void ColumnModel1D<ConvDispOperator>::setupBlockSolver(const Indexer& idxr)
 			_blkOwner[_blkBegin[blk] + i] = blk;
 	}
 
-	// The bandwidths follow from the sparsity pattern, which is fixed once the discretization is.
-	// Each block keeps its own bandwidth, since particle types may differ in resolution and binding
-	// and the factorization cost grows quadratically in the bandwidth.
-	_bulkBandwidth = 0;
+	// The bandwidths follow from the sparsity pattern. A particle block keeps its own bandwidth, since
+	// particle types may differ in resolution and binding and the factorization cost grows quadratically
+	// in the bandwidth. Only the bulk block changes during a simulation, see updateBulkBandwidths().
 	_parBandwidth.assign(nBlocks, 0);
 	int maxBlockSize = 0;
 
 	for (int row = 0; row < nPureDofs; ++row)
 	{
 		const int rowBlk = _blkOwner[row];
+		if (rowBlk < 0)
+			continue;
 
 		for (Eigen::SparseMatrix<double, RowMajor>::InnerIterator it(_globalJac, row + idxr.offsetC()); it; ++it)
 		{
@@ -269,9 +303,7 @@ void ColumnModel1D<ConvDispOperator>::setupBlockSolver(const Indexer& idxr)
 			if ((col < 0) || (col >= nPureDofs))
 				continue;
 
-			if ((rowBlk < 0) && (_blkOwner[col] < 0))
-				_bulkBandwidth = std::max(_bulkBandwidth, std::abs(col - row));
-			else if ((rowBlk >= 0) && (_blkOwner[col] == rowBlk))
+			if (_blkOwner[col] == rowBlk)
 				_parBandwidth[rowBlk] = std::max(_parBandwidth[rowBlk], std::abs(col - row));
 		}
 	}
@@ -279,7 +311,12 @@ void ColumnModel1D<ConvDispOperator>::setupBlockSolver(const Indexer& idxr)
 	for (int blk = 0; blk < nBlocks; ++blk)
 		maxBlockSize = std::max(maxBlockSize, _blkSize[blk]);
 
+	// Reserve the wider of the two bandwidths on both sides so that the partition can be switched
+	// when the flow reverses, then take the partition of the pattern that is in place now
+	updateBulkBandwidths(idxr);
+	_bulkBandwidth = std::max(_bulkLowerBandwidth, _bulkUpperBandwidth);
 	_schurBulk.resize(nBulk, _bulkBandwidth, _bulkBandwidth);
+	_schurBulk.repartition(_bulkLowerBandwidth, _bulkUpperBandwidth);
 
 	_blkMethod.resize(nBlocks);
 	_blkJac.resize(nBlocks);

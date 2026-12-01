@@ -247,10 +247,14 @@ namespace cadet
 				_jacDisc.resize((_disc.nComp + _disc.strideBound) * _disc.nPoints, (_disc.nComp + _disc.strideBound) * _disc.nPoints);
 			else
 			{
-				// The bandwidths swap on flow reversal, so reserve the wider of the two on both sides.
+				// Reserve the wider of the two bandwidths on both sides so that the partition can be
+				// switched on flow reversal, then take the partition of forward flow.
 				// Binding couples states within a node and stays inside the transport bandwidth.
-				const unsigned int halfBandwidth = std::max(_convDispOp.jacobianLowerBandwidth(), _convDispOp.jacobianUpperBandwidth());
+				const unsigned int lb = _convDispOp.jacobianLowerBandwidth();
+				const unsigned int ub = _convDispOp.jacobianUpperBandwidth();
+				const unsigned int halfBandwidth = std::max(lb, ub);
 				_jacDiscBand.resize((_disc.nComp + _disc.strideBound) * _disc.nPoints, halfBandwidth, halfBandwidth);
+				_jacDiscBand.repartition(lb, ub);
 			}
 
 			const std::size_t algebraicStride = _disc.nComp + _disc.strideBound;
@@ -552,6 +556,19 @@ namespace cadet
 
 			if (!flowDirectionChanged && (secIdx != 0))
 				return;
+
+			// The operator reports the bandwidths of forward flow, which the reversed flow swaps.
+			// Factorizing the true partition instead of the wider symmetric one it was allocated
+			// with saves work in every band LU, see configureModelDiscretization().
+			if (_bandedSolver)
+			{
+				const unsigned int lb = _convDispOp.jacobianLowerBandwidth();
+				const unsigned int ub = _convDispOp.jacobianUpperBandwidth();
+				if (_convDispOp.forwardFlow())
+					_jacDiscBand.repartition(lb, ub);
+				else
+					_jacDiscBand.repartition(ub, lb);
+			}
 
 			prepareADvectors(adJac);
 		}

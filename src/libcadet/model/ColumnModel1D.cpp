@@ -59,8 +59,8 @@ constexpr double SurfVolRatioSlab = 1.0;
 
 template <typename ConvDispOperator>
 ColumnModel1D<ConvDispOperator>::ColumnModel1D(UnitOpIdx unitOpIdx) : UnitOperationBase(unitOpIdx),
-	_globalJac(), _globalJacDisc(), _jacInlet(), _colPorosity(1, 1.0), _unitPorosity(1.0),
-	_axiallyConstantColPorosity(true), _analyticJac(true), _jacobianAdDirs(0), _factorizeJacobian(false), _checkJacobianPattern(true), _tempState(nullptr), _blockSolver(false), _bulkBandwidth(0),
+	_globalJac(), _globalJacDisc(), _jacInlet(),
+	_colPorosity(1, 1.0), _unitPorosity(1.0), _axiallyConstantColPorosity(true), _analyticJac(true), _jacobianAdDirs(0), _factorizeJacobian(false), _checkJacobianPattern(true), _blockSolver(false), _bulkBandwidth(0), _bulkLowerBandwidth(0), _bulkUpperBandwidth(0), _tempState(nullptr),
 	_initC(0), _initCp(0), _initCs(0), _initState(0), _initStateDot(0)
 {
 }
@@ -733,6 +733,14 @@ void ColumnModel1D<ConvDispOperator>::notifyDiscontinuousSectionTransition(doubl
 
 	// The pattern has just been rebuilt, so the next Jacobian assembly is checked against it
 	_checkJacobianPattern = true;
+
+	// Reversing the flow swaps the two bandwidths of the bulk block, which the Schur complement
+	// is factorized at, see updateBulkBandwidths()
+	if (_blockSolver)
+	{
+		updateBulkBandwidths(idxr);
+		_schurBulk.repartition(_bulkLowerBandwidth, _bulkUpperBandwidth);
+	}
 
 	for (int parType = 0; parType < _disc.nParType; parType++)
 	{
