@@ -303,6 +303,7 @@ protected:
 	unsigned int _maxNewtonIter; //!< Maximum number of Newton iterations for original DAE system
 	unsigned int _maxErrorTestFail; //!< Maximum number of local time integration error test failures
 	unsigned int _maxConvTestFail; //!< Maximum number of Newton iteration failures
+	unsigned int _maxBDFOrder; //!< Maximum order of the variable-order BDF formula
 	unsigned int _maxNewtonIterSens; //!< Maximum number of Newton iterations for forward sensitivity systems
 
 	SectionIdx _curSec; //!< Index of the current section

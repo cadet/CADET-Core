@@ -236,6 +236,17 @@
     - **Length:** 1
   ```
 
+`MAX_BDF_ORDER`
+
+: Maximum order of BDF time integration method (optional, defaults to 5)
+
+  ```{list-table}
+
+  * - **Type:** int
+    - **Range:** $\{1,2,3,4,5\}$
+    - **Length:** 1
+  ```
+
 `MAX_NEWTON_ITER_SENS`
 
 : Maximum number of Newton iterations in forward sensitivity time step (optional, defaults to 4 (IDAS default))
