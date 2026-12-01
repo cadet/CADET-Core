@@ -484,7 +484,7 @@ namespace cadet
 	Simulator::Simulator(unsigned int solver) : _model(nullptr), _solRecorder(nullptr), _idaMemBlock(nullptr), _vecStateY(nullptr),
 		_vecStateYdot(nullptr), _vecFwdYs(nullptr), _vecFwdYsDot(nullptr), _numFwdSensVecs(0),
 		_relTolS(1.0e-9), _absTol(1, 1.0e-12), _relTol(1.0e-9), _initStepSize(1, 1.0e-6), _maxSteps(10000), _maxStepSize(0.0),
-		_nThreads(0), _modifiedNewton(false), _sensErrorTestEnabled(true), _maxNewtonIter(4), _maxErrorTestFail(10), _maxConvTestFail(10),
+		_nThreads(0), _modifiedNewton(false), _sensErrorTestEnabled(true), _maxNewtonIter(4), _maxErrorTestFail(10), _maxConvTestFail(10), _maxBDFOrder(5),
 		_maxNewtonIterSens(4), _curSec(0), _idasStatsOffset{0, 0, 0, 0}, _nLinSolverSetups(0), _skipConsistencyStateY(false), _skipConsistencySensitivity(false),
 		_consistentInitMode(ConsistentInitialization::Full), _consistentInitModeSens(ConsistentInitialization::Full),
 		_vecADres(nullptr), _vecADy(nullptr), _lastIntTime(0.0), _notification(nullptr), _stoppedByCallback(false), _linearSolver(nullptr),
@@ -615,6 +615,7 @@ namespace cadet
 		IDASetMaxNonlinIters(_idaMemBlock, _maxNewtonIter);
 		IDASetMaxErrTestFails(_idaMemBlock, _maxErrorTestFail);
 		IDASetMaxConvFails(_idaMemBlock, _maxConvTestFail);
+		IDASetMaxOrd(_idaMemBlock, _maxBDFOrder);
 
 		IDASetNonlinConvCoef(_idaMemBlock, _nonLinCoeff);
 
@@ -1294,7 +1295,7 @@ namespace cadet
 			return itUnitState != _solutionTimesUnitState.end() && *itUnitState == t;
 		};
 
-		LOG(Debug) << "#MaxNewton: " << _maxNewtonIter << ", #MaxErrTestFail: " << _maxErrorTestFail << ", #MaxConvTestFail: " << _maxConvTestFail;
+		LOG(Debug) << "#MaxNewton: " << _maxNewtonIter << ", #MaxErrTestFail: " << _maxErrorTestFail << ", #MaxConvTestFail: " << _maxConvTestFail << ", MaxBDFOrder: " << _maxBDFOrder;
 		if (wantSensitivities)
 		{
 			LOG(Debug) << "Sensitvities in error test: " << _sensErrorTestEnabled << ", #MaxNewtonSens: " << _maxNewtonIterSens;
@@ -1799,6 +1800,13 @@ namespace cadet
 
 		if (paramProvider.exists("MAX_CONVTEST_FAIL"))
 			_maxConvTestFail = readNonNegativeInt(paramProvider, "MAX_CONVTEST_FAIL");
+
+		if (paramProvider.exists("MAX_BDF_ORDER"))
+		{
+			_maxBDFOrder = readNonNegativeInt(paramProvider, "MAX_BDF_ORDER");
+			if ((_maxBDFOrder < 1) || (_maxBDFOrder > 5))
+				throw InvalidParameterException("Field MAX_BDF_ORDER has to be between 1 and 5, but is " + std::to_string(_maxBDFOrder));
+		}
 
 		if (paramProvider.exists("MAX_NEWTON_ITER_SENS"))
 			_maxNewtonIterSens = readNonNegativeInt(paramProvider, "MAX_NEWTON_ITER_SENS");
