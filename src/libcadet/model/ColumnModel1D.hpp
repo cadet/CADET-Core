@@ -281,6 +281,7 @@ protected:
 	void assembleDiscretizedGlobalJacobian(double alpha, Indexer idxr);
 
 	void setupBlockSolver(const Indexer& idxr);
+	void updateBulkBandwidths(const Indexer& idxr);
 	bool blockFactorize(const Indexer& idxr);
 	bool blockSolve(double* const rhs, const Indexer& idxr);
 	bool particleBlockFactorize(int blk);
@@ -411,7 +412,9 @@ protected:
 	};
 
 	bool _blockSolver; //!< Determines whether the particle blocks are eliminated instead of factorizing the global Jacobian
-	int _bulkBandwidth; //!< Half bandwidth of the bulk Jacobian, only used when _blockSolver is set
+	int _bulkBandwidth; //!< Half bandwidth the bulk Jacobian is allocated with, only used when _blockSolver is set
+	int _bulkLowerBandwidth; //!< Lower bandwidth of the bulk Jacobian in the current section, only used when _blockSolver is set
+	int _bulkUpperBandwidth; //!< Upper bandwidth of the bulk Jacobian in the current section, only used when _blockSolver is set
 	std::vector<int> _parBandwidth; //!< Half bandwidth of each particle block, only used when _blockSolver is set
 	std::vector<int> _blkBegin; //!< First pure DOF of each particle block
 	std::vector<int> _blkSize; //!< Number of DOFs of each particle block
