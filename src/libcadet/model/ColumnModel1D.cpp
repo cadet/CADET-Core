@@ -734,13 +734,10 @@ void ColumnModel1D<ConvDispOperator>::notifyDiscontinuousSectionTransition(doubl
 	// The pattern has just been rebuilt, so the next Jacobian assembly is checked against it
 	_checkJacobianPattern = true;
 
-	// Reversing the flow swaps the two bandwidths of the bulk block, which the Schur complement
-	// is factorized at, see updateBulkBandwidths()
+	// The pattern was just rebuilt, and reversing the flow swaps the two bandwidths of the bulk
+	// block, so every quantity the block elimination derives from the pattern is measured again
 	if (_blockSolver)
-	{
-		updateBulkBandwidths(idxr);
-		_schurBulk.repartition(_bulkLowerBandwidth, _bulkUpperBandwidth);
-	}
+		setupBlockSolver(idxr);
 
 	for (int parType = 0; parType < _disc.nParType; parType++)
 	{

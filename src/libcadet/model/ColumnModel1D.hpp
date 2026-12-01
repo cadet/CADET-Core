@@ -279,6 +279,7 @@ protected:
 	void assembleDiscretizedGlobalJacobian(double alpha, Indexer idxr);
 
 	void setupBlockSolver(const Indexer& idxr);
+	void updateBlockFootprints(const Indexer& idxr);
 	void updateBulkBandwidths(const Indexer& idxr);
 	bool blockFactorize(const Indexer& idxr);
 	bool blockSolve(double* const rhs, const Indexer& idxr);
@@ -393,11 +394,14 @@ protected:
 	double* _tempState; //!< Temporary storage with the size of the state vector or larger if binding models require it
 
 	//! @brief Block elimination of the particle states, selected by BLOCK_JACOBIAN
-	//! @details Particles of different axial nodes never couple, and film transfer only ties a
-	//!          particle block to the bulk node it sits at. Eliminating the particle blocks
-	//!          therefore only alters the per node diagonal blocks of the bulk Jacobian, which
-	//!          leaves it banded, so the whole system is solved by small banded factorizations
-	//!          instead of one sparse factorization over all degrees of freedom.
+	//! @details Particles of different axial nodes never couple, and film transfer ties a particle
+	//!          block to a contiguous range of bulk degrees of freedom around the node it sits at.
+	//!          That range is the node itself wherever the mass matrix is diagonal, and the whole
+	//!          element where it is not, so it is measured from the sparsity pattern rather than
+	//!          assumed, see updateBlockFootprints(). Eliminating the particle blocks therefore
+	//!          alters the bulk Jacobian only within those ranges, which leaves it banded, so the
+	//!          whole system is solved by small banded factorizations instead of one sparse
+	//!          factorization over all degrees of freedom.
 	//! @brief Factorization used for a single particle block
 	//! @details A particle block is banded, but how much the band buys over a dense factorization
 	//!          depends on the particle discretization. A homogeneous particle has a single point
@@ -417,6 +421,8 @@ protected:
 	std::vector<int> _blkBegin; //!< First pure DOF of each particle block
 	std::vector<int> _blkSize; //!< Number of DOFs of each particle block
 	std::vector<int> _blkNode; //!< Axial node each particle block belongs to
+	std::vector<int> _blkBulkBegin; //!< First bulk DOF each particle block couples to
+	std::vector<int> _blkBulkSize; //!< Number of bulk DOFs each particle block couples to
 	std::vector<int> _blkOwner; //!< Particle block owning each pure DOF, @c -1 for the bulk
 	std::vector<ParticleBlockMethod> _blkMethod; //!< Factorization chosen for each particle block
 	std::vector<int> _blkNodeStride; //!< Number of DOFs per discrete particle point of each block

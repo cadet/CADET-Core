@@ -24,6 +24,7 @@
 
 #include <ostream>
 #include <algorithm>
+#include <stdexcept>
 
 namespace cadet
 {
@@ -1098,7 +1099,11 @@ public:
 	 */
 	inline void repartition(int lowerBand, int upperBand)
 	{
-		cadet_assert(_capacity >= _rows * stride(lowerBand, upperBand));
+		// Checked in every build: a partition the allocation cannot hold would not fail here but
+		// in the writes and the factorization that follow, which overrun the buffer silently
+		if (_capacity < _rows * stride(lowerBand, upperBand))
+			throw std::length_error("Band matrix partition exceeds its capacity");
+
 		_lowerBand = lowerBand;
 		_upperBand = upperBand;
 	}

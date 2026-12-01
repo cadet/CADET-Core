@@ -11,6 +11,7 @@
 // =================================================================================
 
 #include "model/ColumnModel1D.hpp"
+#include "cadet/Exceptions.hpp"
 #include "model/BindingModel.hpp"
 #include "model/parts/BindingCellKernel.hpp"
 #include "AdUtils.hpp"
@@ -215,6 +216,74 @@ int ColumnModel1D<ConvDispOperator>::linearSolve(double t, double alpha, double 
 }
 
 /**
+ * @brief Measures the bulk degrees of freedom each particle block couples to
+ * @details Film transfer enters the bulk equation through the inverse mass matrix of the
+ *          discretization. Where that is diagonal the coupling stays at the node the particle sits
+ *          at, but a variable coefficient leaves a full elemental mass matrix, which spreads it
+ *          over every node of the element. The range is therefore taken from the sparsity pattern
+ *          instead of assumed, in both directions, since the two couplings are transposes of one
+ *          another only in structure, not necessarily in extent. Requires _blkOwner, so it runs
+ *          after the block ownership is known.
+ * @param [in] idxr Indexer
+ */
+template <typename ConvDispOperator>
+void ColumnModel1D<ConvDispOperator>::updateBlockFootprints(const Indexer& idxr)
+{
+	const int nPureDofs = static_cast<int>(numPureDofs());
+	const int nBlocks = static_cast<int>(_blkBegin.size());
+
+	std::vector<int> lo(nBlocks, std::numeric_limits<int>::max());
+	std::vector<int> hi(nBlocks, std::numeric_limits<int>::min());
+
+	for (int row = 0; row < nPureDofs; ++row)
+	{
+		const int rowBlk = _blkOwner[row];
+
+		for (Eigen::SparseMatrix<double, RowMajor>::InnerIterator it(_globalJac, row + idxr.offsetC()); it; ++it)
+		{
+			const int col = static_cast<int>(it.col()) - idxr.offsetC();
+			if ((col < 0) || (col >= nPureDofs))
+				continue;
+
+			const int colBlk = _blkOwner[col];
+
+			// A bulk row reaching into a block, or a block row reaching into the bulk
+			if ((rowBlk < 0) && (colBlk >= 0))
+			{
+				lo[colBlk] = std::min(lo[colBlk], row);
+				hi[colBlk] = std::max(hi[colBlk], row);
+			}
+			else if ((rowBlk >= 0) && (colBlk < 0))
+			{
+				lo[rowBlk] = std::min(lo[rowBlk], col);
+				hi[rowBlk] = std::max(hi[rowBlk], col);
+			}
+		}
+	}
+
+	_blkBulkBegin.assign(nBlocks, 0);
+	_blkBulkSize.assign(nBlocks, 0);
+
+	for (int blk = 0; blk < nBlocks; ++blk)
+	{
+		if (lo[blk] > hi[blk])
+		{
+			// A block without film transfer is eliminated on its own and leaves the bulk untouched
+			_blkBulkBegin[blk] = _blkNode[blk] * idxr.strideColNode();
+			continue;
+		}
+
+		_blkBulkBegin[blk] = lo[blk];
+		_blkBulkSize[blk] = hi[blk] - lo[blk] + 1;
+
+		// The footprint indexes the bulk right hand side directly in blockSolve(), so a block
+		// reaching past the bulk block would be written outside of it
+		if (hi[blk] >= static_cast<int>(_disc.nPoints) * idxr.strideColNode())
+			throw InvalidParameterException("Particle block " + std::to_string(blk) + " couples to degrees of freedom outside the bulk block");
+	}
+}
+
+/**
  * @brief Measures the lower and upper bandwidth of the bulk block in the current sparsity pattern
  * @details The reconstruction stencil mirrors with the flow direction, which swaps the two bandwidths
  *          of the bulk block. Since the band factorization costs @f$ n l (l + u) @f$, the partition
@@ -245,6 +314,15 @@ void ColumnModel1D<ConvDispOperator>::updateBulkBandwidths(const Indexer& idxr)
 			_bulkUpperBandwidth = std::max(_bulkUpperBandwidth, col - row);
 		}
 	}
+
+	// Eliminating a block fills its whole footprint, which the band has to hold even where the
+	// bulk pattern itself is narrower, see updateBlockFootprints()
+	int fill = 0;
+	for (int size : _blkBulkSize)
+		fill = std::max(fill, size - 1);
+
+	_bulkLowerBandwidth = std::max(_bulkLowerBandwidth, fill);
+	_bulkUpperBandwidth = std::max(_bulkUpperBandwidth, fill);
 }
 
 /**
@@ -313,6 +391,7 @@ void ColumnModel1D<ConvDispOperator>::setupBlockSolver(const Indexer& idxr)
 
 	// Reserve the wider of the two bandwidths on both sides so that the partition can be switched
 	// when the flow reverses, then take the partition of the pattern that is in place now
+	updateBlockFootprints(idxr);
 	updateBulkBandwidths(idxr);
 	_bulkBandwidth = std::max(_bulkLowerBandwidth, _bulkUpperBandwidth);
 	_schurBulk.resize(nBulk, _bulkBandwidth, _bulkBandwidth);
@@ -480,9 +559,9 @@ void ColumnModel1D<ConvDispOperator>::setupBlockSolver(const Indexer& idxr)
 			_blkJac[blk].resize(facSize, facBandwidth, facBandwidth);
 		}
 
-		_blkToBulk[blk].setZero(idxr.strideColNode(), _blkSize[blk]);
-		_bulkToBlk[blk].setZero(_blkSize[blk], idxr.strideColNode());
-		_blkSchurFactor[blk].setZero(_blkSize[blk], idxr.strideColNode());
+		_blkToBulk[blk].setZero(_blkBulkSize[blk], _blkSize[blk]);
+		_bulkToBlk[blk].setZero(_blkSize[blk], _blkBulkSize[blk]);
+		_blkSchurFactor[blk].setZero(_blkSize[blk], _blkBulkSize[blk]);
 	}
 
 	_blkScratch.resize(maxBlockSize);
@@ -495,9 +574,9 @@ void ColumnModel1D<ConvDispOperator>::setupBlockSolver(const Indexer& idxr)
  * @details Splits the assembled Jacobian into the bulk block, one block per particle, and the
  *          film transfer couplings between them. Each particle block is factorized on its own and
  *          applied to its coupling, and the resulting Schur complement is subtracted from the bulk
- *          block before that is factorized. Since every coupling touches a single axial node, the
- *          Schur complement only changes the diagonal blocks of the bulk Jacobian and the bulk
- *          stays banded.
+ *          block before that is factorized. A coupling reaches only the bulk degrees of freedom of
+ *          its own footprint, so the Schur complement changes the bulk Jacobian only inside those
+ *          and the bulk stays banded, see updateBlockFootprints().
  * @param [in] idxr Indexer
  * @return @c true if all factorizations succeeded, otherwise @c false
  */
@@ -545,7 +624,7 @@ bool ColumnModel1D<ConvDispOperator>::blockFactorize(const Indexer& idxr)
 			if (colBlk < 0)
 				_schurBulk.row(row)[col - row] = val;
 			else
-				_blkToBulk[colBlk](row - _blkNode[colBlk] * strideNode, col - _blkBegin[colBlk]) = val;
+				_blkToBulk[colBlk](row - _blkBulkBegin[colBlk], col - _blkBegin[colBlk]) = val;
 		}
 	}
 
@@ -554,7 +633,7 @@ bool ColumnModel1D<ConvDispOperator>::blockFactorize(const Indexer& idxr)
 	for (int blk = 0; blk < nBlocks; ++blk)
 	{
 		const int begin = _blkBegin[blk];
-		const int nodeBase = _blkNode[blk] * strideNode;
+		const int nodeBase = _blkBulkBegin[blk];
 		const bool condensed = _blkLocalStride[blk] > 0;
 		const bool dense = _blkMethod[blk] == ParticleBlockMethod::Dense;
 
@@ -588,7 +667,9 @@ bool ColumnModel1D<ConvDispOperator>::blockFactorize(const Indexer& idxr)
 			return false;
 
 		// _blkSchurFactor = J_p^{-1} J_{p,bulk}, reused by the back substitution in blockSolve()
-		for (int comp = 0; comp < strideNode; ++comp)
+		const int footprint = _blkBulkSize[blk];
+
+		for (int comp = 0; comp < footprint; ++comp)
 		{
 			for (int i = 0; i < _blkSize[blk]; ++i)
 				_blkScratch[i] = _bulkToBlk[blk](i, comp);
@@ -600,12 +681,15 @@ bool ColumnModel1D<ConvDispOperator>::blockFactorize(const Indexer& idxr)
 				_blkSchurFactor[blk](i, comp) = _blkScratch[i];
 		}
 
-		const Eigen::MatrixXd update = _blkToBulk[blk] * _blkSchurFactor[blk];
-		const int base = _blkNode[blk] * strideNode;
+		if (footprint == 0)
+			continue;
 
-		for (int row = 0; row < strideNode; ++row)
+		const Eigen::MatrixXd update = _blkToBulk[blk] * _blkSchurFactor[blk];
+		const int base = _blkBulkBegin[blk];
+
+		for (int row = 0; row < footprint; ++row)
 		{
-			for (int col = 0; col < strideNode; ++col)
+			for (int col = 0; col < footprint; ++col)
 				_schurBulk.row(base + row)[col - row] -= update(row, col);
 		}
 	}
@@ -821,7 +905,6 @@ template <typename ConvDispOperator>
 bool ColumnModel1D<ConvDispOperator>::blockSolve(double* const rhs, const Indexer& idxr)
 {
 	const int nBlocks = static_cast<int>(_blkBegin.size());
-	const int strideNode = idxr.strideColNode();
 
 	// Forward substitution: take the particle contributions over to the bulk right hand side
 	for (int blk = 0; blk < nBlocks; ++blk)
@@ -831,8 +914,8 @@ bool ColumnModel1D<ConvDispOperator>::blockSolve(double* const rhs, const Indexe
 		if (cadet_unlikely(!particleBlockSolve(blk, blkRhs)))
 			return false;
 
-		double* const bulkRhs = rhs + _blkNode[blk] * strideNode;
-		for (int row = 0; row < strideNode; ++row)
+		double* const bulkRhs = rhs + _blkBulkBegin[blk];
+		for (int row = 0; row < _blkBulkSize[blk]; ++row)
 		{
 			double sum = 0.0;
 			for (int i = 0; i < _blkSize[blk]; ++i)
@@ -849,12 +932,12 @@ bool ColumnModel1D<ConvDispOperator>::blockSolve(double* const rhs, const Indexe
 	for (int blk = 0; blk < nBlocks; ++blk)
 	{
 		double* const blkRhs = rhs + _blkBegin[blk];
-		double const* const bulkSol = rhs + _blkNode[blk] * strideNode;
+		double const* const bulkSol = rhs + _blkBulkBegin[blk];
 
 		for (int i = 0; i < _blkSize[blk]; ++i)
 		{
 			double sum = 0.0;
-			for (int comp = 0; comp < strideNode; ++comp)
+			for (int comp = 0; comp < _blkBulkSize[blk]; ++comp)
 				sum += _blkSchurFactor[blk](i, comp) * bulkSol[comp];
 
 			blkRhs[i] -= sum;
