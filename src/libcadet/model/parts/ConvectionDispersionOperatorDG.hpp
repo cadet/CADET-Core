@@ -92,9 +92,9 @@ namespace parts
 		int residual(const IModel& model, double t, unsigned int secIdx, active const* y, double const* yDot, active* res, WithoutParamSensitivity);
 
 		template <typename StateType>
-		int calcTransportJacobian(const IModel&, double t, unsigned int secIdx, Eigen::SparseMatrix<double, RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, const int bulkOffset, const StateType* const y);
-		int calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, double const* y) override;
-		int calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y) override;
+		int calcTransportJacobian(const IModel&, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, const int bulkOffset, const StateType* const y);
+		int calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, double const* y) override;
+		int calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y) override;
 
 		typedef Eigen::Triplet<double> T;
 		void convDispJacPattern(std::vector<T>& tripletList, const int bulkOffset = 0) const override;
@@ -675,7 +675,7 @@ namespace parts
 		/**
 		* @brief analytically calculates the convection dispersion jacobian for the collocation DG scheme
 		*/
-		int calcConvDispCollocationDGSEMJacobian(Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, const int offC = 0) const
+		int calcConvDispCollocationDGSEMJacobian(linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, const int offC = 0) const
 		{
 			const int strideColBound = strideColNode() - _nComp;
 
@@ -905,9 +905,9 @@ namespace parts
 		int residual(const IModel& model, double t, unsigned int secIdx, active const* y, double const* yDot, active* res, WithoutParamSensitivity);
 
 		template <typename StateType>
-		int calcTransportJacobian(const IModel&, double t, unsigned int secIdx, Eigen::SparseMatrix<double, RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, const int bulkOffset, const StateType* const y);
-		int calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, double const* y) override;
-		int calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y) override;
+		int calcTransportJacobian(const IModel&, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, const int bulkOffset, const StateType* const y);
+		int calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, double const* y) override;
+		int calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y) override;
 
 		typedef Eigen::Triplet<double> T;
 		void convDispJacPattern(std::vector<T>& tripletList, const int bulkOffset = 0) const override;
@@ -1148,7 +1148,7 @@ namespace parts
 		Eigen::MatrixXd DGjacobianConvBlock(unsigned int elemIdx);
 		Eigen::MatrixXd DGjacobianDispBlock(unsigned int elemIdx, unsigned int comp);
 		Eigen::MatrixXd getGBlock(unsigned int elemIdx);
-		void calcConvDispDGSEMJacobian(Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, const int offC);
+		void calcConvDispDGSEMJacobian(linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, const int offC);
 
 		/* ===================================================================
 			*  Residual helpers (shared pattern with radial)

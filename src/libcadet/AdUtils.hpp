@@ -20,6 +20,7 @@
 
 #include "AutoDiff.hpp"
 #include "CompileTimeConfig.hpp"
+#include "linalg/JacobianMatrixView.hpp"
 
 #include <Eigen/Sparse>
 
@@ -81,7 +82,7 @@ void extractBandedJacobianFromAd(active const* const adVec, int adDirOffset, int
 * @param [out] mat Eigen matrix to be populated with the Jacobian block
 */
 void extractBandedBlockEigenJacobianFromAd(active const* const adVec, int adDirOffset, int diagDir, const int lowerBandwidth, const int upperBandwidth,
-	const int blockOffset, const int nCols, Eigen::SparseMatrix<double, Eigen::RowMajor>& mat, const int matrixOffset = 0);
+	const int blockOffset, const int nCols, linalg::JacobianMatrixView mat, const int matrixOffset = 0);
 
 /**
 	* @brief Extracts a band matrix (Eigen lib) from band compressed AD seed vectors
@@ -114,7 +115,7 @@ void extractBandedEigenJacobianFromAd(active const* const adVec, int adDirOffset
 	* @param [in] mat BandMatrix populated with the analytic Jacobian
 	* @return The maximum absolute relative difference between the matrix elements
 	*/
-double compareBandedEigenJacobianWithAd(active const* const adVec, const int adDirOffset, const int diagDir, const int lowerBandwidth, const int upperBandwidth, const int blockOffset, const int nRows, const Eigen::SparseMatrix<double, Eigen::RowMajor>& mat, const int matrixOffset);
+double compareBandedEigenJacobianWithAd(active const* const adVec, const int adDirOffset, const int diagDir, const int lowerBandwidth, const int upperBandwidth, const int blockOffset, const int nRows, linalg::JacobianMatrixView mat, const int matrixOffset);
 
 /**
  * @brief Sets seed vectors on an AD vector for computing a dense Jacobian

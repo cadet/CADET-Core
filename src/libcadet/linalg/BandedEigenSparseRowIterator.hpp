@@ -13,6 +13,7 @@
 #include <Eigen/Dense>
 
 #include "SparseSolverInterface.hpp"
+#include "linalg/JacobianMatrixView.hpp"
 #include "cadet/cadetCompilerInfo.hpp"
 #include "common/CompilerSpecific.hpp"
 
@@ -29,15 +30,18 @@ public:
 	/**
 	 * @brief Creates a ConstBandedSparseRowIterator pointing nowhere
 	 */
-	BandedEigenSparseRowIterator() : _matrix(nullptr), _values(nullptr), _colIdx(nullptr), _row(-1), _numNonZero(0), _dummy(0.0), _size(0) { }
+	BandedEigenSparseRowIterator() : _matrix(), _values(nullptr), _colIdx(nullptr), _firstCol(0), _row(-1), _numNonZero(0), _dummy(0.0), _size(0) { }
 
 	/**
 	 * @brief Creates a BandedSparseRowIterator of the given matrix row
+	 * @details The matrix may be stored sparsely or as a band matrix, see JacobianMatrixView. The
+	 *          storage is resolved whenever the iterator changes row, so that the accessors below
+	 *          reach the entries of either the same way.
 	 * @param [in] mat Matrix
 	 * @param [in] row Index of the row
 	 */
-	BandedEigenSparseRowIterator(Eigen::SparseMatrix<double, 0x1>& mat, int row)
-		: _matrix(&mat), _values(nullptr), _colIdx(nullptr), _row(row), _numNonZero(0),
+	BandedEigenSparseRowIterator(JacobianMatrixView mat, int row)
+		: _matrix(mat), _values(nullptr), _colIdx(nullptr), _firstCol(0), _row(row), _numNonZero(0),
 		_dummy(0.0), _size(mat.rows())
 	{
 		// A row outside the matrix is admissible, see operator+=(). updateOnRowChange() gives it an
@@ -93,15 +97,8 @@ public:
 	{
 		for (int i = 0; i < length; ++i)
 		{
-			int col = _row + startDiag + i;
-			for (int j = 0; j < _numNonZero; ++j)
-			{
-				if (_colIdx[j] == col)
-				{
-					_values[j] += factor * row[i];
-					break;
-				}
-			}
+			if (double* const pos = find(_row + startDiag + i))
+				*pos += factor * row[i];
 		}
 	}
 
@@ -137,40 +134,18 @@ public:
 			return _dummy;
 		}
 
-		// A row whose column indices are consecutive is addressed directly. The band pattern of a
-		// transport row and the single node a bound state couples to are both of that shape, so
-		// this resolves nearly every access of a Jacobian assembly. The comparison validates the
-		// guess, which leaves the search below for any other pattern.
-		if (cadet_likely(_numNonZero > 0))
+		if (double* const pos = find(col))
+			return *pos;
+
+		// Band storage holds every position inside its bandwidth, so only a sparsity pattern can be
+		// missing the column. It is inserted, which leaves the compressed storage behind.
+		if (_colIdx)
 		{
-			const int offset = col - _colIdx[0];
-			if ((offset >= 0) && (offset < _numNonZero) && (_colIdx[offset] == col))
-				return _values[offset];
-		}
+			_matrix.coeffRef(_row, col) = 0.0;
+			updateOnRowChange();
 
-		// Binary search
-		int left = 0;
-		int right = _numNonZero - 1;
-		while (left <= right)
-		{
-			int mid = (left + right) / 2;
-			if (_colIdx[mid] == col)
-				return _values[mid];
-			if (_colIdx[mid] < col)
-				left = mid + 1;
-			else right = mid - 1;
-		}
-
-		// if element not found
-		_matrix->coeffRef(_row, col) = 0.0;
-
-		updateOnRowChange();
-
-		// Fallback
-		for (int i = 0; i < _numNonZero; ++i)
-		{
-			if (_colIdx[i] == col)
-				return _values[i];
+			if (double* const pos = find(col))
+				return *pos;
 		}
 
 		// We don't have it
@@ -180,27 +155,10 @@ public:
 
 	inline double native(sparse_int_t col) const
 	{
-		cadet_assert((col >= 0) && (col < _matrix->rows()));
+		cadet_assert((col >= 0) && (col < _size));
 
-		// Consecutive column indices are addressed directly, see the non-const overload
-		if (cadet_likely(_numNonZero > 0))
-		{
-			const int offset = col - _colIdx[0];
-			if ((offset >= 0) && (offset < _numNonZero) && (_colIdx[offset] == col))
-				return _values[offset];
-		}
-
-		// Binary search
-		int left = 0, right = _numNonZero - 1;
-		while (left <= right)
-		{
-			int mid = (left + right) / 2;
-			if (_colIdx[mid] == col)
-				return _values[mid];
-			if (_colIdx[mid] < col)
-				left = mid + 1;
-			else right = mid - 1;
-		}
+		if (double const* const pos = find(col))
+			return *pos;
 
 		// We don't have it
 		return 0.0;
@@ -242,29 +200,29 @@ public:
 
 	inline BandedEigenSparseRowIterator operator+(int op) const CADET_NOEXCEPT
 	{
-		return BandedEigenSparseRowIterator(*_matrix, _row + op);
+		return BandedEigenSparseRowIterator(_matrix, _row + op);
 	}
 
 	inline friend BandedEigenSparseRowIterator operator+(int op, const BandedEigenSparseRowIterator& it) CADET_NOEXCEPT
 	{
-		return BandedEigenSparseRowIterator(*it._matrix, op + it.row());
+		return BandedEigenSparseRowIterator(it._matrix, op + it.row());
 	}
 
 	inline BandedEigenSparseRowIterator operator-(int op) const CADET_NOEXCEPT
 	{
-		return BandedEigenSparseRowIterator(*_matrix, _row - op);
+		return BandedEigenSparseRowIterator(_matrix, _row - op);
 	}
 
 	inline friend BandedEigenSparseRowIterator operator-(int op, const BandedEigenSparseRowIterator& it) CADET_NOEXCEPT
 	{
-		return BandedEigenSparseRowIterator(*it._matrix, op - it.row());
+		return BandedEigenSparseRowIterator(it._matrix, op - it.row());
 	}
 
 	/**
 	 * @brief Returns the underlying matrix this iterator is pointing into
 	 * @return Matrix this iterator is pointing into
 	 */
-	inline const Eigen::SparseMatrix<double, 0x1>& matrix() const CADET_NOEXCEPT { return *_matrix; }
+	inline JacobianMatrixView matrix() const CADET_NOEXCEPT { return _matrix; }
 
 	/**
 	 * @brief Returns the index of the current row
@@ -287,6 +245,45 @@ public:
 
 protected:
 
+	/**
+	 * @brief Locates the entry of the given column in the current row
+	 * @details A row whose column indices are consecutive is addressed directly. Band storage is of
+	 *          that shape by construction, and so are the band pattern of a transport row and the
+	 *          single node a bound state couples to, so this resolves nearly every access of a
+	 *          Jacobian assembly. Where the column indices are listed, the comparison validates the
+	 *          guess, which leaves the search for any other pattern.
+	 * @param [in] col Index of the column
+	 * @return Pointer to the entry, or @c nullptr where the row does not hold that column
+	 */
+	inline double* find(int col) const
+	{
+		if (cadet_likely(_numNonZero > 0))
+		{
+			const int offset = col - _firstCol;
+			if ((offset >= 0) && (offset < _numNonZero) && (!_colIdx || (_colIdx[offset] == col)))
+				return _values + offset;
+		}
+
+		if (!_colIdx)
+			return nullptr;
+
+		// Binary search
+		int left = 0;
+		int right = _numNonZero - 1;
+		while (left <= right)
+		{
+			const int mid = (left + right) / 2;
+			if (_colIdx[mid] == col)
+				return _values + mid;
+			if (_colIdx[mid] < col)
+				left = mid + 1;
+			else
+				right = mid - 1;
+		}
+
+		return nullptr;
+	}
+
 	inline void updateOnRowChange()
 	{
 		// A row outside the matrix holds no entries. The iterator still tracks its index, so that it
@@ -295,13 +292,27 @@ protected:
 		{
 			_values = nullptr;
 			_colIdx = nullptr;
+			_firstCol = 0;
 			_numNonZero = 0;
 			return;
 		}
 
-		_values = valuesOfRow(*_matrix, _row);
-		_colIdx = columnIndicesOfRow(*_matrix, _row);
-		_numNonZero = getInnerNumberOfNonZeros(*_matrix, _row);
+		if (BandMatrix* const band = _matrix.band())
+		{
+			// A band row is a contiguous run of entries whose columns start at the lowest diagonal.
+			// Leaving _colIdx empty marks that shape, which native() then addresses directly.
+			_values = band->rowPtr(_row);
+			_colIdx = nullptr;
+			_firstCol = _row - band->lowerBandwidth();
+			_numNonZero = band->stride();
+			return;
+		}
+
+		JacobianMatrixView::SparseMatrix& mat = *_matrix.sparse();
+		_values = valuesOfRow(mat, _row);
+		_colIdx = columnIndicesOfRow(mat, _row);
+		_numNonZero = getInnerNumberOfNonZeros(mat, _row);
+		_firstCol = (_numNonZero > 0) ? _colIdx[0] : 0;
 	}
 
 	inline double* valuesOfRow(Eigen::SparseMatrix<double, 0x1>& mat, int row) {
@@ -316,9 +327,10 @@ protected:
 		return mat.outerIndexPtr()[row + 1] - mat.outerIndexPtr()[row];
 	}
 
-	Eigen::SparseMatrix<double, 0x1>* _matrix; //<! Eigen library sparse matrix (should be square)
+	JacobianMatrixView _matrix; //<! Sparse or band storage of the matrix (should be square)
 	double* _values; //<! values of current row
-	int const* _colIdx; //<! column indices of entries in current row
+	int const* _colIdx; //<! column indices of entries in current row, empty where they are consecutive
+	int _firstCol; //<! column index of the first entry in current row
 	int _row; //<! index of current row
 	int _numNonZero; //<! number of non-zeros in current row
 	double _dummy; //<! dummy value thats written to if entry is not found

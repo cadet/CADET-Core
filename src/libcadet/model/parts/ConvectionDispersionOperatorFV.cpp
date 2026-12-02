@@ -429,7 +429,7 @@ void AxialConvectionDispersionOperatorBaseFV::convDispJacPattern(std::vector<T>&
 }
 
 template <typename StateType>
-int AxialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, const int bulkOffset, const StateType* const y)
+int AxialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, const int bulkOffset, const StateType* const y)
 {
 	if constexpr (std::is_same_v<StateType, double>)
 	{
@@ -464,17 +464,17 @@ int AxialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel&
 	return jacobian.isCompressed();
 }
 
-int AxialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, double const* y)
+int AxialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, double const* y)
 {
 	return calcTransportJacobian<double>(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
 }
 
-int AxialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y)
+int AxialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y)
 {
 	return calcTransportJacobian<active>(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
 }
 
-int AxialConvectionDispersionOperatorBaseFV::residualWithTransportJacobian(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset)
+int AxialConvectionDispersionOperatorBaseFV::residualWithTransportJacobian(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset)
 {
 	// One sweep of the stencil emits the residual and the Jacobian, see
 	// IConvectionDispersionOperatorBase1D::residualWithTransportJacobian()
@@ -1240,7 +1240,7 @@ void RadialConvectionDispersionOperatorBaseFV::convDispJacPattern(std::vector<T>
 }
 
 template <typename StateType>
-int RadialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, const int bulkOffset, const StateType* const y)
+int RadialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, const int bulkOffset, const StateType* const y)
 {
 	if constexpr (std::is_same_v<StateType, double>)
 	{
@@ -1275,17 +1275,17 @@ int RadialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel
 	return jacobian.isCompressed();
 }
 
-int RadialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, double const* y)
+int RadialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, double const* y)
 {
 	return calcTransportJacobian<double>(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
 }
 
-int RadialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y)
+int RadialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y)
 {
 	return calcTransportJacobian<active>(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
 }
 
-int RadialConvectionDispersionOperatorBaseFV::residualWithTransportJacobian(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset)
+int RadialConvectionDispersionOperatorBaseFV::residualWithTransportJacobian(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset)
 {
 	// One sweep of the stencil emits the residual and the Jacobian, see
 	// IConvectionDispersionOperatorBase1D::residualWithTransportJacobian()
@@ -2075,7 +2075,7 @@ void FrustumConvectionDispersionOperatorBaseFV::convDispJacPattern(std::vector<T
 }
 
 template <typename StateType>
-int FrustumConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, const int bulkOffset, const StateType* const y)
+int FrustumConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, const int bulkOffset, const StateType* const y)
 {
 	if constexpr (std::is_same_v<StateType, double>)
 	{
@@ -2110,17 +2110,17 @@ int FrustumConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IMode
 	return jacobian.isCompressed();
 }
 
-int FrustumConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, double const* y)
+int FrustumConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, double const* y)
 {
 	return calcTransportJacobian<double>(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
 }
 
-int FrustumConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y)
+int FrustumConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y)
 {
 	return calcTransportJacobian<active>(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
 }
 
-int FrustumConvectionDispersionOperatorBaseFV::residualWithTransportJacobian(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset)
+int FrustumConvectionDispersionOperatorBaseFV::residualWithTransportJacobian(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset)
 {
 	// One sweep of the stencil emits the residual and the Jacobian, see
 	// IConvectionDispersionOperatorBase1D::residualWithTransportJacobian()
@@ -2942,12 +2942,12 @@ bool ConvectionDispersionOperator<Operator>::solveTimeDerivativeSystem(const Sim
 }
 
 // Explicit instantiations for calcTransportJacobian
-template int AxialConvectionDispersionOperatorBaseFV::calcTransportJacobian<double>(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>&, Eigen::MatrixXd&, const int, const double* const);
-template int AxialConvectionDispersionOperatorBaseFV::calcTransportJacobian<active>(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>&, Eigen::MatrixXd&, const int, const active* const);
-template int RadialConvectionDispersionOperatorBaseFV::calcTransportJacobian<double>(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>&, Eigen::MatrixXd&, const int, const double* const);
-template int RadialConvectionDispersionOperatorBaseFV::calcTransportJacobian<active>(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>&, Eigen::MatrixXd&, const int, const active* const);
-template int FrustumConvectionDispersionOperatorBaseFV::calcTransportJacobian<double>(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>&, Eigen::MatrixXd&, const int, const double* const);
-template int FrustumConvectionDispersionOperatorBaseFV::calcTransportJacobian<active>(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>&, Eigen::MatrixXd&, const int, const active* const);
+template int AxialConvectionDispersionOperatorBaseFV::calcTransportJacobian<double>(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView, Eigen::MatrixXd&, const int, const double* const);
+template int AxialConvectionDispersionOperatorBaseFV::calcTransportJacobian<active>(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView, Eigen::MatrixXd&, const int, const active* const);
+template int RadialConvectionDispersionOperatorBaseFV::calcTransportJacobian<double>(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView, Eigen::MatrixXd&, const int, const double* const);
+template int RadialConvectionDispersionOperatorBaseFV::calcTransportJacobian<active>(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView, Eigen::MatrixXd&, const int, const active* const);
+template int FrustumConvectionDispersionOperatorBaseFV::calcTransportJacobian<double>(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView, Eigen::MatrixXd&, const int, const double* const);
+template int FrustumConvectionDispersionOperatorBaseFV::calcTransportJacobian<active>(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView, Eigen::MatrixXd&, const int, const active* const);
 
 // Template instantiations
 template class ConvectionDispersionOperator<AxialConvectionDispersionOperatorBaseFV>;
