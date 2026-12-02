@@ -162,6 +162,40 @@
 			virtual int calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y) = 0;
 
 			/**
+			* @brief Evaluates the transport residual and assembles its Jacobian in one sweep
+			* @details Time integration without modified Newton rebuilds the Jacobian on every residual
+			*          evaluation, so both are wanted at the same point. An operator whose residual kernel
+			*          can emit the Jacobian as it goes overrides this to traverse the stencil once. The
+			*          default keeps the two separate evaluations, which is what an operator that derives
+			*          its Jacobian differently from its residual needs.
+			* @param [in]     model      Owning model
+			* @param [in]     t          Current time
+			* @param [in]     secIdx     Current section index
+			* @param [in]     y          Current state vector
+			* @param [in]     yDot       Current state time derivative
+			* @param [out]    res        Residual vector
+			* @param [in,out] jacobian   Sparse row-major system Jacobian to fill
+			* @param [in,out] jacInlet   Dense inlet Jacobian block
+			* @param [in]     bulkOffset Offset to the first bulk DOF
+			*/
+			virtual int residualWithTransportJacobian(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset)
+			{
+				const int ret = residual(model, t, secIdx, y, yDot, res, WithoutParamSensitivity{});
+				calcTransportJacobian(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
+				return ret;
+			}
+
+			/**
+			* @brief Evaluates the transport residual and assembles its Jacobian in one sweep (AD residual)
+			*/
+			virtual int residualWithTransportJacobian(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, active* res, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset)
+			{
+				const int ret = residual(model, t, secIdx, y, yDot, res, WithParamSensitivity{});
+				calcTransportJacobian(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
+				return ret;
+			}
+
+			/**
 			* @brief Multiplies the time-derivative Jacobian @f$ \frac{\partial F}{\partial \dot{y}} @f$
 			*        with the given vector
 			* @param [in]  simTime Simulation time point and section index

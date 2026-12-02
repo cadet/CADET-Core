@@ -827,17 +827,32 @@ namespace cadet
 
 			bool success = 1;
 
-			if (wantRes)
+			if constexpr (wantRes && wantJac && std::is_same_v<StateType, double>)
 			{
+				// Without modified Newton the Jacobian is rebuilt on every residual evaluation, so
+				// both come from a single sweep of the transport stencil where the operator offers one
 				Eigen::Map<Eigen::Vector<ResidualType, Dynamic>> resi(res_, numDofs());
 				resi.setZero();
-				_convDispOp.residual(*this, t, secIdx, y_, yDot_, res_, typename cadet::ParamSens<ParamType>::enabled());
+				_jac.coeffs().setZero();
+				_convDispOp.residualWithTransportJacobian(*this, t, secIdx, y_, yDot_, res_, _jac, _jacInlet, 0);
 			}
+			else
+			{
+				if (wantRes)
+				{
+					Eigen::Map<Eigen::Vector<ResidualType, Dynamic>> resi(res_, numDofs());
+					resi.setZero();
+					_convDispOp.residual(*this, t, secIdx, y_, yDot_, res_, typename cadet::ParamSens<ParamType>::enabled());
+				}
+				if (wantJac)
+				{
+					_jac.coeffs().setZero();
+					_convDispOp.calcTransportJacobian(*this, t, secIdx, _jac, _jacInlet, 0, y_);
+				}
+			}
+
 			if (wantJac)
 			{
-				_jac.coeffs().setZero();
-				_convDispOp.calcTransportJacobian(*this, t, secIdx, _jac, _jacInlet, 0, y_);
-
 				if (cadet_unlikely(_checkJacobianPattern))
 				{
 					_checkJacobianPattern = false;
