@@ -23,6 +23,7 @@
 
 #include "linalg/DenseMatrix.hpp"
 #include "linalg/BandMatrix.hpp"
+#include "linalg/JacobianMatrixView.hpp"
 
 #include <algorithm>
 #include <Eigen/Dense>
@@ -581,6 +582,25 @@ inline void copyMatrixSubset(const Eigen::SparseMatrix<double, Eigen::RowMajor>&
 
 		ptrDest += dest.stride();
 	}
+}
+
+/**
+	* @brief Copies a subset of a Jacobian into this matrix whichever storage it is held in
+	* @details Routes to the overload of the storage behind the view, see JacobianMatrixView. The
+	*          band storage addresses a column by its diagonal, which is where the two differ.
+	* @param [in] src Source matrix in sparse or banded storage format
+	* @param [in] rowMask Mask array for rows
+	* @param [in] colMask Mask array for columns
+	* @param [in] rowOffset Offset to the first row to copy
+	* @param [in] colOffset Offset to the first column to copy
+	* @param [in] dest Destination matrix in dense storage format
+	*/
+inline void copyMatrixSubset(JacobianMatrixView src, const ConstMaskArray& rowMask, const ConstMaskArray& colMask, int rowOffset, int colOffset, detail::DenseMatrixBase& dest)
+{
+	if (BandMatrix* const band = src.band())
+		copyMatrixSubset(*band, rowMask, colMask, rowOffset, colOffset - rowOffset, dest);
+	else
+		copyMatrixSubset(*src.sparse(), rowMask, colMask, rowOffset, colOffset, dest);
 }
 
 } // namespace linalg

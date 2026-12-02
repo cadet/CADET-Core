@@ -266,7 +266,7 @@ void extractBandedEigenJacobianFromAd(active const* const adVec, int adDirOffset
 }
 
 void extractBandedBlockEigenJacobianFromAd(active const* const adVec, int adDirOffset, int diagDir, const int lowerBandwidth, const int upperBandwidth,
-	const int blockOffset, const int nRows, Eigen::SparseMatrix<double, Eigen::RowMajor>& mat, const int matrixOffset)
+	const int blockOffset, const int nRows, linalg::JacobianMatrixView mat, const int matrixOffset)
 {
 	const int stride = lowerBandwidth + 1 + upperBandwidth;
 	for (int eq = blockOffset; eq < blockOffset + nRows; ++eq)
@@ -295,7 +295,7 @@ void extractBandedBlockEigenJacobianFromAd(active const* const adVec, int adDirO
 }
 
 double compareBandedEigenJacobianWithAd(active const* const adVec, const int adDirOffset, const int diagDir, const int lowerBandwidth, const int upperBandwidth,
-	const int blockOffset, const int nRows, const Eigen::SparseMatrix<double, Eigen::RowMajor>& mat, const int matrixOffset)
+	const int blockOffset, const int nRows, linalg::JacobianMatrixView mat, const int matrixOffset)
 {
 	double maxDiff = 0.0;
 

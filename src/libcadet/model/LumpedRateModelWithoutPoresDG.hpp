@@ -240,8 +240,22 @@ namespace cadet
 			void assembleDiscretizedJacobian(double alpha, const Indexer& idxr);
 			void assembleDiscretizedJacobianBand(double alpha, const Indexer& idxr);
 
-			static linalg::BandedEigenSparseRowIterator jacobianRow(Eigen::SparseMatrix<double, RowMajor>& mat, int row) { return linalg::BandedEigenSparseRowIterator(mat, row); }
+			static linalg::BandedEigenSparseRowIterator jacobianRow(linalg::JacobianMatrixView mat, int row) { return linalg::BandedEigenSparseRowIterator(mat, row); }
 			static linalg::FactorizableBandMatrix::RowIterator jacobianRow(linalg::FactorizableBandMatrix& mat, int row) { return mat.row(row); }
+
+			/**
+			 * @brief Returns the Jacobian in the storage the configured linear solver works on
+			 * @details The band factorization takes the Jacobian as a band matrix, every other solver as a
+			 *          sparse one. Which of the two is assembled is decided here, once, so that the code
+			 *          writing the entries does not have to name a storage.
+			 */
+			inline linalg::JacobianMatrixView jacobian() CADET_NOEXCEPT
+			{
+				if (_bandedSolver)
+					return linalg::JacobianMatrixView(_jacBand);
+
+				return linalg::JacobianMatrixView(_jac);
+			}
 
 			template <typename MatrixType>
 			void assembleTimeDerivativeSystem(MatrixType& mat, const Indexer& idxr, const SimulationTime& simTime,
@@ -250,7 +264,7 @@ namespace cadet
 			void addTimeDerivativeToJacobianNode(RowIteratorType& jac, const Indexer& idxr, double alpha, double invBetaP) const;
 
 #ifdef CADET_CHECK_ANALYTIC_JACOBIAN
-			void checkAnalyticJacobianAgainstAd(active const* const adRes, unsigned int adDirOffset) const;
+			void checkAnalyticJacobianAgainstAd(active const* const adRes, unsigned int adDirOffset);
 #endif
 
 			class Discretization
@@ -284,12 +298,13 @@ namespace cadet
 
 			cadet::linalg::EigenSolverBase* _linearSolver; //!< Linear solver
 
-			Eigen::SparseMatrix<double, RowMajor> _jac; //!< Jacobian
-			Eigen::SparseMatrix<double, RowMajor> _jacDisc; //!< Jacobian with time derivatives from BDF method
+			Eigen::SparseMatrix<double, RowMajor> _jac; //!< Jacobian, only used when _bandedSolver is not set
+			Eigen::SparseMatrix<double, RowMajor> _jacDisc; //!< Jacobian with time derivatives from BDF method, only used when _bandedSolver is not set
 			Eigen::MatrixXd _jacInlet; //!< Jacobian inlet DOF block matrix connects inlet DOFs to first bulk cells
 			//MatrixXd FDjac; // test purpose FD Jacobian
 
-			bool _bandedSolver; //!< Determines whether the discretized Jacobian is factorized as a band matrix instead of a sparse one
+			bool _bandedSolver; //!< Determines whether the Jacobian is stored and factorized as a band matrix instead of a sparse one
+			linalg::BandMatrix _jacBand; //!< Jacobian in band storage, only used when _bandedSolver is set
 			linalg::FactorizableBandMatrix _jacDiscBand; //!< Discretized Jacobian in band storage, only used when _bandedSolver is set
 
 			std::vector<double> _algebraicJac; //!< Per node dense Jacobian of the algebraic subsystem solved during consistent initialization

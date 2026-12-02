@@ -378,7 +378,7 @@ namespace model
 		if (wantNonLinJac && hasLiquidEquilibrium)
 		{
 			const unsigned int nMoieties = cm.numMoieties();
-			auto& jacobian = jacBase.matrix();
+			auto jacobian = jacBase.matrix();
 			std::size_t scratchSize = 0;
 			for (unsigned int par = 0; par < nDiscPoints(); ++par)
 			{

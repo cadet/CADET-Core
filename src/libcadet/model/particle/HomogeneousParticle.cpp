@@ -479,7 +479,7 @@ namespace model
 		{
 
 			const unsigned int nMoieties = cm.numMoieties();
-			auto& jacobian = jacBase.matrix();
+			auto jacobian = jacBase.matrix();
 			const std::size_t scratchSize = cm.matrixBufferSize(jacobian, _nComp, jacBase.row(), 0, jacobian.cols());
 			BufferedArray<Eigen::Triplet<double>> scratch = tlmAlloc.array<Eigen::Triplet<double>>(scratchSize);
 

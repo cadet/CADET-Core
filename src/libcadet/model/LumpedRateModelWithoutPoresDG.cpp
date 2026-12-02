@@ -244,9 +244,13 @@ namespace cadet
 			// Allocate memory
 			Indexer idxr(_disc);
 
-			_jac.resize((_disc.nComp + _disc.strideBound) * _disc.nPoints, (_disc.nComp + _disc.strideBound) * _disc.nPoints);
+			const unsigned int nPureDofs = (_disc.nComp + _disc.strideBound) * _disc.nPoints;
+
 			if (!_bandedSolver)
-				_jacDisc.resize((_disc.nComp + _disc.strideBound) * _disc.nPoints, (_disc.nComp + _disc.strideBound) * _disc.nPoints);
+			{
+				_jac.resize(nPureDofs, nPureDofs);
+				_jacDisc.resize(nPureDofs, nPureDofs);
+			}
 			else
 			{
 				// Reserve the wider of the two bandwidths on both sides so that the partition can be
@@ -255,7 +259,9 @@ namespace cadet
 				const unsigned int lb = _convDispOp.jacobianLowerBandwidth();
 				const unsigned int ub = _convDispOp.jacobianUpperBandwidth();
 				const unsigned int halfBandwidth = std::max(lb, ub);
-				_jacDiscBand.resize((_disc.nComp + _disc.strideBound) * _disc.nPoints, halfBandwidth, halfBandwidth);
+				_jacBand.resize(nPureDofs, halfBandwidth, halfBandwidth);
+				_jacBand.repartition(lb, ub);
+				_jacDiscBand.resize(nPureDofs, halfBandwidth, halfBandwidth);
 				_jacDiscBand.repartition(lb, ub);
 			}
 
@@ -464,10 +470,10 @@ namespace cadet
 			}
 
 
-			setPattern(_jac, true, hasReaction);
-
+			// Band storage is dense within its bandwidth and needs no pattern
 			if (!_bandedSolver)
 			{
+				setPattern(_jac, true, hasReaction);
 				setPattern(_jacDisc, true, hasReaction);
 
 				// the solver repetitively solves the linear system with a static pattern of the jacobian (set above).
@@ -541,11 +547,13 @@ namespace cadet
 			// ConvectionDispersionOperator tells us whether flow direction has changed
 			const bool flowDirectionChanged = _convDispOp.notifyDiscontinuousSectionTransition(t, secIdx, _jacInlet);
 
-			// Flow direction changes the pattern
-			setPattern(_jac, true, _reaction.hasReactions());
-
+			// The reconstruction stencil mirrors with the flow direction, which swaps the two
+			// bandwidths of the transport Jacobian and moves its pattern. The pattern is therefore
+			// rebuilt for the section that is about to be computed, after the operator has been
+			// told about it, and the sparse solver analyzes the pattern it will be handed.
 			if (!_bandedSolver)
 			{
+				setPattern(_jac, true, _reaction.hasReactions());
 				setPattern(_jacDisc, true, _reaction.hasReactions());
 				_linearSolver->analyzePattern(_jacDisc, 0, static_cast<int>(_jacDisc.rows()));
 			}
@@ -567,9 +575,22 @@ namespace cadet
 				const unsigned int lb = _convDispOp.jacobianLowerBandwidth();
 				const unsigned int ub = _convDispOp.jacobianUpperBandwidth();
 				if (_convDispOp.forwardFlow())
+				{
+					_jacBand.repartition(lb, ub);
 					_jacDiscBand.repartition(lb, ub);
+				}
 				else
+				{
+					_jacBand.repartition(ub, lb);
 					_jacDiscBand.repartition(ub, lb);
+				}
+
+				// Repartitioning keeps the memory and only moves the main diagonal within it, so every
+				// value it holds now belongs to a different column. The assembly from AD writes the
+				// entries of the new partition but leaves the rest of the band alone, which would read
+				// the old values back at their shifted positions.
+				_jacBand.setAll(0.0);
+				_jacDiscBand.setAll(0.0);
 			}
 
 			prepareADvectors(adJac);
@@ -626,7 +647,7 @@ namespace cadet
 			const int lowerBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianLowerBandwidth() : _convDispOp.jacobianUpperBandwidth();
 			const int upperBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianUpperBandwidth() : _convDispOp.jacobianLowerBandwidth();
 
-			ad::prepareAdVectorSeedsForBandMatrix(adJac.adY + _disc.nComp, adJac.adDirOffset, _jac.rows(), lowerBandwidth, upperBandwidth, lowerBandwidth);
+			ad::prepareAdVectorSeedsForBandMatrix(adJac.adY + _disc.nComp, adJac.adDirOffset, numPureDofs(), lowerBandwidth, upperBandwidth, lowerBandwidth);
 		}
 
 		/**
@@ -645,10 +666,10 @@ namespace cadet
 			const int upperBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianUpperBandwidth() : _convDispOp.jacobianLowerBandwidth();
 
 			int diagDir = lowerBandwidth;
-			const int nRows = _jac.rows();
+			const int nRows = numPureDofs();
 			const int colOffset = 0;
 
-			ad::extractBandedBlockEigenJacobianFromAd(adVec, adDirOffset, diagDir, lowerBandwidth, upperBandwidth, colOffset, nRows, _jac);
+			ad::extractBandedBlockEigenJacobianFromAd(adVec, adDirOffset, diagDir, lowerBandwidth, upperBandwidth, colOffset, nRows, jacobian());
 
 		}
 
@@ -661,7 +682,7 @@ namespace cadet
 		 * @param [in] adDirOffset Number of AD directions used for non-Jacobian purposes (e.g., parameter sensitivities)
 		 */
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::checkAnalyticJacobianAgainstAd(active const* const adRes, unsigned int adDirOffset) const
+		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::checkAnalyticJacobianAgainstAd(active const* const adRes, unsigned int adDirOffset)
 		{
 			Indexer idxr(_disc);
 
@@ -670,7 +691,7 @@ namespace cadet
 			const int upperBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianUpperBandwidth() : _convDispOp.jacobianLowerBandwidth();
 			const int stride = lowerBandwidth + 1 + upperBandwidth;
 
-			const double maxDiff = ad::compareBandedEigenJacobianWithAd(adRes + idxr.offsetC(), adDirOffset, lowerBandwidth, lowerBandwidth, upperBandwidth, 0, _jac.rows(), _jac, 0);
+			const double maxDiff = ad::compareBandedEigenJacobianWithAd(adRes + idxr.offsetC(), adDirOffset, lowerBandwidth, lowerBandwidth, upperBandwidth, 0, numPureDofs(), jacobian(), 0);
 
 			if (maxDiff > 1e-6)
 				int jojo = 0;
@@ -821,14 +842,16 @@ namespace cadet
 		{
 			Indexer idxr(_disc);
 
+			linalg::JacobianMatrixView jac = jacobian();
+
 			if constexpr (wantRes && wantJac && std::is_same_v<StateType, double>)
 			{
 				// Without modified Newton the Jacobian is rebuilt on every residual evaluation, so
 				// both come from a single sweep of the transport stencil where the operator offers one
 				Eigen::Map<Eigen::Vector<ResidualType, Dynamic>> resi(res_, numDofs());
 				resi.setZero();
-				_jac.coeffs().setZero();
-				_convDispOp.residualWithTransportJacobian(*this, t, secIdx, y_, yDot_, res_, _jac, _jacInlet, 0);
+				jac.setZero();
+				_convDispOp.residualWithTransportJacobian(*this, t, secIdx, y_, yDot_, res_, jac, _jacInlet, 0);
 			}
 			else
 			{
@@ -840,14 +863,15 @@ namespace cadet
 				}
 				if (wantJac)
 				{
-					_jac.coeffs().setZero();
-					_convDispOp.calcTransportJacobian(*this, t, secIdx, _jac, _jacInlet, 0, y_);
+					jac.setZero();
+					_convDispOp.calcTransportJacobian(*this, t, secIdx, jac, _jacInlet, 0, y_);
 				}
 			}
 
 			if (wantJac)
 			{
-				if (cadet_unlikely(_checkJacobianPattern))
+				// Band storage is dense within its bandwidth and holds no pattern that could be missed
+				if (cadet_unlikely(_checkJacobianPattern && !_bandedSolver))
 				{
 					_checkJacobianPattern = false;
 					linalg::checkJacobianPattern<false>(_jac, "analytic transport Jacobian", _unitOpIdx);
@@ -862,7 +886,7 @@ namespace cadet
 			for (unsigned int blk = 0; blk < _disc.nPoints; ++blk)
 #endif
 			{
-				linalg::BandedEigenSparseRowIterator jacIt(_jac, blk * idxr.strideColNode());
+				linalg::BandedEigenSparseRowIterator jacIt(jac, blk * idxr.strideColNode());
 				StateType const* const localY = y_ + idxr.offsetC() + idxr.strideColNode() * blk;
 
 				const parts::cell::CellParameters cellResParams
@@ -986,12 +1010,19 @@ namespace cadet
 			}
 
 			// Main Jacobian
-			Eigen::Map<Eigen::VectorXd> ret_vec(ret + idxr.offsetC(), numPureDofs());
-			Eigen::Map<const Eigen::VectorXd> yS_vec(yS + idxr.offsetC(), numPureDofs());
-			if (beta == 0.0)
-				ret_vec = alpha * _jac * yS_vec;
+			if (_bandedSolver)
+			{
+				_jacBand.multiplyVector(yS + idxr.offsetC(), alpha, beta, ret + idxr.offsetC());
+			}
 			else
-				ret_vec = alpha * _jac * yS_vec + beta * ret_vec;
+			{
+				Eigen::Map<Eigen::VectorXd> ret_vec(ret + idxr.offsetC(), numPureDofs());
+				Eigen::Map<const Eigen::VectorXd> yS_vec(yS + idxr.offsetC(), numPureDofs());
+				if (beta == 0.0)
+					ret_vec = alpha * _jac * yS_vec;
+				else
+					ret_vec = alpha * _jac * yS_vec + beta * ret_vec;
+			}
 
 			// Map inlet DOFs to the column inlet (first bulk cells)
 			// Inlet at z = 0 for forward flow, at z = L for backward flow. The inlet block holds the
@@ -1232,7 +1263,7 @@ namespace cadet
 					continue;
 
 				const int solidRow = idxr.strideColNode() * node + idxr.strideColLiquid();
-				linalg::BandedEigenSparseRowIterator jacSolidOrig(_jac, solidRow);
+				linalg::BandedEigenSparseRowIterator jacSolidOrig(jacobian(), solidRow);
 				auto jacSolid = jacobianRow(mat, solidRow);
 
 				int const* const mask = _binding[0]->reactionQuasiStationarity();
@@ -1255,14 +1286,7 @@ namespace cadet
 						continue;
 
 					if constexpr (isBanded)
-					{
-						for (int diag = -mat.lowerBandwidth(); diag <= mat.upperBandwidth(); ++diag)
-							jacSolid[diag] = 0.0;
-
-						const int row = solidRow + static_cast<int>(i);
-						for (Eigen::SparseMatrix<double, RowMajor>::InnerIterator it(_jac, row); it; ++it)
-							jacSolid[static_cast<int>(it.col()) - row] = it.value();
-					}
+						jacSolid.copyRowFrom(_jacBand.row(solidRow + static_cast<int>(i)));
 					else
 						jacSolid.copyRowFrom(jacSolidOrig);
 
@@ -1274,15 +1298,8 @@ namespace cadet
 		template <typename ConvDispOperator>
 		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::assembleDiscretizedJacobianBand(double alpha, const Indexer& idxr)
 		{
-			_jacDiscBand.setAll(0.0);
-
-			for (int row = 0; row < _jac.outerSize(); ++row)
-			{
-				linalg::FactorizableBandMatrix::RowIterator jacBand = _jacDiscBand.row(row);
-
-				for (Eigen::SparseMatrix<double, RowMajor>::InnerIterator jac(_jac, row); jac; ++jac)
-					jacBand[static_cast<int>(jac.col()) - row] = jac.value();
-			}
+			// Both matrices hold the same partition, so this is a copy of the stored band
+			_jacDiscBand.copyOver(_jacBand);
 
 			_convDispOp.addTimeDerivativeToJacobian(alpha, _jacDiscBand);
 
@@ -1921,7 +1938,7 @@ namespace cadet
 		
 						// Extract subproblem Jacobian from full Jacobian
 						jacobianMatrix.setAll(0.0);
-						linalg::copyMatrixSubset(_jac, mask, mask, jacRowOffset, jacRowOffset, jacobianMatrix);
+						linalg::copyMatrixSubset(jacobian(), mask, mask, jacRowOffset, jacRowOffset, jacobianMatrix);
 		
 						// Construct right hand side: rhs = -dF / dp |\mathcal{I}_a
 						linalg::selectVectorSubset(sensYdot + localQOffset, mask, rhs);
@@ -1931,10 +1948,20 @@ namespace cadet
 						linalg::fillVectorSubset(maskedMultiplier + _disc.nComp, mask, 0.0);
 		
 						// Assemble right hand side: rhs += {dF/dy * maskedMultiplier}|\mathcal{I}_a
-						Eigen::Map<VectorXd> maskedMultiplier_vec(maskedMultiplier, idxr.strideColNode());
-						Eigen::Map<VectorXd> rhsUnmasked_vec(rhsUnmasked, _disc.strideBound);
+						// The solid rows of this node are multiplied with its own liquid and solid
+						// states, read through the view so that either storage serves them
+						linalg::JacobianMatrixView jac = jacobian();
+						const int colOffset = static_cast<int>(jacRowOffset) - static_cast<int>(_disc.nComp);
 
-						rhsUnmasked_vec=_jac.block(jacRowOffset, jacRowOffset - static_cast<int>(_disc.nComp), _disc.strideBound, idxr.strideColNode()) * maskedMultiplier_vec;
+						for (int i = 0; i < static_cast<int>(_disc.strideBound); ++i)
+						{
+							double sum = 0.0;
+							for (int j = 0; j < idxr.strideColNode(); ++j)
+								sum += jac.coeff(static_cast<int>(jacRowOffset) + i, colOffset + j) * maskedMultiplier[j];
+
+							rhsUnmasked[i] = sum;
+						}
+
 						linalg::vectorSubsetAdd(rhsUnmasked, mask, -1.0, 1.0, rhs);
 		
 						// Precondition
