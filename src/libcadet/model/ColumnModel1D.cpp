@@ -1239,10 +1239,14 @@ int ColumnModel1D<ConvDispOperator>::residualImpl(double t, unsigned int secIdx,
 	{
 		if (cadet_unlikely(pblk == 0))
 		{
+			// Without modified Newton the Jacobian is rebuilt on every residual evaluation, so both
+			// come from a single sweep of the transport stencil where the operator offers one
+			constexpr bool fuseBulkResidual = wantRes && wantJac && std::is_same_v<StateType, double>;
+
 			if (wantJac)
 			{
 				// estimate new static (per section) jacobian
-				calcTransportJacobian(t, secIdx, y);
+				calcTransportJacobian<fuseBulkResidual>(t, secIdx, y, yDot, res);
 
 				if (cadet_unlikely(_checkJacobianPattern))
 				{
@@ -1251,7 +1255,7 @@ int ColumnModel1D<ConvDispOperator>::residualImpl(double t, unsigned int secIdx,
 				}
 			}
 
-			residualBulk<StateType, ResidualType, ParamType, wantJac, wantRes>(t, secIdx, y, yDot, res, threadLocalMem);
+			residualBulk<StateType, ResidualType, ParamType, wantJac, wantRes, fuseBulkResidual>(t, secIdx, y, yDot, res, threadLocalMem);
 		}
 		else
 		{
@@ -1411,10 +1415,10 @@ int ColumnModel1D<ConvDispOperator>::residualImpl(double t, unsigned int secIdx,
 
 
 template <typename ConvDispOperator>
-template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes>
+template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes, bool convDispResDone>
 int ColumnModel1D<ConvDispOperator>::residualBulk(double t, unsigned int secIdx, StateType const* yBase, double const* yDotBase, ResidualType* resBase, util::ThreadLocalStorage& threadLocalMem)
 {
-	if (wantRes)
+	if (wantRes && !convDispResDone)
 		_convDispOp.residual(*this, t, secIdx, yBase, yDotBase, resBase, typename cadet::ParamSens<ParamType>::enabled());
 
 	if (_reaction.getDynReactionVector("liquid").size() == 0)
