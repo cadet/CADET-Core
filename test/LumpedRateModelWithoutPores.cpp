@@ -219,3 +219,36 @@ TEST_CASE("LRM dynamic reactions time derivative Jacobian vs FD modified bulk", 
 {
 	cadet::test::reaction::testTimeDerivativeJacobianDynamicReactionsFD("LUMPED_RATE_MODEL_WITHOUT_PORES", "FV", true, false, true, 1e-6, 1e-14, 8e-4);
 }
+
+TEST_CASE("Reference test: spline binding 2 component competitive Langmuir", "[FV],[LRM],[Simulation],[SplineBinding],[Binding],[CI]")
+{
+	std::string modelFilePath = std::string("/data/config_LRM_langSPLINE_2comp_benchmark1.json");
+	std::string refFilePath = std::string("/data/ref_LRM_langSPLINE_2comp_benchmark1.h5");
+	const std::vector<double> absTol = { 1e-8 };
+	const std::vector<double> relTol = { 1e-6 };
+
+	cadet::test::column::FVparams disc;
+	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, false);
+}
+
+TEST_CASE("Reference test: GPR binding with MLP kernel for competitive Langmuir 2 component", "[FV],[GPRBinding],[Simulation],[CI]")
+{
+	std::string modelFilePath = std::string("/data/config_LRM_langmuirGPR_2comp_benchmark1.json");
+	std::string refFilePath = std::string("/data/ref_LRM_langmuirGPR_2comp_benchmark1.h5");
+	const std::vector<double> absTol = { 1e-8 };
+	const std::vector<double> relTol = { 1e-6 };
+
+	cadet::test::column::FVparams disc(32, 0, 2);
+	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, false);
+}
+
+TEST_CASE("Reference test: ANN binding for competitive Langmuir 2 component", "[FV],[ANNBinding],[Simulation],[CI]")
+{
+	std::string modelFilePath = std::string("/data/config_LRM_langANN_2comp_benchmark1.json");
+	std::string refFilePath = std::string("/data/ref_LRM_langANN_2comp_benchmark1.h5");
+	const std::vector<double> absTol = { 1e-8 };
+	const std::vector<double> relTol = { 1e-6 };
+
+	cadet::test::column::FVparams disc(32, 0, 2);
+	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, false);
+}

@@ -247,6 +247,21 @@ The models also differ in whether a mobile phase modifier (e.g., salt) is suppor
      - ✓
      - ✓
      - ✓
+   * - :ref:`spline_interpolation`
+     - ×
+     - ×
+     - ✓
+     - ✓
+   * - :ref:`gaussian_process_regression`
+     - ×
+     - ×
+     - ✓
+     - ×
+   * - :ref:`neural_network`
+     - ×
+     - ×
+     - ✓
+     - ×
    * - :ref:`colloidal_particle_adsorption_model`
      - ✓
      - ✓

@@ -406,3 +406,48 @@ TEST_CASE("GRM multi particle types dynamic reactions time derivative Jacobian v
 	cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBindingThreeParticleTypes();
 	cadet::test::reaction::testTimeDerivativeJacobianDynamicReactionsFD(jpp, true, true, true, 1e-6, 1e-14, 9e-4);
 }
+
+TEST_CASE("Reference test: spline binding single component", "[GRM],[FV],[SplineBinding],[Simulation],[CI]")
+{
+	std::string modelFilePath = std::string("/data/config_GRM_spline_knots_shallow_7.json");
+	std::string refFilePath = std::string("/data/ref_GRM_spline_knots_shallow_7.h5");
+	// The outlet peaks at 5 and deviates from the reference by up to 7.6e-7 (measured with FMA contraction)
+	const std::vector<double> absTol = { 1e-6 };
+	const std::vector<double> relTol = { 1e-5};
+
+	cadet::test::column::FVparams disc(100, 15, 3);
+	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, false);
+}
+
+TEST_CASE("Reference test: GPR binding with MLP kernel single component", "[GRM],[FV],[GPRBinding],[Simulation],[CI]")
+{
+	std::string modelFilePath = std::string("/data/config_GRM_GPR_Shallow_MLP_7.json");
+	std::string refFilePath = std::string("/data/ref_GRM_GPR_Shallow_MLP_7.h5");
+	const std::vector<double> absTol = { 5e-4 };
+	const std::vector<double> relTol = { 1e-5 };
+
+	cadet::test::column::FVparams disc(32, 8, 3);
+	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, false);
+}
+
+TEST_CASE("Reference test: GPR binding with RBF kernel single component", "[GRM],[FV],[GPRBinding],[Simulation],[CI]")
+{
+	std::string modelFilePath = std::string("/data/config_GRM_GPR_Shallow_RBF_15.json");
+	std::string refFilePath = std::string("/data/ref_GRM_GPR_Shallow_RBF_15.h5");
+	const std::vector<double> absTol = { 1e-6 };
+	const std::vector<double> relTol = { 1e-5 };
+
+	cadet::test::column::FVparams disc(32, 8, 3);
+	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, false);
+}
+
+TEST_CASE("Reference test: ANN binding for Langmuir single component", "[GRM],[FV],[ANNBinding],[Simulation],[CI]")
+{
+	std::string modelFilePath = std::string("/data/config_GRM_langANN_1comp_benchmark1.json");
+	std::string refFilePath = std::string("/data/ref_GRM_langANN_1comp_benchmark1.h5");
+	const std::vector<double> absTol = { 1e-8 };
+	const std::vector<double> relTol = { 1e-6 };
+
+	cadet::test::column::FVparams disc(32, 8, 3);
+	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, false);
+}
