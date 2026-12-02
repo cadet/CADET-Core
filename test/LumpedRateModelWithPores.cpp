@@ -19,6 +19,8 @@
 #include "Weno.hpp"
 #include "Utils.hpp"
 
+const char* getTestDirectory();
+
 TEST_CASE("LRMP LWE forward vs backward flow", "[LRMP],[FV],[Simulation],[CI]")
 {
 	cadet::test::column::FVparams disc;
@@ -57,6 +59,27 @@ TEST_CASE("LRMP Jacobian forward vs backward flow", "[LRMP],[FV],[UnitOp],[Resid
 		disc.setWenoOrder(i);
 		cadet::test::column::testJacobianForwardBackward("LUMPED_RATE_MODEL_WITH_PORES", disc);
 	}
+}
+
+TEST_CASE("Reference test: Briskot Fig. 2b with CPA binding", "[LRMP],[FV],[CPA],[Simulation],[Binding],[CI],[numRef]")
+{
+	std::string modelFilePath = std::string("/data/config_LRMP_CPA_Briskot_Fig2b.json");
+	std::string refFilePath = std::string("/data/ref_LRMP_CPA_Briskot_Fig2b.h5");
+	const std::vector<double> absTol = { 1e-6 };
+	const std::vector<double> relTol = { 1e-4 };
+
+	cadet::test::column::FVparams disc(100, 0, 3);
+	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc);
+}
+
+TEST_CASE("Reference test: Briskot Fig. 2b with CPA binding, analytic Jacobian vs AD", "[LRMP],[FV],[CPA],[UnitOp],[Jacobian],[AD],[Binding],[CI]")
+{
+	// The reference simulation above runs with the analytic Jacobian, so compare it against AD on the same unit
+	const std::string setupFile = std::string(getTestDirectory()) + "/data/config_LRMP_CPA_Briskot_Fig2b.json";
+	cadet::JsonParameterProvider jppFull = cadet::JsonParameterProvider::fromFile(setupFile);
+	cadet::JsonParameterProvider jpp((*jppFull.data())["model"]["unit_001"]);
+
+	cadet::test::column::testJacobianAD(jpp, std::numeric_limits<float>::epsilon() * 100.0);
 }
 
 TEST_CASE("LRMP numerical Benchmark with parameter sensitivities for linear case", "[LRMP],[FV],[Simulation],[Reference],[Sensitivity],[CI_sens9]")
