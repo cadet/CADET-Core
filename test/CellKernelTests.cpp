@@ -139,7 +139,7 @@ TEST_CASE("CellKernel time derivative Jacobian analytic vs FD", "[CellKernel],[J
 	std::vector<cadet::active> poreAccessFactor(nComp, 1.0);
 	const cadet::active porosity = 0.25;
 
-	const int isKinetic[] = {0, 1, 1, 1, 0, 
+	const int isKinetic[] = {0, 1, 1, 1, 0,
 	                          1, 0, 0, 0, 1, 
 	                          1, 0, 1, 0, 1, 
 	                          1, 1, 1, 1, 1, 
@@ -216,7 +216,7 @@ TEST_CASE("CellKernel Jacobian analytic vs AD", "[CellKernel],[Jacobian],[AD]")
 	std::vector<cadet::active> poreAccessFactor(nComp, 1.0);
 	const cadet::active porosity = 0.25;
 
-	const int isKinetic[] = {0, 1, 1, 1, 0, 
+	const int isKinetic[] = {0, 1, 1, 1, 0,
 	                          1, 0, 0, 0, 1, 
 	                          1, 0, 1, 0, 1, 
 	                          1, 1, 1, 1, 1, 

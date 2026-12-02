@@ -14,6 +14,7 @@
 
 #include "BindingModelTests.hpp"
 #include "BindingModels.hpp"
+#include "model/BindingModel.hpp"
 
 CADET_BINDINGTEST("LINEAR", "EXT_LINEAR", (1,1), (1,0,1), (1.0, 2.0, 0.0, 0.0), (1.0, 3.0, 2.0, 0.0, 0.0), \
 	R"json( "LIN_KA": [1.0, 2.0],
