@@ -231,8 +231,7 @@ public:
 			_timerFactorize.totalElapsedTime(),
 			_timerFactorizePar.totalElapsedTime(),
 			_timerMatVec.totalElapsedTime(),
-			_timerGmres.totalElapsedTime(),
-			static_cast<double>(_gmres.numIterations())
+			_timerGmres.totalElapsedTime()
 		});
 	}
 
@@ -251,8 +250,7 @@ public:
 			"Factorize",
 			"FactorizePar",
 			"MatVec",
-			"Gmres",
-			"NumGMRESIter"
+			"Gmres"
 		};
 		return desc;
 	}
