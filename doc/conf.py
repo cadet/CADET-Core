@@ -174,6 +174,7 @@ html_theme_options = {
 html_favicon = '_static/cadet_icon.png'
 html_title = 'CADET'
 html_baseurl = 'https://cadet.github.io/core/master/'
+sitemap_url_scheme = '{link}'
 html_static_path = ['_static']
 html_sidebars = {
     '**': [
