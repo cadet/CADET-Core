@@ -1182,7 +1182,7 @@ int LumpedRateModelWithPoresFV<ConvDispOperator>::residualFlux(double t, unsigne
 
 		const ParamType epsP = static_cast<ParamType>(_parPorosity[type]);
 		const ParamType radius = static_cast<ParamType>(_parRadius[type]);
-		active const* const filmDiff = getSectionDependentSlice(_filmDiffusion, _disc.nComp * _disc.nParType, secIdx) + type * _disc.nComp;
+		active const* const filmDiff = getPartypeSecDependentCompSlice(_filmDiffusion, _filmDiffusionMode, _disc.nParType, _disc.nComp, type, secIdx);
 		active const* const poreAccFactor = _poreAccessFactor.data() + type * _disc.nComp;
 
 		const ParamType jacCF_val = invBetaC * _parGeomSurfToVol[type] / radius;
@@ -1272,7 +1272,7 @@ void LumpedRateModelWithPoresFV<ConvDispOperator>::assembleOffdiagJac(double t, 
 		const double jacCF_val = invBetaC * _parGeomSurfToVol[type] / radius;
 		const double jacPF_val = -_parGeomSurfToVol[type] / (radius * epsP);
 
-		active const* const filmDiff = getSectionDependentSlice(_filmDiffusion, _disc.nComp * _disc.nParType, secIdx) + type * _disc.nComp;
+		active const* const filmDiff = getPartypeSecDependentCompSlice(_filmDiffusion, _filmDiffusionMode, _disc.nParType, _disc.nComp, type, secIdx);
 		active const* const poreAccFactor = _poreAccessFactor.data() + type * _disc.nComp;
 
 		// Note that the J_f block, which is the identity matrix, is treated in the linear solver

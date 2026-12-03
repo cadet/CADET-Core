@@ -1554,10 +1554,7 @@ int GeneralRateModel2DFV::residualParticle(double t, unsigned int parType, unsig
 			+ " sections, but section " + std::to_string(secIdx) + " is reached");
 	active const* const parDiff = getSectionDependentSlice(_parDiffusion, _disc.nComp * nSecPD, parType) + (nSecPD > 1 ? secIdx * _disc.nComp : 0);
 
-	// Ordering of particle surface diffusion:
-	// bnd0comp0, bnd1comp0, bnd0comp1, bnd1comp1, bnd0comp2, bnd1comp2
-	const int nSecSD = _disc.strideBound[_disc.nParType] > 0 ? _parSurfDiffusion.size() / _disc.strideBound[_disc.nParType] : 1; // 1 if not section dependent
-	active const* const parSurfDiff = getSectionDependentSlice(_parSurfDiffusion, _disc.strideBound[_disc.nParType], nSecSD > 1 ? secIdx : 0) + _disc.nBoundBeforeType[parType];
+	active const* const parSurfDiff = getPartypeSecDependentBndSlice(_parSurfDiffusion, _parSurfDiffusionMode, _disc.nParType, _disc.strideBound, parType, secIdx);
 
 	// Midpoint of current column cell (z, rho coordinate) - needed in externally dependent adsorption kinetic
 	const unsigned int axialCell = colCell / _disc.nRad;
@@ -1862,8 +1859,7 @@ int GeneralRateModel2DFV::residualFlux(double t, unsigned int secIdx, StateType 
 		{
 			int const* const qsReaction = _binding[type]->reactionQuasiStationarity();
 
-			const int nSecSD = _disc.strideBound[_disc.nParType] > 0 ? _parSurfDiffusion.size() / _disc.strideBound[_disc.nParType] : 1; // 1 if not section dependent
-			active const* const parSurfDiff = getSectionDependentSlice(_parSurfDiffusion, _disc.strideBound[_disc.nParType], nSecSD > 1 ? secIdx : 0) + _disc.nBoundBeforeType[type];
+			active const* const parSurfDiff = getPartypeSecDependentBndSlice(_parSurfDiffusion, _parSurfDiffusionMode, _disc.nParType, _disc.strideBound, type, secIdx);
 			active const* const parCenterRadius = _parCenterRadius.data() + _disc.nParCellsBeforeType[type];
 			const ParamType absOuterShellHalfRadius = 0.5 * static_cast<ParamType>(_parCellSize[_disc.nParCellsBeforeType[type]]);
 
@@ -2013,10 +2009,7 @@ void GeneralRateModel2DFV::assembleOffdiagJac(double t, unsigned int secIdx)
 		{
 			int const* const qsReaction = _binding[type]->reactionQuasiStationarity();
 
-			// Ordering of particle surface diffusion:
-			// bnd0comp0, bnd1comp0, bnd0comp1, bnd1comp1, bnd0comp2, bnd1comp2
-			const int nSecSD = _disc.strideBound[_disc.nParType] > 0 ? _parSurfDiffusion.size() / _disc.strideBound[_disc.nParType] : 1; // 1 if not section dependent
-			active const* const parSurfDiff = getSectionDependentSlice(_parSurfDiffusion, _disc.strideBound[_disc.nParType], nSecSD > 1 ? secIdx : 0) + _disc.nBoundBeforeType[type];
+			active const* const parSurfDiff = getPartypeSecDependentBndSlice(_parSurfDiffusion, _parSurfDiffusionMode, _disc.nParType, _disc.strideBound, type, secIdx);
 			active const* const parCenterRadius = _parCenterRadius.data() + _disc.nParCellsBeforeType[type];
 			const double absOuterShellHalfRadius = 0.5 * static_cast<double>(_parCellSize[_disc.nParCellsBeforeType[type]]);
 
