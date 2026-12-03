@@ -5,7 +5,7 @@
 
 `PAR_POROSITY`
 
-: Particle porosity of all particle types or for each particle type
+: Particle porosity of this particle type.
 
   ```{list-table}
 
@@ -16,7 +16,7 @@
 
 `PAR_RADIUS`
 
-: Particle radius of all particle types or for each particle type
+: Particle radius of this particle type.
 
   **Unit:** $\mathrm{m}$
 
@@ -29,7 +29,7 @@
 
 `PAR_CORERADIUS`
 
-: Particle core radius of all particle types or for each particle type (optional, defaults to $\mathrm{0}$)
+: Particle core radius of this particle type (optional, defaults to $0$).
   Is only applied when $\texttt{HAS_PORE_DIFFUSION} == 1$.
 
   **Unit:** $\mathrm{m}$
@@ -43,8 +43,7 @@
 
 `PORE_ACCESSIBILITY`
 
-: Pore accessibility factor of each component in this particle type (optional, defaults to $1$).
-  The same values apply in every section.
+: Section-independent pore accessibility factor for each component of this particle type (optional, defaults to $1$).
   Note: When combined with a binding model, components that compete for the same bound states must use the same value, see {ref}`muopgrmsizeexclusion`.
 
   ```{list-table}
@@ -80,7 +79,8 @@
 
 `FILM_DIFFUSION_MULTIPLEX`
 
-: Multiplexing mode of $\texttt{FILM_DIFFUSION}$. Determines whether $\texttt{FILM_DIFFUSION}$ is treated as component-, type-, and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{FILM_DIFFUSION}$. Valid modes are:
+: Multiplexing mode of $\texttt{FILM_DIFFUSION}$ for section dependence within this particle type.
+  This field is optional. When omitted, the mode is inferred from the length of $\texttt{FILM_DIFFUSION}$.
 
   0. Component-dependent, section-independent; length of $\texttt{FILM_DIFFUSION}$ is $\texttt{NCOMP}$
   1. Component-dependent, section-dependent; length of $\texttt{FILM_DIFFUSION}$ is $\texttt{NCOMP} \cdot \texttt{NSEC}$; ordering is section-major
@@ -120,7 +120,8 @@
 
 `PORE_DIFFUSION_MULTIPLEX`
 
-: Multiplexing mode of $\texttt{PORE_DIFFUSION}$. Determines whether $\texttt{PORE_DIFFUSION}$ is treated as component-, type-, and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{PORE_DIFFUSION}$. Valid modes are:
+: Multiplexing mode of $\texttt{PORE_DIFFUSION}$ for section dependence within this particle type.
+  This field is optional. When omitted, the mode is inferred from the length of $\texttt{PORE_DIFFUSION}$.
 
   0. Component-dependent, section-independent; length of $\texttt{PORE_DIFFUSION}$ is $\texttt{NCOMP}$
   1. Component-dependent, section-dependent; length of $\texttt{PORE_DIFFUSION}$ is $\texttt{NCOMP} \cdot \texttt{NSEC}$; ordering is section-major
@@ -159,7 +160,8 @@
 
 `SURFACE_DIFFUSION_MULTIPLEX`
 
-: Multiplexing mode of $\texttt{SURFACE_DIFFUSION}$. Determines whether $\texttt{SURFACE_DIFFUSION}$ is treated as component-, type-, and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{SURFACE_DIFFUSION}$. Valid modes are:
+: Multiplexing mode of $\texttt{SURFACE_DIFFUSION}$ for section dependence within this particle type.
+  This field is optional. When omitted, the mode is inferred from the length of $\texttt{SURFACE_DIFFUSION}$.
 
   0. Component-dependent, section-independent; length of $\texttt{SURFACE_DIFFUSION}$ is $\texttt{NBOUND}$
   1. Component-dependent, section-dependent; length of $\texttt{SURFACE_DIFFUSION}$ is $\texttt{NBOUND} \cdot \texttt{NSEC}$; ordering is section-major
@@ -240,10 +242,12 @@
 
 `PARAMNAME_PARTYPE_DEPENDENT`
 
-: Only required for parameter sensitivities of the respective parameter, defaults to 1.
-  Specifies whether or not a parameter (parameter name substitutes the `PARAMNAME` prefix of field name) is the same across particle types or 'dependent' on the particle type.
-  In the first case, the parameter sensitivity should be computed jointly across particle types, by specifying this field as 0.
-  Can be specified for any of the above parameters except `NCOMP` and `NBOUND`.
+: Particle type dependence for parameter sensitivities (optional, defaults to $1$).
+  The prefix `PARAMNAME` is replaced by the parameter name, such as `PORE_ACCESSIBILITY`, `FILM_DIFFUSION`, `PORE_DIFFUSION`, or `SURFACE_DIFFUSION`.
+  A value of $1$ specifies sensitivity to the parameter of an individual particle type.
+  A value of $0$ in each particle type group specifies a joint sensitivity across particle types.
+  The parameter is specified with the same value in each group for a joint sensitivity.
+  CADET does not check that the values match across groups.
   For more information on parameter sensitivities, see {ref}`sensitivity`.
 
   ```{list-table}
