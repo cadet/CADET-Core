@@ -235,12 +235,22 @@ namespace cadet
 			template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes = true>
 			int residualImpl(double t, unsigned int secIdx, StateType const* const y, double const* const yDot, ResidualType* const res, util::ThreadLocalStorage& threadLocalMem);
 
+			/**
+			 * @brief Computes the binding and reaction residual and Jacobian of every node
+			 * @details The Jacobian entries are written through the row iterator @p mat offers, so that
+			 *          band storage is addressed by its own iterator instead of the one resolving a
+			 *          sparsity pattern.
+			 */
+			template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes, typename MatrixType>
+			void residualBindingImpl(double t, unsigned int secIdx, StateType const* const y, double const* const yDot, ResidualType* const res, MatrixType& mat, util::ThreadLocalStorage& threadLocalMem);
+
 			void extractJacobianFromAD(active const* const adRes, unsigned int adDirOffset);
 
 			void assembleDiscretizedJacobian(double alpha, const Indexer& idxr);
 			void assembleDiscretizedJacobianBand(double alpha, const Indexer& idxr);
 
 			static linalg::BandedEigenSparseRowIterator jacobianRow(linalg::JacobianMatrixView mat, int row) { return linalg::BandedEigenSparseRowIterator(mat, row); }
+			static linalg::BandMatrix::RowIterator jacobianRow(linalg::BandMatrix& mat, int row) { return mat.row(row); }
 			static linalg::FactorizableBandMatrix::RowIterator jacobianRow(linalg::FactorizableBandMatrix& mat, int row) { return mat.row(row); }
 
 			/**
