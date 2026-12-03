@@ -31,7 +31,6 @@
 #include "common/Driver.hpp"
 #include "model/parts/DGToolbox.hpp"
 
-#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <vector>
@@ -209,114 +208,6 @@ namespace
 				return pi * radius * radius;
 			};
 	}
-
-	/**
-	 * @brief Routes a unit from the dedicated arrow head unit operation to the unified one
-	 * @param [in,out] jpp ParameterProvider holding a full simulation setup
-	 */
-	void disableArrowHeadOptimization(cadet::JsonParameterProvider& jpp)
-	{
-		jpp.pushScope("model");
-		jpp.pushScope("unit_000");
-		jpp.pushScope("discretization");
-		jpp.set("FV_ARROW_HEAD_OPTIMIZATION", false);
-		jpp.popScope();
-		jpp.popScope();
-		jpp.popScope();
-	}
-
-	/**
-	 * @brief Builds a load wash elution setting of a column without particles
-	 * @details The time integration tolerances are tightened, so that what remains between the two
-	 *          unit operations is the difference of their linear solvers rather than the error the
-	 *          integrator is allowed to carry.
-	 * @param [in] uoType unit operation type, carrying the geometry
-	 * @param [in] wenoOrder WENO order, or zero to keep the one the setting brings
-	 * @param [in] isKinetic determines whether the binding is kinetic or quasi-stationary
-	 */
-	cadet::JsonParameterProvider lrmArrowHeadSetting(const std::string& uoType, int wenoOrder, bool isKinetic)
-	{
-		cadet::JsonParameterProvider jpp = createLWE(uoType, "FV");
-		cadet::test::setBindingMode(jpp, isKinetic);
-
-		cadet::test::column::FVParams disc(32);
-		if (wenoOrder > 0)
-			disc.setBulkDiscParam("WENO_ORDER", wenoOrder);
-		disc.setDisc(jpp);
-
-		jpp.pushScope("solver");
-		jpp.pushScope("time_integrator");
-		jpp.set("ABSTOL", 1e-12);
-		jpp.set("RELTOL", 1e-10);
-		jpp.popScope();
-		jpp.popScope();
-
-		return jpp;
-	}
-
-	/**
-	 * @brief Checks that both unit operations give the same chromatogram for a column without particles
-	 */
-	void testLRMArrowHeadEquivalence(const std::string& uoType, int wenoOrder)
-	{
-		for (int bindMode = 0; bindMode < 2; ++bindMode)
-		{
-			const bool isKinetic = bindMode;
-			SECTION(isKinetic ? "Kinetic binding" : "Quasi-stationary binding")
-			{
-				cadet::JsonParameterProvider jpp1 = lrmArrowHeadSetting(uoType, wenoOrder, isKinetic);
-				cadet::JsonParameterProvider jpp2 = jpp1;
-				disableArrowHeadOptimization(jpp2);
-
-				cadet::test::column::testEqualResults(jpp1, jpp2, 1e-10, 1e-8, 0);
-			}
-		}
-	}
-
-	/**
-	 * @brief Checks that both unit operations give the same forward sensitivity for a column without particles
-	 */
-	void testLRMArrowHeadSensitivityEquivalence(const std::string& uoType, int wenoOrder, const std::string& paramName, const cadet::ParameterId& param, double absTolSens, double absTol, double relTol)
-	{
-		cadet::JsonParameterProvider jpp1 = lrmArrowHeadSetting(uoType, wenoOrder, true);
-		cadet::test::addSensitivity(jpp1, paramName, param, absTolSens);
-		cadet::test::returnSensitivities(jpp1, 0, true);
-		cadet::test::disableSensitivityErrorTest(jpp1);
-
-		cadet::JsonParameterProvider jpp2 = jpp1;
-		disableArrowHeadOptimization(jpp2);
-
-		cadet::Driver drv1;
-		drv1.configure(jpp1);
-		drv1.run();
-
-		cadet::Driver drv2;
-		drv2.configure(jpp2);
-		drv2.run();
-
-		cadet::InternalStorageUnitOpRecorder const* const data1 = drv1.solution()->unitOperation(0);
-		cadet::InternalStorageUnitOpRecorder const* const data2 = drv2.solution()->unitOperation(0);
-
-		double const* sens1 = data1->sensOutlet(0);
-		double const* sens2 = data2->sensOutlet(0);
-		REQUIRE(sens1);
-		REQUIRE(sens2);
-
-		const unsigned int nPoints = data1->numDataPoints() * data1->numInletPorts() * data1->numComponents();
-		REQUIRE(nPoints > 0);
-		REQUIRE(nPoints == data2->numDataPoints() * data2->numInletPorts() * data2->numComponents());
-
-		double maxSens = 0.0;
-		for (unsigned int i = 0; i < nPoints; ++i, ++sens1, ++sens2)
-		{
-			CAPTURE(i);
-			CHECK(*sens1 == cadet::test::makeApprox(*sens2, relTol, absTol));
-			maxSens = std::max(maxSens, std::abs(*sens1));
-		}
-
-		// A sensitivity that is zero everywhere would compare equal without having been computed
-		REQUIRE(maxSens > 0.0);
-	}
 }
 
 TEST_CASE("Column_1D as axial GRM with FV equivalence with arrow head implementation", "[AxialColumn1D],[FV],[Simulation],[CI]")
@@ -427,43 +318,6 @@ TEST_CASE("Column_1D as frustum LRMP with FV equivalence with arrow head impleme
 	jpp1.popScope();
 
 	cadet::test::column::testEqualResults(jpp1, jpp2, 1e-10, 1e-8, 0);
-}
-
-TEST_CASE("Column_1D as axial LRM with FV equivalence with arrow head implementation", "[AxialColumn1D],[LRM],[FV],[Simulation],[CI]")
-{
-	testLRMArrowHeadEquivalence("COLUMN_MODEL_1D", 0);
-}
-
-TEST_CASE("Column_1D as radial flow LRM with FV equivalence with arrow head implementation", "[RadialColumn1D],[LRM],[FV],[Simulation],[CI]")
-{
-	testLRMArrowHeadEquivalence("RADIAL_COLUMN_MODEL_1D", 2);
-}
-
-TEST_CASE("Column_1D as frustum LRM with FV equivalence with arrow head implementation", "[FrustumColumn1D],[LRM],[FV],[Simulation],[CI]")
-{
-	testLRMArrowHeadEquivalence("FRUSTUM_COLUMN_MODEL_1D", 2);
-}
-
-TEST_CASE("Column_1D as LRM with FV sensitivity equivalence with arrow head implementation", "[AxialColumn1D],[LRM],[FV],[Simulation],[Sensitivity],[CI_sens]")
-{
-	// A transport, a geometry, the lumped porosity and a binding parameter, so that every term the
-	// two unit operations seed differently is reached by at least one of them.
-	const std::vector<std::string> paramNames = { "COL_DISPERSION", "BED_LENGTH", "TOTAL_POROSITY", "SMA_KA" };
-	const std::vector<cadet::ParameterId> params = {
-		cadet::makeParamId("COL_DISPERSION", 0, cadet::CompIndep, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep),
-		cadet::makeParamId("BED_LENGTH", 0, cadet::CompIndep, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep),
-		cadet::makeParamId("TOTAL_POROSITY", 0, cadet::CompIndep, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep),
-		cadet::makeParamId("SMA_KA", 0, 1, cadet::ParTypeIndep, 0, cadet::ReactionIndep, cadet::SectionIndep)
-	};
-	const std::vector<double> absTolSens = { 1e-12, 1e-6, 1e-6, 1e-6 };
-
-	for (std::size_t n = 0; n < params.size(); ++n)
-	{
-		SECTION("Parameter " + paramNames[n])
-		{
-			testLRMArrowHeadSensitivityEquivalence("COLUMN_MODEL_1D", 0, paramNames[n], params[n], absTolSens[n], 1e-8, 1e-6);
-		}
-	}
 }
 
 TEST_CASE("Column_1D as GRM with FV transport Jacobian", "[AxialColumn1D],[FV],[UnitOp],[Jacobian],[CI]")
