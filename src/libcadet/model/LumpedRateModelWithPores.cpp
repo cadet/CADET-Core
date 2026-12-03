@@ -477,6 +477,7 @@ bool LumpedRateModelWithPores<ConvDispOperator>::configure(IParameterProvider& p
 		if (parType > 0 && tmpMode != _filmDiffusionMode)
 			throw InvalidParameterException("Inconsistent film diffusion multiplex mode accross particle types " + std::to_string(parType - 1) + " and " + std::to_string(parType));
 
+		checkPoreAccessibilityMultiplex(paramProvider);
 		if (paramProvider.exists("PORE_ACCESSIBILITY"))
 		{
 			if (parType > 0)

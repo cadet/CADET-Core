@@ -888,6 +888,7 @@ bool GeneralRateModel2D::configure(IParameterProvider& paramProvider)
 			_parSurfDiffusion.resize(_disc.strideBound[_disc.nParType], 0.0);
 		}
 
+		checkPoreAccessibilityMultiplex(paramProvider);
 		if (paramProvider.exists("PORE_ACCESSIBILITY"))
 		{
 			if (parType > 0)

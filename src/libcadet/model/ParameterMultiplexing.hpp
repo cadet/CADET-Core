@@ -127,6 +127,11 @@ namespace model
 	MultiplexMode readAndRegisterMultiplexCompSecParam(IParameterProvider& paramProvider, std::unordered_map<ParameterId, active*>& parameters, std::vector<active>& values, const std::string& name, unsigned int nComp, unsigned int parTypeIdx, const bool parTypeDep, UnitOpIdx uoi, const int valTypeOffset=0);
 
 	/**
+	 * @brief Validates the optional legacy pore accessibility multiplex flag.
+	 */
+	void checkPoreAccessibilityMultiplex(IParameterProvider& paramProvider);
+
+	/**
 	 * @brief For a specific particle type: Reads, multiplexes, and registers a parameter that depends on particle type, component, bound state, and (optionally) section
 	 * @details Reads the fiels NAME and NAME_MULTIPLEX (if available) from the IParameterProvider. If NAME_MULTIPLEX is missing,
 	 *          the multiplexing behavior is inferred from the length of the field NAME.

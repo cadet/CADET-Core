@@ -43,28 +43,15 @@
 
 `PORE_ACCESSIBILITY`
 
-: Pore accessibility factor of each component in each particle type (optional, defaults to $1$).
+: Pore accessibility factor of each component in this particle type (optional, defaults to $1$).
+  The same values apply in every section.
   Note: When combined with a binding model, components that compete for the same bound states must use the same value, see {ref}`muopgrmsizeexclusion`.
 
   ```{list-table}
 
   * - **Type:** double
     - **Range:** $(0, 1]$
-    - **Length:** see $\texttt{PORE_ACCESSIBILITY_MULTIPLEX}$
-  ```
-
-`PORE_ACCESSIBILITY_MULTIPLEX`
-
-: Multiplexing mode of $\texttt{PORE_ACCESSIBILITY}$. Determines whether $\texttt{PORE_ACCESSIBILITY}$ is treated as component-, type-, and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{PORE_ACCESSIBILITY}$. Valid modes are:
-
-  0. Component-dependent, section-independent; length of $\texttt{PORE_ACCESSIBILITY}$ is $\texttt{NCOMP}$
-  1. Component-dependent, section-dependent; length of $\texttt{PORE_ACCESSIBILITY}$ is $\texttt{NCOMP} \cdot \texttt{NSEC}$; ordering is section-major
-
-  ```{list-table}
-
-  * - **Type:** int
-    - **Range:** $\{0, 1 \}$
-    - **Length:** 1
+    - **Length:** $\texttt{NCOMP}$
   ```
 
 `HAS_FILM_DIFFUSION`
