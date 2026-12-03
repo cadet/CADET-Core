@@ -22,7 +22,7 @@ CADET-Core
 .. image:: https://img.shields.io/badge/JuRSE_Code_Pick-Oct_2024-blue.svg
    :target: https://www.fz-juelich.de/en/rse/community-initiatives/jurse-code-of-the-month/october-2024
 
-- **Website (including documentation):** https://cadet.github.io
+- **Website (including documentation):** https://cadet-web.de
 - **Forum:** https://forum.cadet-web.de
 - **Source:** https://github.com/cadet/cadet-core
 - **Bug reports:** https://github.com/cadet/cadet-core/issues
@@ -37,7 +37,7 @@ CADET-Core can be installed via conda from the ``conda-forge`` channel.
 
 This requires a working `conda installation <https://github.com/conda-forge/miniforge>`_.
 
-`Additional information <https://cadet.github.io/master/getting_started/installation_core.html>`_ and a `tutorial <https://cadet.github.io/master/getting_started/tutorials/breakthrough>`_ are available to guide you through the installation and the first steps of using CADET.
+`Additional information <https://cadet.github.io/core/master/getting_started/installation_core.html>`_ and a `tutorial <https://cadet.github.io/core/master/getting_started/tutorials/breakthrough>`_ are available to guide you through the installation and the first steps of using CADET.
 
 Citing
 ------------
@@ -56,7 +56,7 @@ Additionally, to ensure reproducibility of your work, we recommend citing the `z
 
 Beyond these general references, major extensions have enabled specific features of CADET-Core, such as the DG discretization, the crystallization models, or the parameter sensitivities.
 If your work makes use of such a feature, please cite the corresponding publication as well.
-For a comprehensive list of our publications and guidance on citing them, please refer to the publications section of the `documentation <https://cadet.github.io/master/publications.html>`_.
+For a comprehensive list of our publications and guidance on citing them, please refer to the publications section of the `documentation <https://cadet.github.io/core/master/publications.html>`_.
 
 Ongoing Development
 -------------------
