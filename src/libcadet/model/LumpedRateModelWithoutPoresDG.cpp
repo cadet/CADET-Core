@@ -872,13 +872,31 @@ namespace cadet
 
 			/* Compute binding, reaction residual */
 
+			if (_bandedSolver)
+				residualBindingImpl<StateType, ResidualType, ParamType, wantJac, wantRes>(t, secIdx, y_, yDot_, res_, _jacBand, threadLocalMem);
+			else
+				residualBindingImpl<StateType, ResidualType, ParamType, wantJac, wantRes>(t, secIdx, y_, yDot_, res_, jac, threadLocalMem);
+
+			// Handle inlet DOFs, which are simply copied to res
+			for (unsigned int i = 0; i < _disc.nComp; ++i)
+				res_[i] = y_[i];
+
+			return 0;
+		}
+
+		template <typename ConvDispOperator>
+		template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes, typename MatrixType>
+		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::residualBindingImpl(double t, unsigned int secIdx, StateType const* const y_, double const* const yDot_, ResidualType* const res_, MatrixType& mat, util::ThreadLocalStorage& threadLocalMem)
+		{
+			Indexer idxr(_disc);
+
 #ifdef CADET_PARALLELIZE
 			tbb::parallel_for(std::size_t(0), static_cast<std::size_t>(_disc.nPoints), [&](std::size_t blk)
 #else
 			for (unsigned int blk = 0; blk < _disc.nPoints; ++blk)
 #endif
 			{
-				linalg::BandedEigenSparseRowIterator jacIt(jac, blk * idxr.strideColNode());
+				auto jacIt = jacobianRow(mat, blk * idxr.strideColNode());
 				StateType const* const localY = y_ + idxr.offsetC() + idxr.strideColNode() * blk;
 
 				const parts::cell::CellParameters cellResParams
@@ -900,23 +918,17 @@ namespace cadet
 				{
 					ResidualType* const localRes = res_ + idxr.offsetC() + idxr.strideColNode() * blk;
 					double const* const localYdot = yDot_ ? yDot_ + idxr.offsetC() + idxr.strideColNode() * blk : nullptr;
-					parts::cell::residualKernel<StateType, ResidualType, ParamType, parts::cell::CellParameters, linalg::BandedEigenSparseRowIterator, wantJac, false>(
+					parts::cell::residualKernel<StateType, ResidualType, ParamType, parts::cell::CellParameters, decltype(jacIt), wantJac, false>(
 						t, secIdx, ColumnPosition{ z, 0.0, 0.0 }, localY, localYdot, localRes, jacIt, cellResParams, threadLocalMem.get()
 					);
 				}
 				else
 				{
-					parts::cell::residualKernel<StateType, ResidualType, ParamType, parts::cell::CellParameters, linalg::BandedEigenSparseRowIterator, wantJac, false, false>(
+					parts::cell::residualKernel<StateType, ResidualType, ParamType, parts::cell::CellParameters, decltype(jacIt), wantJac, false, false>(
 						t, secIdx, ColumnPosition{ z, 0.0, 0.0 }, localY, nullptr, nullptr, jacIt, cellResParams, threadLocalMem.get()
 					);
 				}
 			} CADET_PARFOR_END;
-
-			// Handle inlet DOFs, which are simply copied to res
-			for (unsigned int i = 0; i < _disc.nComp; ++i)
-				res_[i] = y_[i];
-
-			return 0;
 		}
 
 		template <typename ConvDispOperator>
