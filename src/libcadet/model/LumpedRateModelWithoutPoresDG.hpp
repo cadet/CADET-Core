@@ -310,15 +310,22 @@ namespace cadet
 			std::vector<double> _algebraicJac; //!< Per node dense Jacobian of the algebraic subsystem solved during consistent initialization
 			std::vector<int> _algebraicJacPivots; //!< Pivot storage belonging to _algebraicJac
 
-			std::vector<active> _totalPorosity; //!< Total porosity \f$ \varepsilon_t \f$ at each axial node, always holds nPoints entries
-			bool _axiallyConstantTotalPorosity; //!< Determines whether the total porosity is homogeneous across the axial coordinate
+			std::vector<active> _totalPorosity; //!< Total porosity \f$ \varepsilon_t \f$, either a single value or one per axial node
+			unsigned int _porosityStride; //!< Distance between the porosity of two adjacent axial nodes, zero for a single value
 			active _unitPorosity; //!< Constant 1.0, handed to the transport operator in place of the porosity for an axially varying TOTAL_POROSITY, see configure()
 
 			/**
+			 * @brief Determines whether the total porosity is homogeneous across the axial coordinate
+			 */
+			inline bool axiallyConstantTotalPorosity() const CADET_NOEXCEPT { return _porosityStride == 0; }
+
+			/**
 			 * @brief Returns the total porosity at the given discrete bulk point
+			 * @details A single value is held once rather than copied to every node, which the stride
+			 *          folds away here, so that the callers below index uniformly.
 			 * @param [in] node Zero-based global discrete bulk point (node) index
 			 */
-			inline const active& totalPorosity(unsigned int node) const CADET_NOEXCEPT { return _totalPorosity[node]; }
+			inline const active& totalPorosity(unsigned int node) const CADET_NOEXCEPT { return _totalPorosity[node * _porosityStride]; }
 
 			/**
 			 * @brief Returns the solid phase prefactor \f$ \left(1 - \varepsilon_t\right) / \varepsilon_t \f$ at a point
@@ -329,7 +336,7 @@ namespace cadet
 			 *          porosity is constant on an element, which includes every column with a scalar TOTAL_POROSITY.
 			 * @param [in] node Zero-based global discrete bulk point (node) index
 			 */
-			inline double invBeta(unsigned int node) const CADET_NOEXCEPT { return 1.0 / static_cast<double>(_totalPorosity[node]) - 1.0; }
+			inline double invBeta(unsigned int node) const CADET_NOEXCEPT { return 1.0 / static_cast<double>(_totalPorosity[node * _porosityStride]) - 1.0; }
 
 			ReactionSystem _reaction;
 
