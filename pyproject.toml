@@ -21,9 +21,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://cadet.github.io/"
+Homepage = "https://cadet-web.de/"
 Source = "https://github.com/cadet/CADET-Core"
-Documentation = "https://cadet.github.io/"
+Documentation = "https://cadet.github.io/core/"
 
 [project.scripts]
 cadet-core = "cadet_core._paths:run_cadet"

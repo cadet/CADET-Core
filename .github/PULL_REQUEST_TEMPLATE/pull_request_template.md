@@ -17,7 +17,7 @@ Please select the type of change that applies:
 
 Please ensure you've completed the following tasks. Mark them with an `x` inside the brackets:
 
-- [ ] I have checked the CADET [Developer Guide](https://cadet.github.io/master/developer_guide)  
+- [ ] I have checked the CADET [Developer Guide](https://cadet.github.io/core/master/developer_guide)  
 - [ ] My code follows the project's code style and [RSE guidelines](https://rse-guidelines.readthedocs.io/en/latest/intro.html).
 - [ ] I have run relevant tests and verified that my changes do not break existing functionality.
 - [ ] I have updated documentation as needed.
