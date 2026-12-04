@@ -2677,13 +2677,11 @@ TEST_CASE("Rapid-equilibrium liquid reaction is rejected by a unit operation tha
 	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
 	REQUIRE(nullptr != mb);
 
-	// A column without particles carrying a single rapid-equilibrium bulk liquid reaction. Which
-	// unit operation this ends up in depends on the arrow head optimization.
+	// A column with homogeneous particles carrying a single rapid-equilibrium bulk liquid reaction.
+	// Which unit operation this ends up in depends on the arrow head optimization.
 	const auto makeConfig = [](bool arrowHeadOptimization)
 	{
 		cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_1D_LRMP", "FV");
-		jpp.set("NPARTYPE", 0);
-		jpp.remove("particle_type_000");
 		jpp.set("INIT_C", std::vector<double>{ 2.7, 0.3 });
 
 		jpp.pushScope("discretization");

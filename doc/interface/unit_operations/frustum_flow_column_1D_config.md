@@ -251,7 +251,7 @@ CADET offers an FV method for frustum flow chromatography.
   ```
 
 The following FV discretization parameters configure the GMRES solver of the unit operation's own
-arrow-head Schur complement. They are required if particles are present **and**
+arrow-head Schur complement. They are required if particles with film diffusion are present **and**
 `FV_ARROW_HEAD_OPTIMIZATION` $= 1$, which is the default for an FV bulk with FV particles.
 With `FV_ARROW_HEAD_OPTIMIZATION` $= 0$ the unit is solved by a global sparse solver that
 does not read them. They are independent of the identically named fields in
