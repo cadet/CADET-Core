@@ -53,6 +53,12 @@ bool setTypeParameterAD(const ParameterId& pId, StringHash nameHash, bool typeDe
 }
 
 
+void checkPoreAccessibilityMultiplex(IParameterProvider& paramProvider)
+{
+	if (paramProvider.exists("PORE_ACCESSIBILITY_MULTIPLEX") && paramProvider.getInt("PORE_ACCESSIBILITY_MULTIPLEX") != 0)
+		throw InvalidParameterException("PORE_ACCESSIBILITY_MULTIPLEX must be 0 because PORE_ACCESSIBILITY does not support section dependence");
+}
+
 MultiplexMode readAndRegisterMultiplexCompSecParam(IParameterProvider& paramProvider, std::unordered_map<ParameterId, active*>& parameters, std::vector<active>& values, const std::string& name, unsigned int nComp, unsigned int parTypeIdx, const bool parTypeDep, UnitOpIdx uoi, const int valTypeOffset)
 {
 	MultiplexMode mode = MultiplexMode::Independent;

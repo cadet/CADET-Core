@@ -2486,6 +2486,51 @@ TEST_CASE("Smoothly varying Column_1D rejects an invalid axially varying COL_POR
 }
 
 
+TEST_CASE("One-dimensional columns reject explicit pore accessibility section multiplexing", "[Column_1D],[CI]")
+{
+	const std::string unitType = GENERATE(std::string("COLUMN_MODEL_1D_GRM"), std::string("COLUMN_MODEL_1D_LRMP"));
+	const std::string spatialMethod = GENERATE(std::string("FV"), std::string("DG"));
+	CAPTURE(unitType, spatialMethod);
+	cadet::JsonParameterProvider jpp = createLinearBenchmark(false, false, unitType, spatialMethod);
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	jpp.pushScope("particle_type_000");
+	jpp.set("PORE_ACCESSIBILITY", std::vector<double>{ 0.8 });
+
+	cadet::Driver drv;
+	const auto configure = [&]()
+	{
+		jpp.popScope();
+		jpp.popScope();
+		jpp.popScope();
+		drv.configure(jpp);
+	};
+
+	SECTION("accepts one value per component without a multiplex flag")
+	{
+		REQUIRE_NOTHROW(configure());
+	}
+
+	SECTION("accepts explicit legacy mode zero")
+	{
+		jpp.set("PORE_ACCESSIBILITY_MULTIPLEX", 0);
+		REQUIRE_NOTHROW(configure());
+	}
+
+	SECTION("rejects explicit section multiplexing even with one value per component")
+	{
+		jpp.set("PORE_ACCESSIBILITY_MULTIPLEX", 1);
+		REQUIRE_THROWS_WITH(configure(), Catch::Contains("PORE_ACCESSIBILITY_MULTIPLEX must be 0"));
+	}
+
+	SECTION("rejects explicit section multiplexing when the values are omitted")
+	{
+		jpp.remove("PORE_ACCESSIBILITY");
+		jpp.set("PORE_ACCESSIBILITY_MULTIPLEX", 1);
+		REQUIRE_THROWS_WITH(configure(), Catch::Contains("PORE_ACCESSIBILITY_MULTIPLEX must be 0"));
+	}
+}
+
 TEST_CASE("Rapid-equilibrium liquid reaction is rejected by a unit operation that cannot solve it", "[Column_1D],[MassActionLaw],[ReactionModel],[CI]")
 {
 	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
