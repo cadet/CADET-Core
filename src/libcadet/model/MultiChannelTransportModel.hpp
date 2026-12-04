@@ -153,6 +153,7 @@ public:
 			static_cast<double>(numDofs()),
 			_timerResidual.totalElapsedTime(),
 			_timerResidualSens.totalElapsedTime(),
+			_timerResidualSensPar.totalElapsedTime(),
 			_timerConsistentInit.totalElapsedTime(),
 			_timerLinearSolve.totalElapsedTime(),
 			_timerFactorize.totalElapsedTime()
@@ -165,6 +166,7 @@ public:
 			"DOFs",
 			"Residual",
 			"ResidualSens",
+			"ResidualSensPar",
 			"ConsistentInit",
 			"LinearSolve",
 			"Factorize"
@@ -224,6 +226,7 @@ protected:
 
 	BENCH_TIMER(_timerResidual)
 	BENCH_TIMER(_timerResidualSens)
+	BENCH_TIMER(_timerResidualSensPar)
 	BENCH_TIMER(_timerConsistentInit)
 	BENCH_TIMER(_timerLinearSolve)
 	BENCH_TIMER(_timerFactorize)
