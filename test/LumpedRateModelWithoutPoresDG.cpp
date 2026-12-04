@@ -16,6 +16,7 @@
 #include "ReactionModelTests.hpp"
 #include "Utils.hpp"
 #include "JsonTestModels.hpp"
+#include "Weno.hpp"
 #include "model/parts/DGToolbox.hpp"
 
 #include <cmath>
@@ -98,6 +99,31 @@ TEST_CASE("LRM_DG equivalence of band and sparse linear solver", "[LRM],[DG],[DG
 
 		INFO("USE_COLLOCATION_DG " << collocation);
 		cadet::test::column::testEqualResults(jpp1, jpp2, 1e-8, 1e-6, 0);
+	}
+}
+
+TEST_CASE("LRM_FV unified Jacobian forward vs backward flow", "[LRM],[FV],[UnitOp],[Residual],[Jacobian],[AD],[CI]")
+{
+	// Reversing the flow swaps the two bandwidths of the FV transport Jacobian, which moves the
+	// main diagonal within the band storage. Every WENO order is covered because the two
+	// bandwidths only differ from the second order on.
+	cadet::test::column::FVParams disc;
+
+	for (unsigned int i = 1; i <= cadet::Weno::maxOrder(); ++i)
+	{
+		disc.setBulkDiscParam("WENO_ORDER", static_cast<int>(i));
+
+		SECTION("Unified unit operation Jacobian (WENO=" + std::to_string(i) + ")")
+		{
+			cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("LUMPED_RATE_MODEL_WITHOUT_PORES", "FV");
+			disc.setDisc(jpp);
+
+			jpp.pushScope("discretization");
+			jpp.set("FV_ARROW_HEAD_OPTIMIZATION", false);
+			jpp.popScope();
+
+			cadet::test::column::testJacobianForwardBackward(jpp);
+		}
 	}
 }
 

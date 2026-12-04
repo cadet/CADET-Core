@@ -581,6 +581,13 @@ namespace cadet
 					_jacBand.repartition(ub, lb);
 					_jacDiscBand.repartition(ub, lb);
 				}
+
+				// Repartitioning keeps the memory and only moves the main diagonal within it, so every
+				// value it holds now belongs to a different column. The assembly from AD writes the
+				// entries of the new partition but leaves the rest of the band alone, which would read
+				// the old values back at their shifted positions.
+				_jacBand.setAll(0.0);
+				_jacDiscBand.setAll(0.0);
 			}
 
 			prepareADvectors(adJac);
