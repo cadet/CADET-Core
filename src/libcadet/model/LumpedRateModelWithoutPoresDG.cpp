@@ -49,7 +49,7 @@ namespace cadet
 
 		template <typename ConvDispOperator>
 		LumpedRateModelWithoutPoresDG<ConvDispOperator>::LumpedRateModelWithoutPoresDG(UnitOpIdx unitOpIdx) : UnitOperationBase(unitOpIdx),
-			/*_jacInlet(),*/ _analyticJac(true), _jacobianAdDirs(0), _factorizeJacobian(false), _bandedSolver(false), _tempState(nullptr), _initC(0),
+			_bandedSolver(false), _analyticJac(true), _jacobianAdDirs(0), _factorizeJacobian(false), _tempState(nullptr), _initC(0),
 			_initCs(0), _initState(0), _initStateDot(0)
 		{
 			// Multiple particle types are not supported
