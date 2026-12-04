@@ -28,6 +28,7 @@
 
 #include "LoggingUtils.hpp"
 #include "Logging.hpp"
+#include "FloatingPointMode.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -1139,6 +1140,8 @@ namespace cadet
 			const ConstSimulationState& simState)
 		{
 			BENCH_SCOPE(_timerLinearSolve);
+
+			const ScopedFlushSubnormals flushSubnormals;
 
 			Indexer idxr(_disc);
 
