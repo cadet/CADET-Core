@@ -245,8 +245,7 @@ namespace
 		}
 
 		_invBetaP.resize(_nComp);
-		for (int comp = 0; comp < _nComp; comp++)
-			_invBetaP[comp] = (1.0 - _parPorosity) / (_poreAccessFactor[comp] * _parPorosity);
+		updateInvBetaP();
 
 		bool parDiffParTypeDep = paramProvider.exists("PORE_DIFFUSION_PARTYPE_DEPENDENT") ? paramProvider.getBool("PORE_DIFFUSION_PARTYPE_DEPENDENT") : true;
 		_parDiffusionMode = readAndRegisterMultiplexCompSecParam(paramProvider, parameters, _parDiffusion, "PORE_DIFFUSION", _nComp, _parTypeIdx, parDiffParTypeDep, unitOpIdx);
@@ -285,7 +284,14 @@ namespace
 
 	bool ParticleDiffusionOperatorBase::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx)
 	{
+		updateInvBetaP();
 		return true;
+	}
+
+	void ParticleDiffusionOperatorBase::updateInvBetaP()
+	{
+		for (int comp = 0; comp < _nComp; comp++)
+			_invBetaP[comp] = (1.0 - _parPorosity) / (_poreAccessFactor[comp] * _parPorosity);
 	}
 
 	bool ParticleDiffusionOperatorBase::setParameter(const ParameterId& pId, double value)

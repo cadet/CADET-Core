@@ -212,6 +212,14 @@ namespace parts
 
 	protected:
 
+		/**
+		 * @brief Computes the ratio of solid to liquid particle volume from the current parameters
+		 * @details The ratio is derived from the particle porosity and the pore accessibility, so it carries
+		 *          their sensitivity directions. Those are seeded after the operator is configured, which is
+		 *          why the ratio is computed again once the simulation is about to be run.
+		 */
+		void updateInvBetaP();
+
 		/* component system */
 		unsigned int _nComp; //!< Number of components
 		std::shared_ptr<unsigned int[]> _nBound; //!< Array with number of bound states for each component
