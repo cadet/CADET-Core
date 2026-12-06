@@ -802,8 +802,6 @@ namespace cadet
 		{
 			Indexer idxr(_disc);
 
-			bool success = 1;
-
 			if (wantRes)
 			{
 				Eigen::Map<Eigen::Vector<ResidualType, Dynamic>> resi(res_, numDofs());
