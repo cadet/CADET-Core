@@ -535,10 +535,7 @@ namespace cadet
 			// ConvectionDispersionOperator tells us whether flow direction has changed
 			const bool flowDirectionChanged = _convDispOp.notifyDiscontinuousSectionTransition(t, secIdx, _jacInlet);
 
-			// The reconstruction stencil mirrors with the flow direction, which swaps the two
-			// bandwidths of the transport Jacobian and moves its pattern. The pattern is therefore
-			// rebuilt for the section that is about to be computed, after the operator has been
-			// told about it, and the sparse solver analyzes the pattern it will be handed.
+			// Flow direction changes the pattern
 			setPattern(_jac, true, _reaction.hasReactions());
 
 			if (!_bandedSolver)
