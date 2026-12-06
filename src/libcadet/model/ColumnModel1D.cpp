@@ -657,7 +657,10 @@ unsigned int ColumnModel1D<ConvDispOperator>::bulkJacobianLowerBandwidth() const
 {
 	const auto& cm = _reaction.conservedMoieties("liquid");
 	const unsigned int extension = (cm.hasRapidEquilibrium() && (_disc.nComp > 0)) ? _disc.nComp - 1 : 0;
-	return _convDispOp.jacobianLowerBandwidth() + extension;
+
+	const unsigned int bandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianLowerBandwidth() : _convDispOp.jacobianUpperBandwidth();
+
+	return bandwidth + extension;
 }
 
 template <typename ConvDispOperator>
@@ -665,7 +668,10 @@ unsigned int ColumnModel1D<ConvDispOperator>::bulkJacobianUpperBandwidth() const
 {
 	const auto& cm = _reaction.conservedMoieties("liquid");
 	const unsigned int extension = (cm.hasRapidEquilibrium() && (_disc.nComp > 0)) ? _disc.nComp - 1 : 0;
-	return _convDispOp.jacobianUpperBandwidth() + extension;
+
+	const unsigned int bandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianUpperBandwidth() : _convDispOp.jacobianLowerBandwidth();
+
+	return bandwidth + extension;
 }
 
 template <typename ConvDispOperator>
@@ -722,6 +728,7 @@ void ColumnModel1D<ConvDispOperator>::notifyDiscontinuousSectionTransition(doubl
 	setJacobianPattern(_globalJac, 0, hasReaction);
 	resizeConservedMoietyJacobianBuffer();
 	_globalJacDisc = _globalJac;
+	_linearSolver->analyzePattern(_globalJacDisc, _disc.nComp, numPureDofs());
 
 	for (int parType = 0; parType < _disc.nParType; parType++)
 	{
