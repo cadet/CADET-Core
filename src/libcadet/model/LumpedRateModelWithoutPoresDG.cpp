@@ -818,7 +818,7 @@ namespace cadet
 				if (cadet_unlikely(_checkJacobianPattern))
 				{
 					_checkJacobianPattern = false;
-					linalg::checkJacobianPattern(_jac, "analytic transport Jacobian", _unitOpIdx);
+					linalg::checkJacobianPattern<false>(_jac, "analytic transport Jacobian", _unitOpIdx);
 				}
 			}
 

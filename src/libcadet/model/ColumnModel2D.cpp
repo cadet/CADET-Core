@@ -1274,7 +1274,7 @@ int ColumnModel2D::residualImpl(double t, unsigned int secIdx, StateType const* 
 				if (cadet_unlikely(_checkJacobianPattern))
 				{
 					_checkJacobianPattern = false;
-					linalg::checkJacobianPattern(_globalJac, "analytic transport Jacobian", _unitOpIdx);
+					linalg::checkJacobianPattern<false>(_globalJac, "analytic transport Jacobian", _unitOpIdx);
 				}
 			}
 

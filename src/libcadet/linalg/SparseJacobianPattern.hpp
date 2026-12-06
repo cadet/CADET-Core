@@ -48,14 +48,20 @@ namespace linalg
  * @param [in] what Name of the assembly that wrote the Jacobian
  * @param [in] unitOpIdx Index of the unit operation the Jacobian belongs to
  */
+template<bool warnOnly>
 inline void checkJacobianPattern(const Eigen::SparseMatrix<double, Eigen::RowMajor>& jac, const char* what, unsigned int unitOpIdx)
 {
 	if (jac.isCompressed())
 		return;
 
-	throw IntegrationException("The " + std::string(what) + " of unit " + std::to_string(unitOpIdx)
-		+ " wrote outside its sparsity pattern, which now holds " + std::to_string(jac.nonZeros())
-		+ " entries. The pattern has to cover every entry the assembly writes, for either flow direction.");
+	if (warnOnly)
+		LOG(Error) << "Jacobian pattern did not fit the Jacobian assembly";
+	else
+	{
+		throw IntegrationException("The " + std::string(what) + " of unit " + std::to_string(unitOpIdx)
+			+ " wrote outside its sparsity pattern, which now holds " + std::to_string(jac.nonZeros())
+			+ " entries. The pattern has to cover every entry the assembly writes, for either flow direction.");
+	}
 }
 
 } // namespace linalg
