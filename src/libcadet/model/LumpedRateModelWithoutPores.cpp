@@ -527,6 +527,9 @@ namespace cadet
 			_reaction.setWorkspaceRequirements("solid", _disc.nComp, _disc.strideBound, lms);
 			_reaction.setWorkspaceRequirements("liquid", _disc.nComp, _disc.strideBound, lms);
 
+			// Conserved moiety transform in residualImpl()
+			lms.add<active>(_disc.nComp);
+
 			lms.commit();
 			const std::size_t resKernelSize = lms.bufferSize();
 

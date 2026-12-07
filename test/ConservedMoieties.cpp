@@ -742,8 +742,7 @@ TEST_CASE("LRM DG liquid equilibrium MAL coupled binding initialization", "[LRM]
 
 TEST_CASE("LRM DG liquid equilibrium MAL coupled binding sparse vs banded Jacobian", "[LRM],[DG],[MassActionLaw],[ReactionModel],[Binding],[ConsistentInit],[Jacobian],[ConservedMoieties]")
 {
-	// Runs the conserved moiety reformulation through the sparse and the banded solver. The sparse path is
-	// covered by the tests above and serves as reference for the banded one.
+	// Runs the conserved moiety reformulation through the sparse and the banded solver.
 	struct Result
 	{
 		std::vector<double> y;
