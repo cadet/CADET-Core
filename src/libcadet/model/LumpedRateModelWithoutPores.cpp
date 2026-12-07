@@ -470,10 +470,6 @@ namespace cadet
 			const auto& cm = _reaction.conservedMoieties("liquid");
 			const bool hasLiquidEquilibrium = cm.isEnabled() && (cm.numEquilibriumReactions() > 0);
 
-			// The conserved moiety transform is only implemented for the sparse Jacobian
-			if (hasLiquidEquilibrium && _bandedSolver)
-				throw InvalidParameterException("Rapid-equilibrium liquid reactions are not supported with BANDED_JACOBIAN for LUMPED_RATE_MODEL_WITHOUT_PORES");
-
 			_cMVectorEntries.resize(_disc.nComp);
 			useAnalyticJacobian(_analyticJac);
 
@@ -487,8 +483,21 @@ namespace cadet
 				// The goal of analyzePattern() is to reorder the nonzero elements of the matrix, such that the factorization step creates less fill-in
 				_linearSolver->analyzePattern(_jacDisc, 0, static_cast<int>(_jacDisc.rows()));
 			}
+			else
+			{
+				// The conserved moiety rows mix the liquid rows of a node, which widens the band on both
+				// sides. The reactions are only known here, so the two band matrices that
+				// configureModelDiscretization() sized for transport and binding alone are resized.
+				const unsigned int ext = conservedMoietyBandwidthExtension();
+				const unsigned int lb = _convDispOp.jacobianLowerBandwidth() + ext;
+				const unsigned int ub = _convDispOp.jacobianUpperBandwidth() + ext;
+				const unsigned int halfBandwidth = std::max(lb, ub);
+				_jacBand.resize(numPureDofs(), lb, ub);
+				_jacDiscBand.resize(numPureDofs(), halfBandwidth, halfBandwidth);
+				_jacDiscBand.repartition(lb, ub);
+			}
 
-			// The buffer holds the entries of one node's liquid rows, which the pattern set above decides
+			// The buffer holds the entries of one node's liquid rows, which the storage set up above decides
 			_cMJacobianEntries.clear();
 			if (hasLiquidEquilibrium)
 			{
@@ -497,7 +506,7 @@ namespace cadet
 				for (unsigned int point = 0; point < _disc.nPoints; ++point)
 				{
 					const int pointOffset = point * idxr.strideColNode();
-					maxEntries = std::max(maxEntries, cm.matrixBufferSize(_jac, _disc.nComp, pointOffset, 0, _jac.cols()));
+					maxEntries = std::max(maxEntries, cm.matrixBufferSize(jacobian(), _disc.nComp, pointOffset, 0, jacobian().cols()));
 				}
 				_cMJacobianEntries.resize(maxEntries);
 			}
@@ -600,8 +609,9 @@ namespace cadet
 			// with saves work in every band LU, see configureModelDiscretization().
 			if (_bandedSolver)
 			{
-				const unsigned int lb = _convDispOp.jacobianLowerBandwidth();
-				const unsigned int ub = _convDispOp.jacobianUpperBandwidth();
+				const unsigned int ext = conservedMoietyBandwidthExtension();
+				const unsigned int lb = _convDispOp.jacobianLowerBandwidth() + ext;
+				const unsigned int ub = _convDispOp.jacobianUpperBandwidth() + ext;
 				if (_convDispOp.forwardFlow())
 				{
 					_jacBand.repartition(lb, ub);
@@ -1381,13 +1391,12 @@ namespace cadet
 		template <typename ConvDispOperator>
 		template <typename MatrixType>
 		void LumpedRateModelWithoutPores<ConvDispOperator>::assembleTimeDerivativeSystem(MatrixType& mat, const Indexer& idxr,
-			const SimulationTime& simTime, double const* vecStateY, double* const rhs, bool withFluxTimeDerivative, util::ThreadLocalStorage& threadLocalMem)
+			const SimulationTime& simTime, double* const rhs, bool withFluxTimeDerivative, util::ThreadLocalStorage& threadLocalMem)
 		{
 			constexpr bool isBanded = std::is_same_v<MatrixType, linalg::FactorizableBandMatrix>;
 
-			// The conserved moiety transform is only implemented for the sparse Jacobian, see configure()
 			const auto& cm = _reaction.conservedMoieties("liquid");
-			const bool hasLiquidEquilibrium = !isBanded && cm.isEnabled() && (cm.numEquilibriumReactions() > 0);
+			const bool hasLiquidEquilibrium = cm.isEnabled() && (cm.numEquilibriumReactions() > 0);
 
 			if constexpr (isBanded)
 				mat.setAll(0.0);
@@ -1412,30 +1421,24 @@ namespace cadet
 
 			for (unsigned int node = 0; node < _disc.nPoints; ++node)
 			{
-				auto jac = jacobianRow(mat, idxr.strideColNode() * node);
-				if constexpr (!isBanded)
+				const int nodeRow = idxr.strideColNode() * node;
+				auto jac = jacobianRow(mat, nodeRow);
+
+				if (hasLiquidEquilibrium)
 				{
-					if (hasLiquidEquilibrium)
-					{
-						// Conserved moiety rows plus algebraic equilibrium rows with vanishing right hand side
-						const double invBetaNode = invBeta(node);
-						parts::cell::addConservedMoietyTimeDerivativeToJacobianCell(jac, 1.0, static_cast<int>(_disc.nComp), _disc.nBound, _disc.boundOffset,
-							_disc.strideBound, _binding[0]->reactionQuasiStationarity(), cm.conservedMoietyMatrix(), cm.numMoieties(),
-							[=](int) { return invBetaNode; });
-						const int pointOffset = idxr.offsetC() + node * idxr.strideColNode();
-						linalg::BandedEigenSparseRowIterator eqJac(mat, node * idxr.strideColNode() + cm.numMoieties());
-						unsigned int eqIdx = 0;
-						for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
-						{
-							if (!reaction)
-								continue;
-							reaction->analyticEquilibriumJacobian(simTime.t, simTime.secIdx, ColumnPosition{_convDispOp.relativeCoordinate(node), 0.0, 0.0}, _disc.nComp, vecStateY + pointOffset, eqIdx, cm.numMoieties(), eqJac, tlmAlloc.manageRemainingMemory());
-						}
-						cadet_assert(eqIdx == cm.numEquilibriumReactions());
-						std::fill_n(rhs + pointOffset + cm.numMoieties(), cm.numEquilibriumReactions(), 0.0);
-					}
-					else
-						addTimeDerivativeToJacobianNode(jac, idxr, 1.0, invBeta(node));
+					// Conserved moiety rows: L * dF / dydot
+					const double invBetaNode = invBeta(node);
+					parts::cell::addConservedMoietyTimeDerivativeToJacobianCell(jac, 1.0, static_cast<int>(_disc.nComp), _disc.nBound, _disc.boundOffset,
+						_disc.strideBound, _binding[0]->reactionQuasiStationarity(), cm.conservedMoietyMatrix(), cm.numMoieties(),
+						[=](int) { return invBetaNode; });
+
+
+					// Algebraic equilibrium rows: their Jacobian is in _jac, the right hand side vanishes
+					const int eqRow = nodeRow + static_cast<int>(cm.numMoieties());
+					for (unsigned int eq = 0; eq < cm.numEquilibriumReactions(); ++eq)
+						copyJacobianRow(mat, eqRow + static_cast<int>(eq));
+					
+						std::fill_n(rhs + idxr.offsetC() + eqRow, cm.numEquilibriumReactions(), 0.0);
 				}
 				else
 					addTimeDerivativeToJacobianNode(jac, idxr, 1.0, invBeta(node));
@@ -1482,11 +1485,25 @@ namespace cadet
 			// Both matrices hold the same partition, so this is a copy of the stored band
 			_jacDiscBand.copyOver(_jacBand);
 
-			_convDispOp.addTimeDerivativeToJacobian(alpha, _jacDiscBand);
-
 			linalg::FactorizableBandMatrix::RowIterator jac = _jacDiscBand.row(0);
-			for (unsigned int j = 0; j < _disc.nPoints; ++j)
-				addTimeDerivativeToJacobianNode(jac, idxr, alpha, invBeta(j));
+			const auto& cm = _reaction.conservedMoieties("liquid");
+			if (cm.isEnabled() && (cm.numEquilibriumReactions() > 0))
+			{
+				for (unsigned int point = 0; point < _disc.nPoints; ++point)
+				{
+					const double invBetaPoint = invBeta(point);
+					parts::cell::addConservedMoietyTimeDerivativeToJacobianCell(jac, alpha, static_cast<int>(_disc.nComp), _disc.nBound, _disc.boundOffset,
+						_disc.strideBound, _binding[0]->reactionQuasiStationarity(), cm.conservedMoietyMatrix(), cm.numMoieties(),
+						[=](int) { return invBetaPoint; });
+				}
+			}
+			else
+			{
+				_convDispOp.addTimeDerivativeToJacobian(alpha, _jacDiscBand);
+
+				for (unsigned int j = 0; j < _disc.nPoints; ++j)
+					addTimeDerivativeToJacobianNode(jac, idxr, alpha, invBeta(j));
+			}
 		}
 		/**
 		 * @brief Adds Jacobian @f$ \frac{\partial F}{\partial \dot{y}} @f$ to cell of system Jacobian
@@ -2048,8 +2065,6 @@ namespace cadet
 					LOG(Error) << "Consistent coupled liquid and binding equilibrium initialization failed at axial point " << point;
 				_binding[0]->postConsistentInitialState(simTime.t, simTime.secIdx, colPos, qLocal, cLocal, tlmAlloc);
 			}
-
-			setPattern(_jacDisc, true, _reaction.hasReactions());
 		}
 
 		template <typename ConvDispOperator>
@@ -2112,7 +2127,7 @@ namespace cadet
 
 			if (_bandedSolver)
 			{
-				assembleTimeDerivativeSystem(_jacDiscBand, idxr, simTime, vecStateY, vecStateYdot, true, threadLocalMem);
+				assembleTimeDerivativeSystem(_jacDiscBand, idxr, simTime, vecStateYdot, true, threadLocalMem);
 
 				if (!_jacDiscBand.factorize())
 					LOG(Error) << "factorization failed in consistent initialization";
@@ -2122,7 +2137,7 @@ namespace cadet
 			}
 			else
 			{
-				assembleTimeDerivativeSystem(_jacDisc, idxr, simTime, vecStateY, vecStateYdot, true, threadLocalMem);
+				assembleTimeDerivativeSystem(_jacDisc, idxr, simTime, vecStateYdot, true, threadLocalMem);
 
 				_linearSolver->factorize(_jacDisc, 0, static_cast<int>(_jacDisc.rows()));
 
@@ -2548,7 +2563,7 @@ namespace cadet
 
 				if (_bandedSolver)
 				{
-					assembleTimeDerivativeSystem(_jacDiscBand, idxr, simTime, simState.vecStateY, sensYdot, false, threadLocalMem);
+					assembleTimeDerivativeSystem(_jacDiscBand, idxr, simTime, sensYdot, false, threadLocalMem);
 
 					if (!_jacDiscBand.factorize())
 						LOG(Error) << "factorization failed in sensitivity initialization";
@@ -2559,7 +2574,7 @@ namespace cadet
 				else
 				{
 					setPattern(_jacDisc, true, _reaction.hasReactions());
-					assembleTimeDerivativeSystem(_jacDisc, idxr, simTime, simState.vecStateY, sensYdot, false, threadLocalMem);
+					assembleTimeDerivativeSystem(_jacDisc, idxr, simTime, sensYdot, false, threadLocalMem);
 
 					_linearSolver->factorize(_jacDisc, 0, static_cast<int>(_jacDisc.rows()));
 

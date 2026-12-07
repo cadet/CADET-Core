@@ -740,6 +740,89 @@ TEST_CASE("LRM DG liquid equilibrium MAL coupled binding initialization", "[LRM]
 	destroyModelBuilder(mb);
 }
 
+TEST_CASE("LRM DG liquid equilibrium MAL coupled binding sparse vs banded Jacobian", "[LRM],[DG],[MassActionLaw],[ReactionModel],[Binding],[ConsistentInit],[Jacobian],[ConservedMoieties]")
+{
+	// Runs the conserved moiety reformulation through the sparse and the banded solver. The sparse path is
+	// covered by the tests above and serves as reference for the banded one.
+	struct Result
+	{
+		std::vector<double> y;
+		std::vector<double> yDot;
+		std::vector<double> linSol;
+	};
+
+	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+	REQUIRE(nullptr != mb);
+
+	const auto run = [&](bool banded) -> Result
+	{
+		cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("LUMPED_RATE_MODEL_WITHOUT_PORES", "DG");
+		jpp.set("INIT_C", std::vector<double>{2.7, 0.3});
+		jpp.set("TOTAL_POROSITY", 0.75);
+		jpp.pushScope("particle_type_000");
+		jpp.set("INIT_CS", std::vector<double>{0.4, 0.6});
+		jpp.pushScope("adsorption");
+		jpp.set("IS_KINETIC", 0);
+		jpp.popScope();
+		jpp.popScope();
+		jpp.set("NREAC_LIQUID", 1);
+		jpp.addScope("liquid_reaction_000");
+		jpp.pushScope("liquid_reaction_000");
+		jpp.set("TYPE", "MASS_ACTION_LAW");
+		jpp.set("MAL_KFWD", std::vector<double>{2.0});
+		jpp.set("MAL_KBWD", std::vector<double>{1.0});
+		jpp.set("MAL_STOICHIOMETRY", std::vector<double>{-1.0, 1.0});
+		jpp.set("IS_KINETIC", std::vector<int>{0});
+		jpp.popScope();
+		jpp.pushScope("discretization");
+		jpp.set("BANDED_JACOBIAN", banded);
+		jpp.popScope();
+
+		cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
+		const unsigned int nDofs = unit->numDofs();
+		Result result{std::vector<double>(nDofs, 0.0), std::vector<double>(nDofs, 0.0), std::vector<double>(nDofs, 0.0)};
+		unit->readInitialCondition(jpp);
+		unit->applyInitialCondition(cadet::SimulationState{result.y.data(), result.yDot.data()});
+
+		cadet::util::ThreadLocalStorage tls;
+		tls.resize(unit->threadLocalMemorySize());
+		const cadet::SimulationTime simTime{0.0, 0u};
+		const cadet::AdJacobianParams adParams{nullptr, nullptr, 0u};
+		unit->useAnalyticJacobian(true);
+		unit->notifyDiscontinuousSectionTransition(0.0, 0u, {result.y.data(), result.yDot.data()}, adParams);
+
+		// Consistent initialization: state, then time derivative with an up-to-date Jacobian
+		unit->consistentInitialState(simTime, result.y.data(), adParams, 1e-14, tls);
+		unit->residualWithJacobian(simTime, {result.y.data(), nullptr}, result.yDot.data(), adParams, tls);
+		unit->consistentInitialTimeDerivative(simTime, result.y.data(), result.yDot.data(), tls);
+
+		// Solve the BDF system (dF/dy + alpha * dF/dydot) x = rhs at the consistent state
+		std::vector<double> res(nDofs, 0.0);
+		unit->residualWithJacobian(simTime, {result.y.data(), result.yDot.data()}, res.data(), adParams, tls);
+		for (unsigned int i = 0; i < nDofs; ++i)
+			result.linSol[i] = 1.0 + 0.01 * static_cast<double>(i % 17);
+		const std::vector<double> weight(nDofs, 1.0);
+		REQUIRE(unit->linearSolve(0.0, 2.5, 1e-12, result.linSol.data(), weight.data(), {result.y.data(), result.yDot.data()}) == 0);
+
+		mb->destroyUnitOperation(unit);
+		return result;
+	};
+
+	const Result sparse = run(false);
+	const Result banded = run(true);
+	REQUIRE(sparse.y.size() == banded.y.size());
+
+	for (std::size_t i = 0; i < sparse.y.size(); ++i)
+	{
+		CAPTURE(i);
+		CHECK(banded.y[i] == cadet::test::makeApprox(sparse.y[i], 1e-12, 1e-12));
+		CHECK(banded.yDot[i] == cadet::test::makeApprox(sparse.yDot[i], 1e-10, 1e-10));
+		CHECK(banded.linSol[i] == cadet::test::makeApprox(sparse.linSol[i], 1e-10, 1e-10));
+	}
+
+	destroyModelBuilder(mb);
+}
+
 TEST_CASE("1D column particle liquid and binding equilibrium consistent initialization", "[Column_1D],[MassActionLaw],[ReactionModel],[ConsistentInit],[Binding],[Particle],[CI],[ConservedMoieties]")
 {
 	cadet::IModelBuilder* const mb = cadet::createModelBuilder();

@@ -267,8 +267,28 @@ namespace cadet
 				return linalg::JacobianMatrixView(_jac);
 			}
 
+			/**
+			 * @brief Overwrites a row of the time derivative system with the corresponding row of the static Jacobian
+			 * @details Called for the algebraic equilibrium rows, which carry no time derivative, so that the
+			 *          time derivative system holds the same row the residual Jacobian does.
+			 */
+			void copyJacobianRow(Eigen::SparseMatrix<double, RowMajor>& mat, int row)
+			{
+				// Both matrices are set up with the same pattern, see setPattern()
+				linalg::BandedEigenSparseRowIterator dst(mat, row);
+				const linalg::BandedEigenSparseRowIterator src(_jac, row);
+				dst.copyRowFrom(src);
+			}
+			void copyJacobianRow(linalg::FactorizableBandMatrix& mat, int row)
+			{
+				// Both matrices hold the same partition, see configure(). The destination was zeroed by
+				// assembleTimeDerivativeSystem(), so the wider allocation keeps no stale entries.
+				linalg::FactorizableBandMatrix::RowIterator dst = mat.row(row);
+				dst.copyRowFrom(_jacBand.row(row));
+			}
+
 			template <typename MatrixType>
-			void assembleTimeDerivativeSystem(MatrixType& mat, const Indexer& idxr, const SimulationTime& simTime, double const* vecStateY,
+			void assembleTimeDerivativeSystem(MatrixType& mat, const Indexer& idxr, const SimulationTime& simTime,
 				double* const rhs, bool withFluxTimeDerivative, util::ThreadLocalStorage& threadLocalMem);
 			template <typename RowIteratorType>
 			void addTimeDerivativeToJacobianNode(RowIteratorType& jac, const Indexer& idxr, double alpha, double invBetaP) const;
