@@ -1537,6 +1537,13 @@ void LumpedRateModelWithPores<ConvDispOperator>::setExternalFunctions(IExternalF
 		if (bm)
 			bm->setExternalFunctions(extFuns, size);
 	}
+
+	_reaction.setExternalFunctions(extFuns, size);
+	for (ReactionSystem* reaction : _reacParticle)
+	{
+		if (reaction)
+			reaction->setExternalFunctions(extFuns, size);
+	}
 }
 
 template <typename ConvDispOperator>
