@@ -491,7 +491,7 @@ TEST_CASE("LRM DG liquid equilibrium MAL consistent initialization", "[LRM],[DG]
 			jpp.set("MAL_KFWD", std::vector<double>{2.0});
 			jpp.set("MAL_KBWD", std::vector<double>{1.0});
 			jpp.set("MAL_STOICHIOMETRY", std::vector<double>{-1.0, 1.0});
-			jpp.set("MAL_IS_KINETIC", std::vector<int>{0});
+			jpp.set("IS_KINETIC", std::vector<int>{0});
 			jpp.popScope();
 
 			cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
@@ -537,7 +537,7 @@ TEST_CASE("LRM DG kinetic and equilibrium MAL share liquid equilibrium", "[LRM],
 	jpp.set("MAL_KFWD", std::vector<double>{2.0});
 	jpp.set("MAL_KBWD", std::vector<double>{1.0});
 	jpp.set("MAL_STOICHIOMETRY", std::vector<double>{-1.0, 1.0});
-	jpp.set("MAL_IS_KINETIC", std::vector<int>{0});
+	jpp.set("IS_KINETIC", std::vector<int>{0});
 	jpp.popScope();
 
 	cadet::IUnitOperation* const eqUnit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
@@ -560,7 +560,7 @@ TEST_CASE("LRM DG kinetic and equilibrium MAL share liquid equilibrium", "[LRM],
 	cadet::test::unitoperation::testConsistentInitialization(eqUnit, false, yEq.data(), 1e-14, 1e-11);
 
 	jpp.pushScope("liquid_reaction_000");
-	jpp.set("MAL_IS_KINETIC", std::vector<int>{1});
+	jpp.set("IS_KINETIC", std::vector<int>{1});
 	jpp.popScope();
 	cadet::IUnitOperation* const kinUnit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
 	REQUIRE(kinUnit->numDofs() == eqUnit->numDofs());
@@ -596,7 +596,7 @@ TEST_CASE("LRM DG liquid equilibrium MAL Jacobians", "[LRM],[DG],[MassActionLaw]
 	jpp.set("MAL_KFWD", std::vector<double>{2.0});
 	jpp.set("MAL_KBWD", std::vector<double>{1.0});
 	jpp.set("MAL_STOICHIOMETRY", std::vector<double>{-1.0, 1.0});
-	jpp.set("MAL_IS_KINETIC", std::vector<int>{0});
+	jpp.set("IS_KINETIC", std::vector<int>{0});
 	jpp.popScope();
 
 	SECTION("State Jacobian")
@@ -621,7 +621,7 @@ TEST_CASE("LRM DG liquid equilibrium MAL initial concentration sensitivity", "[L
 	jpp.set("MAL_KFWD", std::vector<double>{2.0});
 	jpp.set("MAL_KBWD", std::vector<double>{1.0});
 	jpp.set("MAL_STOICHIOMETRY", std::vector<double>{-1.0, 1.0});
-	jpp.set("MAL_IS_KINETIC", std::vector<int>{0});
+	jpp.set("IS_KINETIC", std::vector<int>{0});
 	jpp.popScope();
 
 	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
@@ -697,7 +697,7 @@ TEST_CASE("LRM DG liquid equilibrium MAL coupled binding initialization", "[LRM]
 	jpp.set("MAL_KFWD", std::vector<double>{2.0});
 	jpp.set("MAL_KBWD", std::vector<double>{1.0});
 	jpp.set("MAL_STOICHIOMETRY", std::vector<double>{-1.0, 1.0});
-	jpp.set("MAL_IS_KINETIC", std::vector<int>{0});
+	jpp.set("IS_KINETIC", std::vector<int>{0});
 	jpp.popScope();
 
 	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
