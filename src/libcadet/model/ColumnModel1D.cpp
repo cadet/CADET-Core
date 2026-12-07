@@ -1307,6 +1307,24 @@ int ColumnModel1D<ConvDispOperator>::residualImpl(double t, unsigned int secIdx,
 	if (stageFilmFlux)
 		std::fill_n(filmFlux, static_cast<std::size_t>(_disc.nParType) * _disc.nPoints * _disc.nComp, ResidualType(0.0));
 
+	// Without modified Newton the Jacobian is rebuilt on every residual evaluation, so both
+	// come from a single sweep of the transport stencil where the operator offers one
+	constexpr bool fuseBulkResidual = wantRes && wantJac && std::is_same_v<StateType, double>;
+
+	// The particle residual folds the particle rows written here into its conserved moiety rows, so the
+	// transport Jacobian has to be complete before the particle loop starts.
+	if (wantJac)
+	{
+		// estimate new static (per section) jacobian
+		calcTransportJacobian<fuseBulkResidual>(t, secIdx, y, yDot, res);
+
+		if (cadet_unlikely(_checkJacobianPattern))
+		{
+			_checkJacobianPattern = false;
+			linalg::checkJacobianPattern<false>(_globalJac, "analytic transport Jacobian", _unitOpIdx);
+		}
+	}
+
 #ifdef CADET_PARALLELIZE
 	tbb::parallel_for(std::size_t(0), static_cast<std::size_t>(_disc.nPoints * _disc.nParType + 1), [&](std::size_t pblk)
 #else
@@ -1315,22 +1333,6 @@ int ColumnModel1D<ConvDispOperator>::residualImpl(double t, unsigned int secIdx,
 	{
 		if (cadet_unlikely(pblk == 0))
 		{
-			// Without modified Newton the Jacobian is rebuilt on every residual evaluation, so both
-			// come from a single sweep of the transport stencil where the operator offers one
-			constexpr bool fuseBulkResidual = wantRes && wantJac && std::is_same_v<StateType, double>;
-
-			if (wantJac)
-			{
-				// estimate new static (per section) jacobian
-				calcTransportJacobian<fuseBulkResidual>(t, secIdx, y, yDot, res);
-
-				if (cadet_unlikely(_checkJacobianPattern))
-				{
-					_checkJacobianPattern = false;
-					linalg::checkJacobianPattern<false>(_globalJac, "analytic transport Jacobian", _unitOpIdx);
-				}
-			}
-
 			residualBulk<StateType, ResidualType, ParamType, wantJac, wantRes, fuseBulkResidual>(t, secIdx, y, yDot, res, threadLocalMem);
 		}
 		else
