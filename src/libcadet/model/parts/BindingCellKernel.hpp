@@ -329,11 +329,14 @@ namespace cell
 		* @param [in] qsReaction Array that indicates whether a reaction is quasi-stationary
 		* @param [in] factor Factor @f$ \alpha @f$
 		* @param [in] qsFactor Factor of the @f$ \mathrm{d}q / \mathrm{d}t @f$ terms added to the mobile phase (only for quasi-stationary bound states)
+		* @param [in] poreAccessFactor Array with pore access factors, or @c nullptr if the phase has no pore
+		*             accessibility. The @f$ \mathrm{d}q / \mathrm{d}t @f$ term of a component is divided by its
+		*             factor, matching the @f$ \beta_p^{-1} @f$ of the residual.
 		*/
 	template <bool handleMobilePhaseDerivative>
 	inline void multiplyWithDerivativeJacobianKernel(double const* const mobileSdot, double* const mobileRes, unsigned int nComp,
 		unsigned int const* const nBoundPerComp, unsigned int const* const boundOffset, const unsigned int nTotalBound,
-		int const* const qsReaction, double factor, double qsFactor)
+		int const* const qsReaction, double factor, double qsFactor, active const* const poreAccessFactor = nullptr)
 	{
 		// Mobile phase
 		for (unsigned int comp = 0; comp < nComp; ++comp)
@@ -342,6 +345,10 @@ namespace cell
 			if (handleMobilePhaseDerivative)
 				mobileRes[comp] = factor * mobileSdot[comp];
 
+			const double compQsFactor = poreAccessFactor
+				? qsFactor / static_cast<double>(poreAccessFactor[comp])
+				: qsFactor;
+
 			// Add derivative with respect to quasi-stationary dq / dt to Jacobian
 			for (unsigned int i = 0; i < nBoundPerComp[comp]; ++i)
 			{
@@ -349,7 +356,7 @@ namespace cell
 				//   nComp -> skip mobile phase
 				//   + boundOffset[comp] skip bound states of all previous components
 				//   + i go to current bound state
-				mobileRes[comp] += qsFactor * mobileSdot[nComp + boundOffset[comp] + i];
+				mobileRes[comp] += compQsFactor * mobileSdot[nComp + boundOffset[comp] + i];
 			}
 		}
 

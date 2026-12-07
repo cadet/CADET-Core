@@ -1750,7 +1750,7 @@ void ColumnModel1D<ConvDispOperator>::multiplyWithDerivativeJacobian(const Simul
 				double const* const mobileSdot = sDot + offsetCpShell;
 				double* const mobileRet = ret + offsetCpShell;
 
-				parts::cell::multiplyWithDerivativeJacobianKernel<true>(mobileSdot, mobileRet, _disc.nComp, nBound, boundOffset, _disc.strideBound[type], qsReaction, 1.0, invBetaP);
+				parts::cell::multiplyWithDerivativeJacobianKernel<true>(mobileSdot, mobileRet, _disc.nComp, nBound, boundOffset, _disc.strideBound[type], qsReaction, 1.0, invBetaP, _particles[type]->getPoreAccessFactor());
 			}
 		}
 	} CADET_PARFOR_END;

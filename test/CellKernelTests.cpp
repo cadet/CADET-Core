@@ -104,7 +104,9 @@ TEST_CASE("CellKernel time derivative Jacobian multiplier vs matrix", "[CellKern
 	const unsigned int boundOffset[] = {0, 1, 1, 3, 4};
 	const unsigned int nTotalBound = std::accumulate(nBound, nBound + nComp, 0u);
 	
-	std::vector<cadet::active> poreAccessFactor(nComp, 1.0);
+	// Pore accessibility differs per component, so that the multiplier has to apply it as well
+	const double porosity = 0.25;
+	const std::vector<cadet::active> poreAccessFactor{ 1.0, 0.5, 0.8, 0.25, 0.9 };
 	std::vector<double> y(nComp + nTotalBound, 0.0);
 	std::vector<double> res(nComp + nTotalBound, 0.0);
 
@@ -116,16 +118,16 @@ TEST_CASE("CellKernel time derivative Jacobian multiplier vs matrix", "[CellKern
 
 	const std::function<void(int const*)> testFun = [=, &matMult, &matDirect, &poreAccessFactor, &y, &res](int const* qsReaction)
 		{
-			recoverTimeDerivativeMatrixFromColumns([=](double* a, double* b)
+			recoverTimeDerivativeMatrixFromColumns([=, &poreAccessFactor](double* a, double* b)
 				{
 					cadet::model::parts::cell::multiplyWithDerivativeJacobianKernel<true>(a, b, nComp,
-						nBound, boundOffset, nTotalBound, qsReaction, 1.0, 3.0);
+						nBound, boundOffset, nTotalBound, qsReaction, 1.0, (1.0 - porosity) / porosity, poreAccessFactor.data());
 				},
 				matMult, y.data(), res.data()
 			);
 
 			cadet::linalg::DenseMatrix::RowIterator jac = matDirect.row(0);
-			cadet::model::parts::cell::addTimeDerivativeToJacobianParticleShell<cadet::linalg::DenseMatrix::RowIterator, true>(jac, 1.0, 0.25, nComp, nBound, poreAccessFactor.data(), nTotalBound, boundOffset, qsReaction);
+			cadet::model::parts::cell::addTimeDerivativeToJacobianParticleShell<cadet::linalg::DenseMatrix::RowIterator, true>(jac, 1.0, porosity, nComp, nBound, poreAccessFactor.data(), nTotalBound, boundOffset, qsReaction);
 
 			compareMatrix(matMult, matDirect, relTol, absTol);
 		};

@@ -824,6 +824,24 @@ TEST_CASE("Column_1D as LRMP time derivative Jacobian vs FD", "[AxialColumn1D],[
 	cadet::test::column::testTimeDerivativeJacobianFD("COLUMN_MODEL_1D_LRMP", "DG");
 }
 
+// The dq / dt term of the particle liquid phase carries the pore accessibility factor, which only a
+// model with a factor other than one can tell apart from the plain porosity ratio.
+TEST_CASE("Column_1D time derivative Jacobian vs FD with pore accessibility", "[AxialColumn1D],[DG],[DG1D],[UnitOp],[Residual],[Jacobian],[CI],[FD]")
+{
+	for (const std::string& uoType : {std::string("COLUMN_MODEL_1D_LRMP"), std::string("COLUMN_MODEL_1D_GRM")})
+	{
+		SECTION(uoType)
+		{
+			cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding(uoType, "DG");
+			jpp.pushScope("particle_type_000");
+			jpp.set("PORE_ACCESSIBILITY", std::vector<double>{0.5, 0.8});
+			jpp.popScope();
+
+			cadet::test::unitoperation::testTimeDerivativeJacobianFD(jpp, 1e-6, 0.0, 9e-4);
+		}
+	}
+}
+
 TEST_CASE("Column_1D as GRM sensitivity Jacobians", "[AxialColumn1D],[DG],[DG1D],[UnitOp],[Sensitivity],[CI]")
 {
 	cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_1D_GRM", "DG");

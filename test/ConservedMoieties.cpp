@@ -1141,6 +1141,7 @@ TEST_CASE("1D column particle liquid equilibrium with quasi-stationary binding J
 				cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding(uoType, spatialMethod);
 				useColumnModel1DForFV(jpp, spatialMethod);
 				jpp.pushScope("particle_type_000");
+				jpp.set("PORE_ACCESSIBILITY", std::vector<double>{0.5, 0.8});
 				jpp.pushScope("adsorption");
 				jpp.set("IS_KINETIC", 0);
 				jpp.popScope();
@@ -1161,6 +1162,7 @@ TEST_CASE("1D column particle liquid equilibrium with quasi-stationary binding t
 		{
 			cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding(uoType, "DG");
 			jpp.pushScope("particle_type_000");
+			jpp.set("PORE_ACCESSIBILITY", std::vector<double>{0.5, 0.8});
 			jpp.pushScope("adsorption");
 			jpp.set("IS_KINETIC", 0);
 			jpp.popScope();

@@ -16,6 +16,7 @@
 #include "cadet/Exceptions.hpp"
 
 #include "ColumnTests.hpp"
+#include "UnitOperationTests.hpp"
 #include "ParticleHelper.hpp"
 #include "UnitOperationTests.hpp"
 #include "model/UnitOperation.hpp"
@@ -376,6 +377,18 @@ TEST_CASE("Column_2D as GRM inlet DOF Jacobian", "[Column_2D],[DG],[DG2D],[UnitO
 TEST_CASE("Column_2D as GRM time derivative Jacobian vs FD", "[Column_2D],[DG],[DG2D],[UnitOp],[Residual],[Jacobian],[CI],[FD]")
 {
 	cadet::test::column::testTimeDerivativeJacobianFD("COLUMN_MODEL_2D_GRM", "DG", 1e-6, 0.0, 9e-4);
+}
+
+// The dq / dt term of the particle liquid phase carries the pore accessibility factor, which only a
+// model with a factor other than one can tell apart from the plain porosity ratio.
+TEST_CASE("Column_2D as GRM time derivative Jacobian vs FD with pore accessibility", "[Column_2D],[DG],[DG2D],[UnitOp],[Residual],[Jacobian],[CI],[FD]")
+{
+	cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_2D_GRM", "DG");
+	jpp.pushScope("particle_type_000");
+	jpp.set("PORE_ACCESSIBILITY", std::vector<double>{0.5, 0.8});
+	jpp.popScope();
+
+	cadet::test::unitoperation::testTimeDerivativeJacobianFD(jpp, 1e-6, 0.0, 9e-4);
 }
 
 TEST_CASE("Column_2D as GRM 1comp lin. binding Jacobian", "[Column_2D],[DG],[DG2D],[UnitOp],[Jacobian],[CI]")

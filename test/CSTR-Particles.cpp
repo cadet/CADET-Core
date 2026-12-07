@@ -256,6 +256,24 @@ TEST_CASE("CSTR with general rate particles time derivative Jacobian vs FD", "[C
 	checkTimeDerivativeJacobianFD(jpp, 1e-6, 1e-6, 0.0, 1e-4);
 }
 
+// The dq / dt term of the particle liquid phase carries the pore accessibility factor, which only a
+// model with a factor other than one can tell apart from the plain porosity ratio.
+TEST_CASE("CSTR with particles time derivative Jacobian vs FD with pore accessibility", "[CSTR],[UnitOp],[Residual],[Jacobian],[CI],[FD]")
+{
+	for (const std::string& particleType : {std::string("HOMOGENEOUS_PARTICLE"), std::string("GENERAL_RATE_PARTICLE")})
+	{
+		SECTION(particleType)
+		{
+			cadet::JsonParameterProvider jpp = createFiniteBath(particleType, "FV");
+			jpp.pushScope("particle_type_000");
+			jpp.set("PORE_ACCESSIBILITY", std::vector<double>{0.5, 0.8});
+			jpp.popScope();
+
+			checkTimeDerivativeJacobianFD(jpp, 1e-6, 1e-6, 0.0, 1e-4);
+		}
+	}
+}
+
 TEST_CASE("CSTR inlet DOF Jacobian", "[CSTR],[UnitOp],[Jacobian],[Inlet],[CI]")
 {
 	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
