@@ -46,7 +46,7 @@ source_suffix = {
 # Multiversion
 smv_released_pattern = r'^refs/tags/.*$'    # Tags only
 smv_tag_whitelist = r'^v\d+\.\d+\.\d+$'     # Include tags like "v2.1.1"
-smv_branch_whitelist = r"^(master|chore/developer_guide)$"          # Only use master branch
+smv_branch_whitelist = r'^v5\.2\.X$'
 smv_remote_whitelist = r"^origin$"          # Use branches from remote origin
 smv_outputdir_format = '{ref.name}'         # Use the branch/tag name
 
@@ -80,7 +80,8 @@ html_theme_options = {
 
 html_favicon = '_static/cadet_icon.png'
 html_title = 'CADET'
-html_baseurl = 'https://cadet.github.io/master/'
+html_baseurl = 'https://cadet.github.io/core/v5.2.0/'
+sitemap_url_scheme = '{link}'
 html_static_path = ['_static']
 html_sidebars = {
     '**': [
