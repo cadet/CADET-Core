@@ -1008,23 +1008,38 @@ void ColumnModel1D<ConvDispOperator>::extractJacobianFromAD(active const* const 
 		_particles[parType]->calcFilmDiffJacobian(_disc.curSection, idxr.offsetCp(ParticleTypeIndex{static_cast<unsigned int>(parType)}), idxr.offsetC(), _disc.nPoints, _disc.nParType, _bulkFilmTransfer[parType], &_parTypeVolFrac[0], &pointVelocities[0], _globalJac, true);
 	}
 
-	// particle rows depend on the bulk liquid through the film diffusion boundariy condition.
+	// Particle rows depend on the bulk liquid through the film diffusion boundary condition. Where the
+	// particle liquid rows are replaced by conserved moieties, the analytic film diffusion entries above
+	// belong to the untransformed rows and are taken from the bulk AD directions instead.
 	const int stride = lowerBandwidth + 1 + upperBandwidth;
-	
 	const int bulkBegin = idxr.offsetC();
 	const int bulkEnd = idxr.offsetCp();
-	const int parEnd = idxr.offsetCp() + static_cast<int>(_disc.parTypeOffset[_disc.nParType]);
 
-	for(int row = bulkEnd; row < parEnd; ++row)
+	for (unsigned int type = 0; type < _disc.nParType; ++type)
 	{
-		for(Eigen::SparseMatrix<double,Eigen:: RowMajor>::InnerIterator it(_globalJac,row);it;++it)
-		{
-			if ((it.col() < bulkBegin) || (it.col() >= bulkEnd))
-				continue;
-			
-			const int dir = (static_cast<int>(it.col()) - bulkBegin + lowerBandwidth) % stride;
-			it.valueRef() = adRes[row].getADValue(adDirOffset + dir);
+		if (!_particles[type]->getReaction()->conservedMoieties("liquid").hasRapidEquilibrium())
+			continue;
 
+		for (unsigned int par = 0; par < _disc.nPoints; ++par)
+		{
+			const int particleOffset = idxr.offsetCp(ParticleTypeIndex{ type }, ParticleIndex{ par });
+
+			for (unsigned int shell = 0; shell < _disc.nParPoints[type]; ++shell)
+			{
+				const int firstRow = particleOffset + shell * idxr.strideParNode(type);
+
+				for (int row = firstRow; row < firstRow + static_cast<int>(_disc.nComp); ++row)
+				{
+					for (Eigen::SparseMatrix<double, Eigen::RowMajor>::InnerIterator it(_globalJac, row); it; ++it)
+					{
+						if ((it.col() < bulkBegin) || (it.col() >= bulkEnd))
+							continue;
+
+						const int dir = (static_cast<int>(it.col()) - bulkBegin + lowerBandwidth) % stride;
+						it.valueRef() = adRes[row].getADValue(adDirOffset + dir);
+					}
+				}
+			}
 		}
 	}
 
