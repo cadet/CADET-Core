@@ -53,6 +53,76 @@ namespace
 
 		jpp.set("TOTAL_POROSITY", porosityAtNodes);
 	}
+
+	/**
+	 * @brief Selects the global sparse linear solver for the given unit, instead of the default band factorization
+	 * @param [in,out] jpp ParameterProvider holding a full simulation setup
+	 */
+	void useSparseEigenLinearSolver(cadet::JsonParameterProvider& jpp)
+	{
+		jpp.pushScope("model");
+		jpp.pushScope("unit_000");
+		jpp.pushScope("discretization");
+		jpp.set("LINEAR_SOLVER", "SparseLU");
+		jpp.popScope();
+		jpp.popScope();
+		jpp.popScope();
+	}
+
+	/**
+	 * @brief Tightens the time integration tolerances to isolate the linear solver
+	 * @param [in,out] jpp ParameterProvider holding a full simulation setup
+	 */
+	void tightenTimeIntegration(cadet::JsonParameterProvider& jpp)
+	{
+		jpp.pushScope("solver");
+		jpp.pushScope("time_integrator");
+		jpp.set("ABSTOL", 1e-12);
+		jpp.set("RELTOL", 1e-10);
+		jpp.popScope();
+		jpp.popScope();
+	}
+}
+
+TEST_CASE("LRM_DG equivalence of band and sparse linear solver", "[LRM],[DG],[DG1D],[Simulation],[CI]")
+{
+	// Both integration modes, since they differ in the bandwidth of the transport Jacobian
+	for (int collocation = 0; collocation <= 1; ++collocation)
+	{
+		cadet::JsonParameterProvider jpp1 = createLWE("LUMPED_RATE_MODEL_WITHOUT_PORES", "DG");
+		cadet::test::column::DGParams disc(collocation, 3, 8);
+		disc.setDisc(jpp1);
+
+		cadet::JsonParameterProvider jpp2 = jpp1;
+		useSparseEigenLinearSolver(jpp2);
+
+		INFO("USE_COLLOCATION_DG " << collocation);
+		cadet::test::column::testEqualResults(jpp1, jpp2, 1e-8, 1e-6, 0);
+	}
+}
+
+TEST_CASE("LRM_FV equivalence of band and sparse linear solver", "[LRM],[FV],[Simulation],[CI]")
+{
+	// Unlike DG, the FV transport Jacobian has an asymmetric band
+	cadet::JsonParameterProvider jpp1 = createLWE("LUMPED_RATE_MODEL_WITHOUT_PORES", "FV");
+	cadet::test::column::FVParams disc(32);
+	disc.setDisc(jpp1);
+
+	jpp1.pushScope("model");
+	jpp1.pushScope("unit_000");
+	jpp1.pushScope("discretization");
+	jpp1.set("FV_ARROW_HEAD_OPTIMIZATION", false);
+	jpp1.popScope();
+	jpp1.popScope();
+	jpp1.popScope();
+
+	cadet::JsonParameterProvider jpp2 = jpp1;
+	useSparseEigenLinearSolver(jpp2);
+
+	tightenTimeIntegration(jpp1);
+	tightenTimeIntegration(jpp2);
+
+	cadet::test::column::testEqualResults(jpp1, jpp2, 1e-10, 1e-8, 0);
 }
 
 TEST_CASE("LRM_DG LWE forward vs backward flow", "[LRM],[DG],[DG1D],[Simulation],[CI]")
