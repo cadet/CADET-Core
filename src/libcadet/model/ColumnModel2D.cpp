@@ -749,6 +749,7 @@ unsigned int ColumnModel2D::threadLocalMemorySize() const CADET_NOEXCEPT
 	const unsigned int maxStrideBound = *std::max_element(_disc.strideBound, _disc.strideBound + _disc.nParType);
 	lms.add<active>(_disc.nComp + maxStrideBound);
 	lms.add<double>((maxStrideBound + _disc.nComp) * (maxStrideBound + _disc.nComp));
+	lms.add<active>(_disc.nComp); // film flux of the surface diffusion, see GeneralRateParticle::residualImpl()
 
 	lms.commit();
 	const std::size_t resImplSize = lms.bufferSize();
