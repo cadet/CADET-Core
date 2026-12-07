@@ -471,6 +471,27 @@ int AxialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel&
 	return calcTransportJacobian<active>(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
 }
 
+int AxialConvectionDispersionOperatorBaseFV::residualWithTransportJacobian(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset)
+{
+	// One sweep of the stencil emits the residual and the Jacobian, see
+	// IConvectionDispersionOperatorBase1D::residualWithTransportJacobian()
+	const int ret = residualImpl<double, double, double, linalg::BandedEigenSparseRowIterator, true, true>(
+		model, t, secIdx, y, yDot, res,
+		linalg::BandedEigenSparseRowIterator(jacobian, bulkOffset));
+
+	const double v = inletJacobianFactor();
+	jacInlet(0, 0) = forwardFlow() ? -v : v;
+
+	if (bulkOffset > 0)
+	{
+		const int inletCellRow = forwardFlow() ? 0 : (static_cast<int>(_nCol) - 1) * strideColCell();
+		for (int comp = 0; comp < static_cast<int>(_nComp); ++comp)
+			jacobian.coeffRef(bulkOffset + inletCellRow + comp * strideColComp(), comp) = jacInlet(0, 0);
+	}
+
+	return ret;
+}
+
 /**
  * @brief Computes the residual of the transport equations
  * @param [in] model Model that owns the operator
@@ -1256,6 +1277,27 @@ int RadialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel
 int RadialConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y)
 {
 	return calcTransportJacobian<active>(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
+}
+
+int RadialConvectionDispersionOperatorBaseFV::residualWithTransportJacobian(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset)
+{
+	// One sweep of the stencil emits the residual and the Jacobian, see
+	// IConvectionDispersionOperatorBase1D::residualWithTransportJacobian()
+	const int ret = residualImpl<double, double, double, linalg::BandedEigenSparseRowIterator, true, true>(
+		model, t, secIdx, y, yDot, res,
+		linalg::BandedEigenSparseRowIterator(jacobian, bulkOffset));
+
+	const double v = inletJacobianFactor();
+	jacInlet(0, 0) = forwardFlow() ? -v : v;
+
+	if (bulkOffset > 0)
+	{
+		const int inletCellRow = forwardFlow() ? 0 : (static_cast<int>(_nCol) - 1) * strideColCell();
+		for (int comp = 0; comp < static_cast<int>(_nComp); ++comp)
+			jacobian.coeffRef(bulkOffset + inletCellRow + comp * strideColComp(), comp) = jacInlet(0, 0);
+	}
+
+	return ret;
 }
 
 /**
@@ -2067,6 +2109,27 @@ int FrustumConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IMode
 int FrustumConvectionDispersionOperatorBaseFV::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y)
 {
 	return calcTransportJacobian<active>(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
+}
+
+int FrustumConvectionDispersionOperatorBaseFV::residualWithTransportJacobian(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset)
+{
+	// One sweep of the stencil emits the residual and the Jacobian, see
+	// IConvectionDispersionOperatorBase1D::residualWithTransportJacobian()
+	const int ret = residualImpl<double, double, double, linalg::BandedEigenSparseRowIterator, true, true>(
+		model, t, secIdx, y, yDot, res,
+		linalg::BandedEigenSparseRowIterator(jacobian, bulkOffset));
+
+	const double v = inletJacobianFactor();
+	jacInlet(0, 0) = forwardFlow() ? -v : v;
+
+	if (bulkOffset > 0)
+	{
+		const int inletCellRow = forwardFlow() ? 0 : (static_cast<int>(_nCol) - 1) * strideColCell();
+		for (int comp = 0; comp < static_cast<int>(_nComp); ++comp)
+			jacobian.coeffRef(bulkOffset + inletCellRow + comp * strideColComp(), comp) = jacInlet(0, 0);
+	}
+
+	return ret;
 }
 
 /**
