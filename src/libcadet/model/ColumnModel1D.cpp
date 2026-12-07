@@ -976,7 +976,6 @@ void ColumnModel1D<ConvDispOperator>::extractJacobianFromAD(active const* const 
 	}
 
 	/* Add analytically derived flux entries (only those that are part of the outlier bands) */
-	// todo extract these entries instead of analytical calculation?
 	std::vector<active> pointVelocities(_disc.nPoints);
 	for (unsigned int pt = 0; pt < _disc.nPoints; ++pt)
 		pointVelocities[pt] = _convDispOp.currentVelocity(_convDispOp.relativeCoordinate(pt));
