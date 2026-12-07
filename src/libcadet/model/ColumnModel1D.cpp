@@ -662,12 +662,15 @@ unsigned int ColumnModel1D<ConvDispOperator>::threadLocalMemorySize() const CADE
 	lms.add<double>((maxStrideBound + _disc.nComp) * (maxStrideBound + _disc.nComp));
 	lms.add<active>(_disc.nComp); // film flux of the surface diffusion, see GeneralRateParticle::residualImpl()
 
+	// The particle Jacobian transformation buffers the entries of the nComp liquid rows of one
+	// particle node, which for a compressed matrix is the gap between their row starts.
+	cadet_assert(_globalJac.isCompressed());
 	std::size_t maxParticleJacobianScratch = 0;
 	Indexer idxr(_disc);
+	int const* const rowStart = _globalJac.outerIndexPtr();
 	for (unsigned int type = 0; type < _disc.nParType; ++type)
 	{
-		const auto& cm = _particles[type]->getReaction()->conservedMoieties("liquid");
-		if (!cm.isEnabled() || (cm.numEquilibriumReactions() == 0))
+		if (!_particles[type]->getReaction()->conservedMoieties("liquid").hasRapidEquilibrium())
 			continue;
 
 		for (unsigned int point = 0; point < _disc.nPoints; ++point)
@@ -676,10 +679,8 @@ unsigned int ColumnModel1D<ConvDispOperator>::threadLocalMemorySize() const CADE
 			for (unsigned int shell = 0; shell < _disc.nParPoints[type]; ++shell)
 			{
 				const int rowOffset = particleOffset + shell * idxr.strideParNode(type);
-				// The view carries the storage for an assembly, so it holds the matrix mutably.
-				// Sizing the scratch buffer only counts the entries of a row and writes nothing.
 				maxParticleJacobianScratch = std::max(maxParticleJacobianScratch,
-					cm.matrixBufferSize(const_cast<Eigen::SparseMatrix<double, RowMajor>&>(_globalJac), _disc.nComp, rowOffset, 0, _globalJac.cols()));
+					static_cast<std::size_t>(rowStart[rowOffset + static_cast<int>(_disc.nComp)] - rowStart[rowOffset]));
 			}
 		}
 	}

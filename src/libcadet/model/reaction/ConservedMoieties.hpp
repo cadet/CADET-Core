@@ -162,18 +162,23 @@ public:
 	 *          in its block and within the selected column range. All blocks are processed in one
 	 *          pass over @p entries. Only entries present when the method is called are used as
 	 *          source entries, so generated entries are never transformed recursively.
+	 *
+	 *          Callers that know where the entries of the affected rows begin pass that index as
+	 *          @p firstSourceEntry, which keeps the scan proportional to the block instead of to
+	 *          the whole list.
 	 */
-	void addPatternToBlocks(std::vector<Eigen::Triplet<double>>& entries, unsigned int numStates, unsigned int firstRowOffset, unsigned int numBlocks, unsigned int rowStride, Eigen::Index firstColumn, Eigen::Index lastColumn) const
+	void addPatternToBlocks(std::vector<Eigen::Triplet<double>>& entries, unsigned int numStates, unsigned int firstRowOffset, unsigned int numBlocks, unsigned int rowStride, Eigen::Index firstColumn, Eigen::Index lastColumn, std::size_t firstSourceEntry = 0) const
 	{
 		cadet_assert(numStates == static_cast<unsigned int>(_L.cols()));
 		cadet_assert(rowStride >= numStates);
 		cadet_assert(firstColumn <= lastColumn);
+		cadet_assert(firstSourceEntry <= entries.size());
 		if ((numBlocks == 0) || (numStates == 0))
 			return;
 
 		const std::size_t originalSize = entries.size();
 		std::size_t sourceEntries = 0;
-		for (std::size_t i = 0; i < originalSize; ++i)
+		for (std::size_t i = firstSourceEntry; i < originalSize; ++i)
 		{
 			const Eigen::Index column = entries[i].col();
 			if ((column < firstColumn) || (column >= lastColumn))
@@ -190,7 +195,7 @@ public:
 		}
 
 		entries.reserve(entries.size() + static_cast<std::size_t>(numMoieties()) * sourceEntries);
-		for (std::size_t i = 0; i < originalSize; ++i)
+		for (std::size_t i = firstSourceEntry; i < originalSize; ++i)
 		{
 			const Eigen::Index sourceColumn = entries[i].col();
 			if ((sourceColumn < firstColumn) || (sourceColumn >= lastColumn))

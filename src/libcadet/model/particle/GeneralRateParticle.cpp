@@ -414,6 +414,8 @@ namespace model
 
 	void GeneralRateParticle::setParJacPattern(std::vector<Eigen::Triplet<double>>& tripletList, const unsigned int offsetPar, const unsigned int offsetBulk, unsigned int colNode, unsigned int secIdx, const bulkFilmTransfer& bulkFilm) const
 	{
+		const std::size_t firstEntry = tripletList.size();
+
 		_parDiffOp->setParticleJacobianPattern(tripletList, offsetPar, offsetBulk, colNode, secIdx, bulkFilm);
 
 		const auto& cm = _reaction.conservedMoieties("liquid");
@@ -421,7 +423,7 @@ namespace model
 			return;
 
 		cm.addPatternToBlocks(tripletList, _nComp, offsetPar, nDiscPoints(), stridePoint(),
-			0, std::numeric_limits<Eigen::Index>::max());
+			0, std::numeric_limits<Eigen::Index>::max(), firstEntry);
 	}
 
 	unsigned int GeneralRateParticle::jacobianNNZperParticle() const

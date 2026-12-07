@@ -504,6 +504,8 @@ namespace model
 
 	void HomogeneousParticle::setParJacPattern(std::vector<Eigen::Triplet<double>>& tripletList, const unsigned int offsetPar, const unsigned int offsetBulk, unsigned int colNode, unsigned int secIdx, const bulkFilmTransfer& bulkFilm) const
 	{
+		const std::size_t firstEntry = tripletList.size();
+
 		// binding and reaction Jacobian pattern
 		// add dense nComp * nBound blocks, since all solid and liquid entries can be coupled through reaction and or binding.
 		for (unsigned int parState = 0; parState < _nComp + _strideBound; parState++) {
@@ -527,7 +529,7 @@ namespace model
 
 		const auto& cm = _reaction.conservedMoieties("liquid");
 		if (cm.isEnabled() && cm.numEquilibriumReactions() > 0)
-			cm.addPatternToBlocks(tripletList, _nComp, offsetPar, 1, stridePoint(), offsetBulk, offsetBulk + _nComp);
+			cm.addPatternToBlocks(tripletList, _nComp, offsetPar, 1, stridePoint(), offsetBulk, offsetBulk + _nComp, firstEntry);
 
 	}
 
