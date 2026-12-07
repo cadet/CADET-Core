@@ -986,6 +986,26 @@ void ColumnModel1D<ConvDispOperator>::extractJacobianFromAD(active const* const 
 		_particles[parType]->calcFilmDiffJacobian(_disc.curSection, idxr.offsetCp(ParticleTypeIndex{static_cast<unsigned int>(parType)}), idxr.offsetC(), _disc.nPoints, _disc.nParType, _bulkFilmTransfer[parType], &_parTypeVolFrac[0], &pointVelocities[0], _globalJac, true);
 	}
 
+	// particle rows depend on the bulk liquid through the film diffusion boundariy condition.
+	const int stride = lowerBandwidth + 1 + upperBandwidth;
+	
+	const int bulkBegin = idxr.offsetC();
+	const int bulkEnd = idxr.offsetCp();
+	const int parEnd = idxr.offsetCp() + static_cast<int>(_disc.parTypeOffset[_disc.nParType]);
+
+	for(int row = bulkEnd; row < parEnd; ++row)
+	{
+		for(Eigen::SparseMatrix<double,Eigen:: RowMajor>::InnerIterator it(_globalJac,row);it;++it)
+		{
+			if ((it.col() < bulkBegin) || (it.col() >= bulkEnd))
+				continue;
+			
+			const int dir = (static_cast<int>(it.col()) - bulkBegin + lowerBandwidth) % stride;
+			it.valueRef() = adRes[row].getADValue(adDirOffset + dir);
+
+		}
+	}
+
 	const auto& cm = _reaction.conservedMoieties("liquid");
 	if (cm.hasRapidEquilibrium() && (_disc.nParType > 0))
 	{

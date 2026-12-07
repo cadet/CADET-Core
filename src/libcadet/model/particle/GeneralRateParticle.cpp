@@ -200,7 +200,6 @@ namespace model
 		if (paramProvider.exists("NREAC_LIQUID"))
 		{
 			dynReactionConfSuccess = _reaction.configure("liquid", _parTypeIdx, unitOpIdx, paramProvider, uoImplementsReqReactions) && dynReactionConfSuccess;
-			_cMJacobianEntries.resize(static_cast<std::size_t>(_nComp) * _nComp);
 		}
 		if (paramProvider.exists("NREAC_SOLID"))
 			dynReactionConfSuccess = _reaction.configure("solid", _parTypeIdx, unitOpIdx, paramProvider, false) && dynReactionConfSuccess;
@@ -459,42 +458,8 @@ namespace model
 
 	int GeneralRateParticle::calcFilmDiffJacobian(unsigned int secIdx, const int offsetCp, const int offsetC, const int nBulkPoints, const int nParType, const bulkFilmTransfer& bulkFilm, const active* const parTypeVolFrac, const active* const pointVelocity, Eigen::SparseMatrix<double, RowMajor>& globalJac, bool outliersOnly)
 	{
-		const auto& cm = _reaction.conservedMoieties("liquid");
-		const bool transformCrossDependencies = outliersOnly && cm.isEnabled() && (cm.numEquilibriumReactions() > 0);
-		if (transformCrossDependencies)
-		{
-			for (unsigned int bulkPoint = 0; bulkPoint < nBulkPoints; ++bulkPoint)
-			{
-				const int bulkOffset = offsetC + bulkPoint * _nComp;
-				const int particleOffset = offsetCp + bulkPoint * strideParBlock();
-				for (unsigned int par = 0; par < nDiscPoints(); ++par)
-				{
-					const int rowOffset = particleOffset + par * stridePoint();
-					for (unsigned int state = 0; state < _nComp; ++state)
-					{
-						for (Eigen::SparseMatrix<double, Eigen::RowMajor>::InnerIterator it(globalJac, rowOffset + state); it; ++it)
-						{
-							if ((it.col() >= bulkOffset) && (it.col() < bulkOffset + _nComp))
-								it.valueRef() = 0.0;
-						}
-					}
-				}
-			}
-		}
-
 		const int success = _parDiffOp->calcFilmDiffJacobian(secIdx, offsetCp, offsetC, nBulkPoints, nParType, bulkFilm, parTypeVolFrac, pointVelocity, globalJac, outliersOnly);
-		if (!transformCrossDependencies)
 			return success;
-
-		for (unsigned int bulkPoint = 0; bulkPoint < nBulkPoints; ++bulkPoint)
-		{
-			const int bulkOffset = offsetC + bulkPoint * _nComp;
-			const int particleOffset = offsetCp + bulkPoint * strideParBlock();
-			for (unsigned int par = 0; par < nDiscPoints(); ++par)
-				cm.applyToMatrix(globalJac, _nComp, particleOffset + par * stridePoint(), bulkOffset, bulkOffset + _nComp, _cMJacobianEntries.data(), _cMJacobianEntries.size());
-		}
-
-		return success;
 	}
 
 	bool GeneralRateParticle::setParameter(const ParameterId& pId, double value)

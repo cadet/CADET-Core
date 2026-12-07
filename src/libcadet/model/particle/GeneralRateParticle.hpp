@@ -162,7 +162,6 @@ namespace parts
 		virtual bool isParticleLumped() const CADET_NOEXCEPT { return false; }
 
 	protected:
-		std::vector<Eigen::Triplet<double>> _cMJacobianEntries; //!< Reusable scratch for conserved-moiety film Jacobian transformations
 
 		/**
 		 * @brief stride over one discrete point

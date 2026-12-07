@@ -329,7 +329,6 @@ namespace model
 		if (paramProvider.exists("NREAC_LIQUID"))
 		{
 			dynReactionConfSuccess = _reaction.configure("liquid", _parTypeIdx, unitOpIdx, paramProvider, uoImplementsReqReactions) && dynReactionConfSuccess;
-			_cMJacobianEntries.resize(static_cast<std::size_t>(_nComp) * _nComp);
 		}
 		if (paramProvider.exists("NREAC_SOLID"))
 			dynReactionConfSuccess = _reaction.configure("solid", _parTypeIdx, unitOpIdx, paramProvider, false) && dynReactionConfSuccess;
@@ -558,28 +557,12 @@ namespace model
 
 		linalg::BandedEigenSparseRowIterator jacC(globalJac, offsetC);
 		linalg::BandedEigenSparseRowIterator jacP(globalJac, offsetCp);
-		const auto& cm = _reaction.conservedMoieties("liquid");
-		const bool crossDepAndEquilibriumReaction = crossDepsOnly && cm.isEnabled() && (cm.numEquilibriumReactions() > 0);
 
 		for (unsigned int colNode = 0; colNode < nBulkPoints; colNode++, jacP += _strideBound)
 		{
 			const double surfToVol = static_cast<double>(surfaceToVolumeRatio());
 			int const* const bulkOffset = bulkFilm.offsets ? bulkFilm.offset(colNode) : nullptr;
 
-			const int bulkRowOffset = jacC.row();
-			const int particleRowOffset = jacP.row();
-			if (crossDepAndEquilibriumReaction)
-			{
-				// Remove values left by a previous transformed Jacobian before assembling the raw diagonal block.
-				for (unsigned int state = 0; state < _nComp; ++state)
-				{
-					for (Eigen::SparseMatrix<double, Eigen::RowMajor>::InnerIterator it(globalJac, particleRowOffset + state); it; ++it)
-					{
-						if ((it.col() >= bulkRowOffset) && (it.col() < bulkRowOffset + _nComp))
-							it.valueRef() = 0.0;
-					}
-				}
-			}
 
 			// FILM_DIFFUSION_DEP is evaluated pointwise at this bulk point's local velocity
 			// (mass-lumped, same fidelity as FV's own midpoint-rule approximation of this term).
@@ -631,8 +614,6 @@ namespace model
 				jacP[jacC.row() - jacP.row()] = jacPF_val / static_cast<double>(poreAccFactor[comp]) * filmDiff_comp;
 			}
 
-			if (crossDepAndEquilibriumReaction)
-				cm.applyToMatrix(globalJac, _nComp, particleRowOffset, bulkRowOffset, bulkRowOffset + _nComp, _cMJacobianEntries.data(), _cMJacobianEntries.size());
 		}
 
 		return 1;
