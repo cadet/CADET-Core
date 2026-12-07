@@ -51,6 +51,8 @@ public:
 
 	virtual UnitOpIdx unitOperationId() const CADET_NOEXCEPT { return _unitOpIdx; }
 
+	const char* gprOrAnnBindingName() const CADET_NOEXCEPT;
+
 	virtual std::unordered_map<ParameterId, double> getAllParameterValues() const;
 	virtual double getParameterDouble(const ParameterId& pId) const;
 	virtual bool hasParameter(const ParameterId& pId) const;

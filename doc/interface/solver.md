@@ -8,6 +8,8 @@
 : Number of used threads (optional, defaults to $0$).
   A value of $0$ lets the runtime choose the number of threads.
   In a non-parallelized build, only the value $1$ is accepted.
+  Gaussian process regression and neural network binding, including their `EXT_` variants, reject `NTHREADS > 1` during model initialization.
+  Full simulation runs use one thread for these models when thread selection is automatic.
 
   ```{list-table}
 

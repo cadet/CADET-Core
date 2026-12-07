@@ -305,7 +305,16 @@ public:
 			throw InvalidParameterException("Invalid model");
 
 		// Hand model over to simulator
-		_sim->initializeModel(*model);
+		try
+		{
+			_sim->initializeModel(*model);
+		}
+		catch (const InvalidParameterException&)
+		{
+			clear();
+			pp.popScope(); // model scope
+			throw;
+		}
 		_sim->setSectionTimes(secTimes, secCont);
 
 		// Specify initial values
