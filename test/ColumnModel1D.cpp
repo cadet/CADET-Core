@@ -449,7 +449,7 @@ TEST_CASE("Column_1D as GRM with DG equivalence of block elimination and sparse 
 	disc.setDisc(jpp1);
 	disc.setDisc(jpp2);
 
-	useSparseLinearSolver(jpp2);
+	useSparseEigenLinearSolver(jpp2);
 
 	tightenTimeIntegration(jpp1);
 	tightenTimeIntegration(jpp2);
@@ -466,7 +466,7 @@ TEST_CASE("Column_1D as LRMP with DG equivalence of block elimination and sparse
 	disc.setDisc(jpp1);
 	disc.setDisc(jpp2);
 
-	useSparseLinearSolver(jpp2);
+	useSparseEigenLinearSolver(jpp2);
 
 	tightenTimeIntegration(jpp1);
 	tightenTimeIntegration(jpp2);
@@ -501,7 +501,7 @@ TEST_CASE("Column_1D as GRM with DG equivalence of block elimination under surfa
 		jpp1.popScope();
 
 		cadet::JsonParameterProvider jpp2 = jpp1;
-		useSparseLinearSolver(jpp2);
+		useSparseEigenLinearSolver(jpp2);
 
 		tightenTimeIntegration(jpp1);
 		tightenTimeIntegration(jpp2);
@@ -535,7 +535,7 @@ TEST_CASE("Column_1D as GRM with DG equivalence of block elimination for differe
 	jpp1.popScope();
 
 	cadet::JsonParameterProvider jpp2 = jpp1;
-	useSparseLinearSolver(jpp2);
+	useSparseEigenLinearSolver(jpp2);
 
 	tightenTimeIntegration(jpp1);
 	tightenTimeIntegration(jpp2);
