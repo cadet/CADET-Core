@@ -1858,14 +1858,6 @@ void ColumnModel1D<ConvDispOperator>::consistentInitialSensitivity(const Simulat
 {
 	BENCH_SCOPE(_timerConsistentInit);
 
-	// The bulk liquid equilibrium equations are algebraic, so dF / dyDot has nEq zero rows per bulk
-	// node and the state sensitivity has to satisfy the linearized equilibrium constraint. Neither
-	// is handled here: step 1 below only solves the quasi-stationary binding equilibria, and
-	// consistentInitialSensitivityBulkTimeDerivative() in step 2 adds the identity to every bulk
-	// liquid row instead of the conserved moiety matrix.
-	if (_reaction.conservedMoieties("liquid").hasRapidEquilibrium())
-		throw InvalidParameterException("ColumnModel1D consistent sensitivity initialization: reactions in rapid equilibrium are not supported yet");
-
 	Indexer idxr(_disc);
 
 	for (std::size_t param = 0; param < vecSensY.size(); ++param)
