@@ -807,8 +807,6 @@ void ColumnModel1D<ConvDispOperator>::consistentInitialParticleLiquidBindingEqui
 	{
 		LinearBufferAllocator tlmAlloc = threadLocalMem.get();
 
-		linalg::DenseMatrixView fullJacobianMatrix(_globalJacDisc.valuePtr() + _globalJacDisc.outerIndexPtr()[idxr.offsetCp(ParticleTypeIndex{ type }, ParticleIndex{ static_cast<unsigned int>(pblk) })], nullptr, mask.len, mask.len);
-
 		const double z = _convDispOp.relativeCoordinate(pblk);
 
 		BufferedArray<double> nonlinMemBuffer = tlmAlloc.array<double>(_nonlinearSolver->workspaceSize(probSize));
@@ -823,13 +821,16 @@ void ColumnModel1D<ConvDispOperator>::consistentInitialParticleLiquidBindingEqui
 		BufferedArray<double> fullXBuffer = tlmAlloc.array<double>(mask.len);
 		double* const fullX = static_cast<double*>(fullXBuffer);
 
-		BufferedArray<double> jacobianMemBuffer = tlmAlloc.array<double>(probSize * probSize);
-		double* const jacobianMem = static_cast<double*>(jacobianMemBuffer);
+		BufferedArray<double> fullJacobianBuffer = tlmAlloc.array<double>(mask.len * mask.len);
+		linalg::DenseMatrixView fullJacobianMatrix(static_cast<double*>(fullJacobianBuffer), nullptr, mask.len, mask.len);
 
 		BufferedArray<double> conservedQuantsBuffer = tlmAlloc.array<double>(nMoieties);
 		double* const conservedQuants = static_cast<double*>(conservedQuantsBuffer);
 
-		linalg::DenseMatrixView jacobianMatrix(jacobianMem, _globalJacDisc.outerIndexPtr(), probSize, probSize);
+		// The nonlinear solver factorizes this matrix, so it has to own its pivot array
+		linalg::DenseMatrix jacobianMatrix;
+		jacobianMatrix.resize(probSize, probSize);
+
 		const parts::cell::CellParameters cellResParams = makeCellResidualParams(type, mask.mask + _disc.nComp);
 		const int localOffsetToParticle = idxr.offsetCp(ParticleTypeIndex{ type }, ParticleIndex{ static_cast<unsigned int>(pblk) });
 
@@ -966,9 +967,6 @@ void ColumnModel1D<ConvDispOperator>::consistentInitialParticleLiquidBindingEqui
 				}
 			}
 		}
-
-		const bool hasBulkReaction = _reaction.hasReactions();
-		setJacobianPattern(_globalJacDisc, _disc.curSection, hasBulkReaction);
 	} CADET_PARFOR_END;
 }
 
