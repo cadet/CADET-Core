@@ -447,19 +447,19 @@ int AxialConvectionDispersionOperatorBaseCollocationDG::residualImpl(const IMode
 * @return 1 if jacobain estimation fits the predefined pattern of the jacobian, 0 if not.
 */
 template <typename StateType>
-int AxialConvectionDispersionOperatorBaseCollocationDG::calcTransportJacobian(const IModel&, double t, unsigned int secIdx, Eigen::SparseMatrix<double, RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, const int bulkOffset, const StateType* const y)
+int AxialConvectionDispersionOperatorBaseCollocationDG::calcTransportJacobian(const IModel&, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, const int bulkOffset, const StateType* const y)
 {
 	calcConvDispCollocationDGSEMJacobian(jacobian, jacInlet, bulkOffset);
 
 	return jacobian.isCompressed();
 }
 
-int AxialConvectionDispersionOperatorBaseCollocationDG::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, double const* y)
+int AxialConvectionDispersionOperatorBaseCollocationDG::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, double const* y)
 {
 	return calcTransportJacobian<double>(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
 }
 
-int AxialConvectionDispersionOperatorBaseCollocationDG::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y)
+int AxialConvectionDispersionOperatorBaseCollocationDG::calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y)
 {
 	return calcTransportJacobian<active>(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
 }
@@ -1997,7 +1997,7 @@ Eigen::MatrixXd VariableCrossSectionConvectionDispersionOperatorBaseDG::DGjacobi
 	return dispBlock;
 }
 
-void VariableCrossSectionConvectionDispersionOperatorBaseDG::calcConvDispDGSEMJacobian(Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, const int offC)
+void VariableCrossSectionConvectionDispersionOperatorBaseDG::calcConvDispDGSEMJacobian(linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, const int offC)
 {
 	// The blocks assembled below are baked with the flow rate, which a dynamic flow rate changes
 	// within a time section
@@ -2112,7 +2112,7 @@ void VariableCrossSectionConvectionDispersionOperatorBaseDG::calcConvDispDGSEMJa
 // ============================================================================
 
 template <typename StateType>
-int VariableCrossSectionConvectionDispersionOperatorBaseDG::calcTransportJacobian(const IModel&, double t, unsigned int secIdx, Eigen::SparseMatrix<double, RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, const int bulkOffset, const StateType* const /*y*/)
+int VariableCrossSectionConvectionDispersionOperatorBaseDG::calcTransportJacobian(const IModel&, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, const int bulkOffset, const StateType* const /*y*/)
 {
 	calcConvDispDGSEMJacobian(jacobian, jacInlet, bulkOffset);
 	return jacobian.isCompressed();
@@ -2120,7 +2120,7 @@ int VariableCrossSectionConvectionDispersionOperatorBaseDG::calcTransportJacobia
 
 int VariableCrossSectionConvectionDispersionOperatorBaseDG::calcTransportJacobian(
 	const IModel& model, double t, unsigned int secIdx,
-	Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian,
+	linalg::JacobianMatrixView jacobian,
 	Eigen::MatrixXd& jacInlet, int bulkOffset, double const* y)
 {
 	return calcTransportJacobian<double>(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
@@ -2128,7 +2128,7 @@ int VariableCrossSectionConvectionDispersionOperatorBaseDG::calcTransportJacobia
 
 int VariableCrossSectionConvectionDispersionOperatorBaseDG::calcTransportJacobian(
 	const IModel& model, double t, unsigned int secIdx,
-	Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian,
+	linalg::JacobianMatrixView jacobian,
 	Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y)
 {
 	return calcTransportJacobian<active>(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
@@ -2339,10 +2339,10 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::setSensitiveParamet
 	return false;
 }
 
-template int AxialConvectionDispersionOperatorBaseCollocationDG::calcTransportJacobian<double>(const IModel&, double t, unsigned int secIdx, Eigen::SparseMatrix<double, RowMajor>&, Eigen::MatrixXd&, const int, const double* const);
-template int AxialConvectionDispersionOperatorBaseCollocationDG::calcTransportJacobian<active>(const IModel&, double t, unsigned int secIdx, Eigen::SparseMatrix<double, RowMajor>&, Eigen::MatrixXd&, const int, const active* const);
-template int VariableCrossSectionConvectionDispersionOperatorBaseDG::calcTransportJacobian<double>(const IModel&, double, unsigned int, Eigen::SparseMatrix<double, RowMajor>&, Eigen::MatrixXd&, const int, const double* const);
-template int VariableCrossSectionConvectionDispersionOperatorBaseDG::calcTransportJacobian<active>(const IModel&, double, unsigned int, Eigen::SparseMatrix<double, RowMajor>&, Eigen::MatrixXd&, const int, const active* const);
+template int AxialConvectionDispersionOperatorBaseCollocationDG::calcTransportJacobian<double>(const IModel&, double t, unsigned int secIdx, linalg::JacobianMatrixView, Eigen::MatrixXd&, const int, const double* const);
+template int AxialConvectionDispersionOperatorBaseCollocationDG::calcTransportJacobian<active>(const IModel&, double t, unsigned int secIdx, linalg::JacobianMatrixView, Eigen::MatrixXd&, const int, const active* const);
+template int VariableCrossSectionConvectionDispersionOperatorBaseDG::calcTransportJacobian<double>(const IModel&, double, unsigned int, linalg::JacobianMatrixView, Eigen::MatrixXd&, const int, const double* const);
+template int VariableCrossSectionConvectionDispersionOperatorBaseDG::calcTransportJacobian<active>(const IModel&, double, unsigned int, linalg::JacobianMatrixView, Eigen::MatrixXd&, const int, const active* const);
 
 }  // namespace parts
 

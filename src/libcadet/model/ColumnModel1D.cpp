@@ -657,8 +657,10 @@ unsigned int ColumnModel1D<ConvDispOperator>::threadLocalMemorySize() const CADE
 			for (unsigned int shell = 0; shell < _disc.nParPoints[type]; ++shell)
 			{
 				const int rowOffset = particleOffset + shell * idxr.strideParNode(type);
+				// The view carries the storage for an assembly, so it holds the matrix mutably.
+				// Sizing the scratch buffer only counts the entries of a row and writes nothing.
 				maxParticleJacobianScratch = std::max(maxParticleJacobianScratch,
-					cm.matrixBufferSize(_globalJac, _disc.nComp, rowOffset, 0, _globalJac.cols()));
+					cm.matrixBufferSize(const_cast<Eigen::SparseMatrix<double, RowMajor>&>(_globalJac), _disc.nComp, rowOffset, 0, _globalJac.cols()));
 			}
 		}
 	}

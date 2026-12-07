@@ -15,6 +15,7 @@
 #include "cadet/Exceptions.hpp"
 #include "cadet/cadetCompilerInfo.hpp"
 #include "common/CompilerSpecific.hpp"
+#include "linalg/JacobianMatrixView.hpp"
 
 #include <Eigen/Core>
 #include <Eigen/SparseCore>
@@ -89,7 +90,7 @@ public:
 		}
 	}
 
-	std::size_t matrixBufferSize(Eigen::SparseMatrix<double, Eigen::RowMajor> const& matrix, unsigned int numStates,
+	std::size_t matrixBufferSize(linalg::JacobianMatrixView matrix, unsigned int numStates,
 		unsigned int rowOffset, Eigen::Index firstColumn, Eigen::Index lastColumn) const
 	{
 		cadet_assert(numStates == static_cast<unsigned int>(_L.cols()));
@@ -99,24 +100,19 @@ public:
 
 		std::size_t numEntries = 0;
 		for (unsigned int state = 0; state < numStates; ++state)
-		{
-			for (Eigen::SparseMatrix<double, Eigen::RowMajor>::InnerIterator it(matrix, rowOffset + state); it; ++it)
-			{
-				if ((it.col() >= firstColumn) && (it.col() < lastColumn))
-					++numEntries;
-			}
-		}
+			matrix.visitRow(rowOffset + state, firstColumn, lastColumn, [&numEntries](Eigen::Index, double&) { ++numEntries; });
+
 		return numEntries;
 	}
 
 	/**
-	 * @brief Replaces a sparse row block in place using caller-provided buffer memory
+	 * @brief Replaces a row block in place using caller-provided buffer memory
 	 * @details The affected source entries are preserved in @p buffer before their rows are
-	 *          cleared. The buffer array must contain at least matrixBufferSize() entries. The
-	 *          matrix pattern must contain the union of all source row patterns in every
-	 *          conserved-moiety row.
+	 *          cleared. The buffer array must contain at least matrixBufferSize() entries. A
+	 *          sparse matrix pattern must contain the union of all source row patterns in every
+	 *          conserved-moiety row; band storage holds every position inside its bandwidth.
 	 */
-	void applyToMatrix(Eigen::SparseMatrix<double, Eigen::RowMajor>& matrix, unsigned int numStates, unsigned int rowOffset, Eigen::Index firstColumn, Eigen::Index lastColumn, Eigen::Triplet<double>* const buffer, std::size_t bufferSize) const
+	void applyToMatrix(linalg::JacobianMatrixView matrix, unsigned int numStates, unsigned int rowOffset, Eigen::Index firstColumn, Eigen::Index lastColumn, Eigen::Triplet<double>* const buffer, std::size_t bufferSize) const
 	{
 		cadet_assert(numStates == static_cast<unsigned int>(_L.cols()));
 		cadet_assert(rowOffset + numStates <= static_cast<unsigned int>(matrix.rows()));
@@ -126,15 +122,12 @@ public:
 		std::size_t numEntries = 0;
 		for (unsigned int state = 0; state < numStates; ++state)
 		{
-			for (Eigen::SparseMatrix<double, Eigen::RowMajor>::InnerIterator it(matrix, rowOffset + state); it; ++it)
+			matrix.visitRow(rowOffset + state, firstColumn, lastColumn, [&](Eigen::Index col, double& value)
 			{
-				if ((it.col() < firstColumn) || (it.col() >= lastColumn))
-					continue;
-
 				cadet_assert(numEntries < bufferSize);
-				buffer[numEntries++] = Eigen::Triplet<double>(state, it.col(), it.value());
-				it.valueRef() = 0.0;
-			}
+				buffer[numEntries++] = Eigen::Triplet<double>(state, col, value);
+				value = 0.0;
+			});
 		}
 		cadet_assert(numEntries <= bufferSize);
 

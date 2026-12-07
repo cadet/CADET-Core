@@ -21,6 +21,7 @@
 	#include "ParamIdUtil.hpp"
 	#include "AutoDiff.hpp"
 	#include "SimulationTypes.hpp"
+	#include "linalg/JacobianMatrixView.hpp"
 
 	#include <Eigen/Dense>
 	#include <Eigen/Sparse>
@@ -152,14 +153,14 @@
 			* @param [in]     y         Current state vector (double)
 			* @return @c true if the filled pattern matches the stored sparsity pattern
 			*/
-			virtual int calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, double const* y) = 0;
+			virtual int calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, double const* y) = 0;
 
 			/**
 			* @brief Analytically assembles the static transport Jacobian (active/AD state)
 			* @details Non-template virtual override; concrete implementations delegate to the
 			*          corresponding template instantiation calcTransportJacobian<active>.
 			*/
-			virtual int calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y) = 0;
+			virtual int calcTransportJacobian(const IModel& model, double t, unsigned int secIdx, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset, active const* y) = 0;
 
 			/**
 			* @brief Evaluates the transport residual and assembles its Jacobian in one sweep
@@ -178,7 +179,7 @@
 			* @param [in,out] jacInlet   Dense inlet Jacobian block
 			* @param [in]     bulkOffset Offset to the first bulk DOF
 			*/
-			virtual int residualWithTransportJacobian(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset)
+			virtual int residualWithTransportJacobian(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset)
 			{
 				const int ret = residual(model, t, secIdx, y, yDot, res, WithoutParamSensitivity{});
 				calcTransportJacobian(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
@@ -188,7 +189,7 @@
 			/**
 			* @brief Evaluates the transport residual and assembles its Jacobian in one sweep (AD residual)
 			*/
-			virtual int residualWithTransportJacobian(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, active* res, Eigen::SparseMatrix<double, Eigen::RowMajor>& jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset)
+			virtual int residualWithTransportJacobian(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, active* res, linalg::JacobianMatrixView jacobian, Eigen::MatrixXd& jacInlet, int bulkOffset)
 			{
 				const int ret = residual(model, t, secIdx, y, yDot, res, WithParamSensitivity{});
 				calcTransportJacobian(model, t, secIdx, jacobian, jacInlet, bulkOffset, y);
