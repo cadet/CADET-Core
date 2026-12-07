@@ -211,6 +211,19 @@ Each particle type is specified in another subgroup `particle_type_XXX`, see {re
     - **Length:** 1
   ```
 
+`LINEAR_SOLVER`
+
+: Specifies the linear solver used to factorize the semidiscretized system.
+  Optional, defaults to `Band` where the Jacobian is a band matrix and a block elimination strategy is applied to the particle coupling.
+  Any other value selects a global sparse solver from the Eigen library instead; for those we recommend `SparseLU` and refer to the [Eigen documentation](https://eigen.tuxfamily.org/) for more details.
+
+  ```{list-table}
+
+  * - **Type:** string
+    - **Range:** $\{\texttt{Band}, \texttt{SparseLU}, \texttt{SparseQR}, ..., \texttt{BiCGSTAB}\}$
+    - **Length:** 1
+  ```
+
 ## Spatial discretization - Numerical Methods
 
 CADET offers an FV method for frustum flow chromatography.
