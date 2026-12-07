@@ -19,6 +19,15 @@
 #include "Weno.hpp"
 #include "Utils.hpp"
 
+#ifdef CADET_PARALLELIZE
+#define CADET_LOGGING_DISABLE
+#include "Logging.hpp"
+#include "common/Driver.hpp"
+#include <utility>
+
+const char* getTestDirectory();
+#endif
+
 TEST_CASE("GRM LWE forward vs backward flow", "[GRM],[FV],[Simulation],[CI]")
 {
 	cadet::test::column::FVparams disc;
@@ -451,3 +460,31 @@ TEST_CASE("Reference test: ANN binding for Langmuir single component", "[GRM],[F
 	cadet::test::column::FVparams disc(32, 8, 3);
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, false);
 }
+
+#ifdef CADET_PARALLELIZE
+TEST_CASE("GPR and ANN binding reject multiple threads during configuration", "[GRM],[FV],[Simulation],[CI]")
+{
+	const std::pair<const char*, const char*> bindings[] = {
+		{"/data/config_GRM_GPR_Shallow_RBF_15.json", "GAUSSIAN_PROCESS_REGRESSION"},
+		{"/data/config_GRM_langANN_1comp_benchmark1.json", "NEURAL_NETWORK"}
+	};
+
+	for (const auto& binding : bindings)
+	{
+		CAPTURE(binding.second);
+		const std::string setupFile = std::string(getTestDirectory()) + binding.first;
+		cadet::JsonParameterProvider jpp = cadet::JsonParameterProvider::fromFile(setupFile);
+		jpp.pushScope("solver");
+		jpp.set("NTHREADS", 2);
+		jpp.popScope();
+
+		cadet::Driver drv;
+		REQUIRE_THROWS_WITH(drv.configure(jpp), std::string(binding.second) + " binding in unit 1 requires NTHREADS = 1.");
+
+		jpp.pushScope("solver");
+		jpp.set("NTHREADS", 1);
+		jpp.popScope();
+		REQUIRE_NOTHROW(drv.configure(jpp));
+	}
+}
+#endif

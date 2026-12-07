@@ -16,6 +16,7 @@
 #include "cadet/Notification.hpp"
 #include "SimulatorImpl.hpp"
 #include "SimulatableModel.hpp"
+#include "model/UnitOperationBase.hpp"
 #include "ParamIdUtil.hpp"
 #include "SimulationTypes.hpp"
 
@@ -403,6 +404,25 @@ namespace cadet
 
 	void Simulator::initializeModel(IModelSystem& model)
 	{
+		// GPR and ANN share scratch buffers across evaluations (issue #885).
+		for (unsigned int i = 0; (_nThreads != 1) && (i < model.numModels()); ++i)
+		{
+			const auto* unit = dynamic_cast<const cadet::model::UnitOperationBase*>(model.getModel(i));
+			if (!unit)
+				continue;
+
+			const char* binding = unit->gprOrAnnBindingName();
+			if (!binding)
+				continue;
+
+			if (_nThreads > 1)
+				throw InvalidParameterException(std::string(binding) + " binding in unit " +
+					std::to_string(unit->unitOperationId()) + " requires NTHREADS = 1.");
+
+			_nThreads = 1;
+			break;
+		}
+
 		// Clean up
 		clearModel();
 

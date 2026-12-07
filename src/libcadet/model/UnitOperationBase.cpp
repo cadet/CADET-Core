@@ -21,6 +21,7 @@
 #include "LoggingUtils.hpp"
 #include "Logging.hpp"
 
+#include <cstring>
 #include <iterator>
 #include <limits>
 
@@ -41,6 +42,24 @@ UnitOperationBase::~UnitOperationBase() CADET_NOEXCEPT
 	clearDynamicReactionModels();
 
 	delete _nonlinearSolver;
+}
+
+const char* UnitOperationBase::gprOrAnnBindingName() const CADET_NOEXCEPT
+{
+	for (const IBindingModel* binding : _binding)
+	{
+		if (!binding)
+			continue;
+
+		const char* name = binding->name();
+		if ((std::strcmp(name, "GAUSSIAN_PROCESS_REGRESSION") == 0) ||
+			(std::strcmp(name, "EXT_GAUSSIAN_PROCESS_REGRESSION") == 0) ||
+			(std::strcmp(name, "NEURAL_NETWORK") == 0) ||
+			(std::strcmp(name, "EXT_NEURAL_NETWORK") == 0))
+			return name;
+	}
+
+	return nullptr;
 }
 
 unsigned int UnitOperationBase::maxBindingAdDirs() const CADET_NOEXCEPT
