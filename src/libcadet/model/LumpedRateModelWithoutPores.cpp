@@ -1441,7 +1441,7 @@ namespace cadet
 					for (unsigned int eq = 0; eq < cm.numEquilibriumReactions(); ++eq)
 						copyJacobianRow(mat, eqRow + static_cast<int>(eq));
 					
-						std::fill_n(rhs + idxr.offsetC() + eqRow, cm.numEquilibriumReactions(), 0.0);
+					std::fill_n(rhs + idxr.offsetC() + eqRow, cm.numEquilibriumReactions(), 0.0);
 				}
 				else
 					addTimeDerivativeToJacobianNode(jac, idxr, 1.0, invBeta(node));
