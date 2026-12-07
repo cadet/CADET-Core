@@ -584,7 +584,9 @@ public:
 
 	/**
 	 * @brief Sets the number of threads for the simulation
-	 * @details If the number of threads @p nThreads is @c 0, the maximum number of threads is used.
+	 * @details If @p nThreads is @c 0, the maximum number of threads is used by default.
+	 *          GPR and ANN binding models, including their externally dependent variants,
+	 *          use one thread in automatic mode for full simulation runs.
 	 * @param [in] nThreads Number of threads
 	 */
 	virtual void setNumThreads(unsigned int nThreads) CADET_NOEXCEPT = 0;

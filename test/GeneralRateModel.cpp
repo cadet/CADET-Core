@@ -624,3 +624,30 @@ TEST_CASE("GRM rejects a section dependent film diffusion with too few sections"
 	drv.configure(jpp);
 	REQUIRE_THROWS_WITH(drv.run(), Catch::Contains("Section dependent parameter has 2 sections, but section 2 is reached"));
 }
+
+#ifdef CADET_PARALLELIZE
+TEST_CASE("GPR and ANN binding reject multiple threads during configuration", "[GRM],[FV],[Simulation],[CI]")
+{
+	const std::pair<const char*, const char*> bindings[] = {
+		{"/data/config_COL1D_GRM_GPR_Shallow_RBF_15.json", "GAUSSIAN_PROCESS_REGRESSION"},
+		{"/data/config_Col1D_GRM_langANN_1comp_benchmark1.json", "NEURAL_NETWORK"}
+	};
+
+	for (const auto& binding : bindings)
+	{
+		CAPTURE(binding.second);
+		cadet::JsonParameterProvider jpp = cadet::test::column::getReferenceFile(binding.first);
+		jpp.pushScope("solver");
+		jpp.set("NTHREADS", 2);
+		jpp.popScope();
+
+		cadet::Driver drv;
+		REQUIRE_THROWS_WITH(drv.configure(jpp), std::string(binding.second) + " binding in unit 1 requires NTHREADS = 1.");
+
+		jpp.pushScope("solver");
+		jpp.set("NTHREADS", 1);
+		jpp.popScope();
+		REQUIRE_NOTHROW(drv.configure(jpp));
+	}
+}
+#endif
