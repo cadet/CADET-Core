@@ -621,8 +621,6 @@ bool ColumnModel1D<ConvDispOperator>::configure(IParameterProvider& paramProvide
 	if (_reaction.getDynReactionVector("liquid")[0] != nullptr)
 		hasBulkReaction = true;
 
-	_cMVectorEntries.resize(_disc.nComp);
-
 	setJacobianPattern(_globalJac, 0, hasBulkReaction);
 	resizeConservedMoietyJacobianBuffer();
 	_globalJacDisc = _globalJac;
@@ -1756,14 +1754,18 @@ void ColumnModel1D<ConvDispOperator>::multiplyWithDerivativeJacobian(const Simul
 		}
 	}
 
-	// Transform particle products after parallel assembly to reuse the source buffer.
-	double* const scratch = _cMVectorEntries.data();
+	// Transform particle products after parallel assembly, since the transformation reads the
+	// whole liquid block of a node.
+	std::vector<double> scratchBuffer;
 
 	for (unsigned int type = 0; type < _disc.nParType; ++type)
 	{
 		const auto& particleCm = _particles[type]->getReaction()->conservedMoieties("liquid");
-		if (!particleCm.isEnabled() || (particleCm.numEquilibriumReactions() == 0))
+		if (!particleCm.hasRapidEquilibrium())
 			continue;
+
+		scratchBuffer.resize(_disc.nComp);
+		double* const scratch = scratchBuffer.data();
 
 		for (unsigned int particle = 0; particle < _disc.nPoints; ++particle)
 		{

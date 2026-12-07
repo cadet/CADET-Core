@@ -383,7 +383,6 @@ protected:
 	ReactionSystem _reaction; //!< Reaction system for bulk phase
 
 	std::vector<Eigen::Triplet<double>> _cMJacobianEntries; //!< Reusable scratch for in-place Jacobian transformations
-	std::vector<double> _cMVectorEntries; //!< Source buffer for particle time-derivative transformations
 
 	cadet::linalg::EigenSolverBase* _linearSolver; //!< Linear solver
 
