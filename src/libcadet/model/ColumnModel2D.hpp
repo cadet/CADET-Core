@@ -25,6 +25,7 @@
 #include "model/parts/TwoDimensionalConvectionDispersionOperatorDG.hpp"
 #include "linalg/BandedEigenSparseRowIterator.hpp"
 #include "linalg/EigenSolverWrapper.hpp"
+#include "linalg/SparseJacobianPattern.hpp"
 #include "AutoDiff.hpp"
 #include "Memory.hpp"
 #include "model/ModelUtils.hpp"
@@ -206,6 +207,7 @@ protected:
 	int calcTransportJacobian(unsigned int secIdx, const StateType* const y)
 	{
 		Indexer idxr(_disc);
+
 		// inlet and bulk jacobian
 		_convDispOp.assembleConvDispJacobian(_globalJac, _jacInlet, true, 0);
 
@@ -346,6 +348,7 @@ protected:
 	unsigned int _jacobianAdDirs; //!< Number of AD seed vectors required for Jacobian computation
 
 	bool _factorizeJacobian; //!< Determines whether the Jacobian needs to be factorized
+	bool _checkJacobianPattern; //!< Determines whether the next Jacobian assembly is checked against the sparsity pattern
 	double* _tempState; //!< Temporary storage with the size of the state vector or larger if binding models require it
 
 	std::vector<active> _initC; //!< Liquid bulk phase initial conditions

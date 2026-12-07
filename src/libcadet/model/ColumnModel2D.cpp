@@ -319,7 +319,7 @@ namespace model
 {
 
 ColumnModel2D::ColumnModel2D(UnitOpIdx unitOpIdx) : UnitOperationBase(unitOpIdx),
-	 _jacInlet(),	_analyticJac(true), _jacobianAdDirs(0), _factorizeJacobian(false), _tempState(nullptr),
+	 _jacInlet(),	_analyticJac(true), _jacobianAdDirs(0), _factorizeJacobian(false), _checkJacobianPattern(true), _tempState(nullptr),
 	_initC(0), _singleRadiusInitC(true), _initCp(0), _singleRadiusInitCp(true), _initCs(0), _singleRadiusInitCs(true), _initState(0), _initStateDot(0)
 {
 }
@@ -873,6 +873,9 @@ void ColumnModel2D::notifyDiscontinuousSectionTransition(double t, unsigned int 
 
 	_disc.newStaticJac = true;
 
+	// The static Jacobian is rebuilt, so the next assembly is checked against the pattern
+	_checkJacobianPattern = true;
+
 	_convDispOp.notifyDiscontinuousSectionTransition(t, secIdx);
 
 	for (int parType = 0; parType < _disc.nParType; parType++)
@@ -1264,12 +1267,14 @@ int ColumnModel2D::residualImpl(double t, unsigned int secIdx, StateType const* 
 		{
 			if (wantJac || _disc.newStaticJac)
 			{
-				bool success = calcTransportJacobian(secIdx, y);
+				calcTransportJacobian(secIdx, y);
 
 				_disc.newStaticJac = false;
 
-				if (cadet_unlikely(!success)) {
-					LOG(Error) << "Jacobian pattern did not fit the Jacobian estimation";
+				if (cadet_unlikely(_checkJacobianPattern))
+				{
+					_checkJacobianPattern = false;
+					linalg::checkJacobianPattern<false>(_globalJac, "analytic transport Jacobian", _unitOpIdx);
 				}
 			}
 
