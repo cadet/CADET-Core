@@ -137,6 +137,15 @@ public:
 			return _dummy;
 		}
 
+		// The band pattern resolves every access of a Jacobian assembly
+		// The comparison still validates the banded guess, which leaves the search below for any other pattern.
+		if (cadet_likely(_numNonZero > 0))
+		{
+			const int offset = col - _colIdx[0];
+			if ((offset >= 0) && (offset < _numNonZero) && (_colIdx[offset] == col))
+				return _values[offset];
+		}
+
 		// Binary search
 		int left = 0;
 		int right = _numNonZero - 1;
@@ -170,6 +179,15 @@ public:
 	inline double native(sparse_int_t col) const
 	{
 		cadet_assert((col >= 0) && (col < _matrix->rows()));
+
+		// The band pattern resolves every access of a Jacobian assembly
+		// The comparison still validates the banded guess, which leaves the search below for any other pattern.
+		if (cadet_likely(_numNonZero > 0))
+		{
+			const int offset = col - _colIdx[0];
+			if ((offset >= 0) && (offset < _numNonZero) && (_colIdx[offset] == col))
+				return _values[offset];
+		}
 
 		// Binary search
 		int left = 0, right = _numNonZero - 1;
