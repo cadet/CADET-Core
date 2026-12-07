@@ -33,6 +33,7 @@
 
 #include <Eigen/Dense>
 #include <Eigen/Sparse>
+#include <limits>
 
 using namespace Eigen;
 
@@ -343,14 +344,95 @@ namespace model
 			}
 		}
 
+		const auto& cm = _reaction.conservedMoieties("liquid");
+		const bool hasLiquidEquilibrium = cm.isEnabled() && (cm.numEquilibriumReactions() > 0);
+		if (wantRes && hasLiquidEquilibrium)
+		{
+			const unsigned int nMoieties = cm.numMoieties();
+			const unsigned int nEquilibriumReactions = cm.numEquilibriumReactions();
+			BufferedArray<ResidualType> scratchBuffer = tlmAlloc.array<ResidualType>(_nComp);
+			ResidualType* const scratch = static_cast<ResidualType*>(scratchBuffer);
+
+			for (unsigned int par = 0; par < nDiscPoints(); ++par)
+			{
+				StateType const* const c = yPar + par * stridePoint();
+				ResidualType* const localRes = resPar + par * stridePoint();
+				packing.colPos.particle = relativeCoordinate(par);
+
+				std::copy_n(localRes, _nComp, scratch);
+				cm.applyToVector(localRes, scratch, _nComp);
+				std::fill_n(localRes + nMoieties, nEquilibriumReactions, 0.0);
+				unsigned int eqIdx = 0;
+				for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+				{
+					if (!reaction)
+						continue;
+
+					reaction->residualEquilibriumFlux(t, secIdx, packing.colPos, _nComp,
+						c, localRes + nMoieties, eqIdx, tlmAlloc.manageRemainingMemory());
+				}
+				cadet_assert(eqIdx == nEquilibriumReactions);
+			}
+		}
+
+		if (wantNonLinJac && hasLiquidEquilibrium)
+		{
+			const unsigned int nMoieties = cm.numMoieties();
+			auto& jacobian = jacBase.matrix();
+			std::size_t scratchSize = 0;
+			for (unsigned int par = 0; par < nDiscPoints(); ++par)
+			{
+				const unsigned int rowOffset = jacBase.row() + par * stridePoint();
+				scratchSize = std::max(scratchSize, cm.matrixBufferSize(jacobian, _nComp, rowOffset, 0, jacobian.cols()));
+			}
+
+			BufferedArray<Eigen::Triplet<double>> scratch =
+				tlmAlloc.array<Eigen::Triplet<double>>(scratchSize);
+
+			for (unsigned int par = 0; par < nDiscPoints(); ++par)
+			{
+				const unsigned int rowOffset = jacBase.row() + par * stridePoint();
+				cm.applyToMatrix(jacobian, _nComp, rowOffset, 0, jacobian.cols(), static_cast<Eigen::Triplet<double>*>(scratch), scratchSize);
+
+				packing.colPos.particle = relativeCoordinate(par);
+				linalg::BandedEigenSparseRowIterator equilibriumJacobian(jacobian, rowOffset + nMoieties);
+				unsigned int eqIdx = 0;
+				for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+				{
+					if (!reaction)
+						continue;
+
+					reaction->analyticEquilibriumJacobian(t, secIdx, packing.colPos, _nComp,
+						reinterpret_cast<double const*>(yPar + par * stridePoint()), eqIdx, nMoieties, equilibriumJacobian, tlmAlloc.manageRemainingMemory());
+				}
+				cadet_assert(eqIdx == cm.numEquilibriumReactions());
+			}
+		}
+
 		return 0;
+	}
+
+	void GeneralRateParticle::setParJacPattern(std::vector<Eigen::Triplet<double>>& tripletList, const unsigned int offsetPar, const unsigned int offsetBulk, unsigned int colNode, unsigned int secIdx, const bulkFilmTransfer& bulkFilm) const
+	{
+		_parDiffOp->setParticleJacobianPattern(tripletList, offsetPar, offsetBulk, colNode, secIdx, bulkFilm);
+
+		const auto& cm = _reaction.conservedMoieties("liquid");
+		if (!cm.isEnabled() || (cm.numEquilibriumReactions() == 0))
+			return;
+
+		cm.addPatternToBlocks(tripletList, _nComp, offsetPar, nDiscPoints(), stridePoint(),
+			0, std::numeric_limits<Eigen::Index>::max());
 	}
 
 	unsigned int GeneralRateParticle::jacobianNNZperParticle() const
 	{
 		const int bindingNNZ = _parDiffOp->nDiscPoints() * (_parDiffOp->strideBound() + _nComp) * (_parDiffOp->strideBound() + _nComp);
+		const auto& cm = _reaction.conservedMoieties("liquid");
+		const unsigned int conservedMoietyNNZ = (cm.isEnabled() && (cm.numEquilibriumReactions() > 0))
+			? nDiscPoints() * cm.numMoieties() * (strideParBlock() + _nComp)
+			: 0u;
 
-		return _parDiffOp->jacobianNNZperParticle() + bindingNNZ;
+		return _parDiffOp->jacobianNNZperParticle() + bindingNNZ + conservedMoietyNNZ;
 	}
 
 	int GeneralRateParticle::calcParticleDiffJacobian(const int secIdx, const int colNode, const int offsetLocalCp, Eigen::SparseMatrix<double, RowMajor>& globalJac)

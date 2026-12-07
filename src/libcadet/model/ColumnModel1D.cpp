@@ -577,9 +577,16 @@ bool ColumnModel1D<ConvDispOperator>::configure(IParameterProvider& paramProvide
 
 	// Reconfigure particle model
 	bool particleConfSuccess = true;
+	_initQsBoundDelta.resize(_disc.nParType);
 	for (int parType = 0; parType < _disc.nParType; parType++)
 	{
-		particleConfSuccess = particleConfSuccess && _particles[parType]->configure(_unitOpIdx, paramProvider, _parameters, _disc.nParType, _disc.nBoundBeforeType, _disc.strideBound[_disc.nParType], false);
+		particleConfSuccess = particleConfSuccess && _particles[parType]->configure(_unitOpIdx, paramProvider, _parameters, _disc.nParType, _disc.nBoundBeforeType, _disc.strideBound[_disc.nParType], true);
+
+		const auto& cm = _particles[parType]->getReaction()->conservedMoieties("liquid");
+		if (cm.isEnabled() && (cm.numEquilibriumReactions() > 0) && _binding[parType]->hasQuasiStationaryReactions())
+			_initQsBoundDelta[parType].assign(static_cast<std::size_t>(_disc.nPoints) * _disc.nParPoints[parType] * _disc.nComp, 0.0);
+		else
+			_initQsBoundDelta[parType].clear();
 	}
 
 	// Reconfigure bulk liquid reaction model
@@ -591,6 +598,8 @@ bool ColumnModel1D<ConvDispOperator>::configure(IParameterProvider& paramProvide
 	bool hasBulkReaction = false;
 	if (_reaction.getDynReactionVector("liquid")[0] != nullptr)
 		hasBulkReaction = true;
+
+	_cMVectorEntries.resize(_disc.nComp);
 
 	setJacobianPattern(_globalJac, 0, hasBulkReaction);
 	resizeConservedMoietyJacobianBuffer();
@@ -618,6 +627,8 @@ unsigned int ColumnModel1D<ConvDispOperator>::threadLocalMemorySize() const CADE
 	{
 		if (_binding[i] && _binding[i]->requiresWorkspace())
 			lms.fitBlock(_binding[i]->workspaceSize(_disc.nComp, _disc.strideBound[i], _disc.nBound + i * _disc.nComp));
+
+		_particles[i]->getReaction()->setWorkspaceRequirements("liquid", _disc.nComp, _disc.strideBound[i], lms);
 	}
 	// Bulk reaction
 	_reaction.setWorkspaceRequirements("liquid", _disc.nComp, 0, lms);
@@ -629,6 +640,28 @@ unsigned int ColumnModel1D<ConvDispOperator>::threadLocalMemorySize() const CADE
 	lms.add<double>((maxStrideBound + _disc.nComp) * (maxStrideBound + _disc.nComp));
 	lms.add<active>(_disc.nComp); // film flux of the surface diffusion, see GeneralRateParticle::residualImpl()
 
+	std::size_t maxParticleJacobianScratch = 0;
+	Indexer idxr(_disc);
+	for (unsigned int type = 0; type < _disc.nParType; ++type)
+	{
+		const auto& cm = _particles[type]->getReaction()->conservedMoieties("liquid");
+		if (!cm.isEnabled() || (cm.numEquilibriumReactions() == 0))
+			continue;
+
+		for (unsigned int point = 0; point < _disc.nPoints; ++point)
+		{
+			const int particleOffset = idxr.offsetCp(ParticleTypeIndex{type}, ParticleIndex{point});
+			for (unsigned int shell = 0; shell < _disc.nParPoints[type]; ++shell)
+			{
+				const int rowOffset = particleOffset + shell * idxr.strideParNode(type);
+				maxParticleJacobianScratch = std::max(maxParticleJacobianScratch,
+					cm.matrixBufferSize(_globalJac, _disc.nComp, rowOffset, 0, _globalJac.cols()));
+			}
+		}
+	}
+	if (maxParticleJacobianScratch > 0)
+		lms.add<Eigen::Triplet<double>>(maxParticleJacobianScratch);
+
 	lms.commit();
 	const std::size_t resImplSize = lms.bufferSize();
 
@@ -639,6 +672,7 @@ unsigned int ColumnModel1D<ConvDispOperator>::threadLocalMemorySize() const CADE
 	lms.add<double>(_disc.nComp + maxStrideBound);
 	lms.add<double>((_disc.nComp + maxStrideBound) * (_disc.nComp + maxStrideBound));
 	lms.add<double>(_disc.nComp);
+	lms.add<double>(_disc.nComp);
 
 	lms.addBlock(resImplSize);
 	lms.commit();
@@ -648,6 +682,15 @@ unsigned int ColumnModel1D<ConvDispOperator>::threadLocalMemorySize() const CADE
 	lms.add<double>(maxStrideBound); // rhsUnmasked
 	lms.add<double>(_disc.nComp + maxStrideBound); // maskedMultiplier
 	lms.add<double>(_disc.nComp + maxStrideBound); // scaleFactors
+
+	// Memory for the conserved moiety sensitivity systems
+	const std::size_t maxSensitivityProblemSize = _disc.nComp + maxStrideBound;
+	lms.add<double>(maxSensitivityProblemSize * maxSensitivityProblemSize);
+	lms.add<double>(maxSensitivityProblemSize);
+	lms.add<double>(maxSensitivityProblemSize);
+	lms.add<double>(maxSensitivityProblemSize);
+	lms.add<double>(maxSensitivityProblemSize);
+	lms.add<lapackInt_t>(maxSensitivityProblemSize);
 	lms.commit();
 
 	return lms.bufferSize();
@@ -933,7 +976,6 @@ void ColumnModel1D<ConvDispOperator>::extractJacobianFromAD(active const* const 
 	}
 
 	/* Add analytically derived flux entries (only those that are part of the outlier bands) */
-	// todo extract these entries instead of analytical calculation?
 	std::vector<active> pointVelocities(_disc.nPoints);
 	for (unsigned int pt = 0; pt < _disc.nPoints; ++pt)
 		pointVelocities[pt] = _convDispOp.currentVelocity(_convDispOp.relativeCoordinate(pt));
@@ -941,6 +983,26 @@ void ColumnModel1D<ConvDispOperator>::extractJacobianFromAD(active const* const 
 	for (unsigned int parType = 0; parType < _disc.nParType; parType++)
 	{
 		_particles[parType]->calcFilmDiffJacobian(_disc.curSection, idxr.offsetCp(ParticleTypeIndex{static_cast<unsigned int>(parType)}), idxr.offsetC(), _disc.nPoints, _disc.nParType, _bulkFilmTransfer[parType], &_parTypeVolFrac[0], &pointVelocities[0], _globalJac, true);
+	}
+
+	// particle rows depend on the bulk liquid through the film diffusion boundariy condition.
+	const int stride = lowerBandwidth + 1 + upperBandwidth;
+	
+	const int bulkBegin = idxr.offsetC();
+	const int bulkEnd = idxr.offsetCp();
+	const int parEnd = idxr.offsetCp() + static_cast<int>(_disc.parTypeOffset[_disc.nParType]);
+
+	for(int row = bulkEnd; row < parEnd; ++row)
+	{
+		for(Eigen::SparseMatrix<double,Eigen:: RowMajor>::InnerIterator it(_globalJac,row);it;++it)
+		{
+			if ((it.col() < bulkBegin) || (it.col() >= bulkEnd))
+				continue;
+			
+			const int dir = (static_cast<int>(it.col()) - bulkBegin + lowerBandwidth) % stride;
+			it.valueRef() = adRes[row].getADValue(adDirOffset + dir);
+
+		}
 	}
 
 	const auto& cm = _reaction.conservedMoieties("liquid");
@@ -1662,6 +1724,28 @@ void ColumnModel1D<ConvDispOperator>::multiplyWithDerivativeJacobian(const Simul
 			cm.applyToDerivativeVector(localRet, localSDot, _disc.nComp);
 		}
 	}
+
+	// Transform particle products after parallel assembly to reuse the source buffer.
+	double* const scratch = _cMVectorEntries.data();
+
+	for (unsigned int type = 0; type < _disc.nParType; ++type)
+	{
+		const auto& particleCm = _particles[type]->getReaction()->conservedMoieties("liquid");
+		if (!particleCm.isEnabled() || (particleCm.numEquilibriumReactions() == 0))
+			continue;
+
+		for (unsigned int particle = 0; particle < _disc.nPoints; ++particle)
+		{
+			double* const particleResult = ret + idxr.offsetCp(ParticleTypeIndex{type}, ParticleIndex{particle});
+			for (unsigned int shell = 0; shell < _disc.nParPoints[type]; ++shell)
+			{
+				double* const localResult = particleResult + shell * idxr.strideParNode(type);
+				std::copy_n(localResult, _disc.nComp, scratch);
+				particleCm.applyToDerivativeVector(localResult, scratch, _disc.nComp);
+			}
+		}
+	}
+
 	// Handle inlet DOFs (all algebraic)
 	std::fill_n(ret, _disc.nComp, 0.0);
 }
@@ -2179,7 +2263,7 @@ template <typename ConvDispOperator>
 void ColumnModel1D<ConvDispOperator>::resizeConservedMoietyJacobianBuffer()
 {
 	const auto& cm = _reaction.conservedMoieties("liquid");
-	if (!cm.hasRapidEquilibrium())
+	if (!cm.isEnabled() || (cm.numEquilibriumReactions() == 0))
 		return;
 
 	Indexer idxr(_disc);

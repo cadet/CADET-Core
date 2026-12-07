@@ -448,6 +448,57 @@ namespace model
 			}
 		}
 
+		const auto& cm = _reaction.conservedMoieties("liquid");
+		if (wantRes && cm.isEnabled() && cm.numEquilibriumReactions() > 0)
+		{
+			const unsigned int nMoieties = cm.numMoieties();
+			const unsigned int nEquilibriumReactions = cm.numEquilibriumReactions();
+
+			BufferedArray<ResidualType> scratchBuffer = tlmAlloc.array<ResidualType>(_nComp);
+			ResidualType* const scratch = static_cast<ResidualType*>(scratchBuffer);
+
+			StateType const* const c =  yPar;
+			ResidualType* const localRes = resPar;
+
+			std::copy_n(localRes, _nComp, scratch);
+			cm.applyToVector(localRes, scratch, _nComp);
+			std::fill_n(localRes + nMoieties, nEquilibriumReactions, 0.0);
+			unsigned int eqIdx = 0;
+			for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+			{
+				if (!reaction)
+					continue;
+
+				reaction->residualEquilibriumFlux(t, secIdx, packing.colPos, _nComp,
+					c, localRes + nMoieties, eqIdx, tlmAlloc.manageRemainingMemory());
+			}
+			cadet_assert(eqIdx == nEquilibriumReactions);
+		}
+
+		if (wantNonLinJac && cm.isEnabled() && cm.numEquilibriumReactions() > 0)
+		{
+
+			const unsigned int nMoieties = cm.numMoieties();
+			auto& jacobian = jacBase.matrix();
+			const std::size_t scratchSize = cm.matrixBufferSize(jacobian, _nComp, jacBase.row(), 0, jacobian.cols());
+			BufferedArray<Eigen::Triplet<double>> scratch = tlmAlloc.array<Eigen::Triplet<double>>(scratchSize);
+
+			cm.applyToMatrix(jacobian, _nComp, jacBase.row(), 0, jacobian.cols(), static_cast<Eigen::Triplet<double>*>(scratch), scratchSize);
+
+			linalg::BandedEigenSparseRowIterator equilibriumJacobian(jacobian, jacBase.row() + nMoieties);
+			unsigned int eqIdx = 0;
+			for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+			{
+				if (!reaction)
+					continue;
+
+				reaction->analyticEquilibriumJacobian(t, secIdx, packing.colPos, _nComp,
+					reinterpret_cast<double const*>(yPar), eqIdx, nMoieties, equilibriumJacobian, tlmAlloc.manageRemainingMemory());
+			}
+			cadet_assert(eqIdx == cm.numEquilibriumReactions());
+
+		}
+
 		return true;
 	}
 
@@ -473,11 +524,19 @@ namespace model
 				tripletList.push_back(Eigen::Triplet<double>(offsetBulk + rowShift + comp, offsetPar + comp, 0.0));
 			}
 		}
+
+		const auto& cm = _reaction.conservedMoieties("liquid");
+		if (cm.isEnabled() && cm.numEquilibriumReactions() > 0)
+			cm.addPatternToBlocks(tripletList, _nComp, offsetPar, 1, stridePoint(), offsetBulk, offsetBulk + _nComp);
+
 	}
 
 	unsigned int HomogeneousParticle::jacobianNNZperParticle() const
 	{
-		return (_nComp + _strideBound) * (_nComp + _strideBound) + _nComp * 4; // reaction, binding patter + film diffusion pattern for one particle
+		const auto& cm = _reaction.conservedMoieties("liquid");
+		const unsigned int conservedMoietyEntries = (cm.isEnabled() && cm.numEquilibriumReactions() > 0) ? cm.numMoieties() * _nComp: 0u;
+
+		return (_nComp + _strideBound) * (_nComp + _strideBound) + _nComp * 4 + conservedMoietyEntries;
 	}
 
 	int HomogeneousParticle::calcParticleDiffJacobian(const int secIdx, const int colNode, const int offsetLocalCp, Eigen::SparseMatrix<double, RowMajor>& globalJac)

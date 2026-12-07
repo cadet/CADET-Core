@@ -38,6 +38,34 @@ More specialized models are also implemented:
 
 > - {doc}`activated_sludge_model`
 
+(rapid-equilibrium-reactions)=
+## Reactions in rapid equilibrium
+
+A reaction that is much faster than the surrounding transport can be treated as being in rapid equilibrium (quasi-stationary) by setting the corresponding entry of `IS_KINETIC` to $0$, see {ref}`ffreactioniskinetic`.
+Its net flux $\varphi_j$ is then no longer integrated in time; instead it becomes an unknown that is fixed by the vanishing rate condition $\varphi_j(c) = 0$.
+
+Since the unknown fluxes have to be eliminated from the mass balances, the equations of the participating components are reformulated in terms of *conserved moieties*.
+Let $S$ be the stoichiometric matrix of the phase, so that its reaction source term reads $S \varphi(c)$, and let $S_{\mathrm{re}}$ collect the columns of $S$ that belong to the rapid-equilibrium reactions.
+The rows of the conservation matrix $M$ span the left null space of $S_{\mathrm{re}}$, that is, $M S_{\mathrm{re}} = 0$, so multiplying the phase equation by $M$ removes the unknown fluxes.
+The mass balances of the participating components are thereby replaced by
+
+$$
+\begin{aligned}
+    M \frac{\partial c}{\partial t} &= M \left[ \mathcal{T}(c) + S_{\mathrm{kin}} \varphi_{\mathrm{kin}}(c) \right], \\
+    0 &= \varphi_j(c) \qquad \text{for every rapid-equilibrium reaction } j,
+\end{aligned}
+$$
+
+where $\mathcal{T}$ denotes the transport terms of the hosting phase and the index $\mathrm{kin}$ refers to the remaining kinetic reactions.
+Components that participate in no rapid-equilibrium reaction keep their original equation, as their rows of $M$ are unit vectors.
+Boundary conditions of the hosting phase are multiplied by $M$ as well.
+
+The reformulated system is a DAE, so the initial values have to satisfy the algebraic conditions $\varphi_j(c) = 0$.
+Consistent initialization enforces this by solving these conditions while preserving the conserved moieties $M c$ of the given initial values.
+The initial state used by the simulation therefore generally differs from the configured `INIT_C` or `INIT_CP`.
+
+The rapid-equilibrium reactions of a phase must be linearly independent; redundant ones are rejected during configuration.
+
 (dependence-on-external-function-react)=
 ## Dependence on external function
 
