@@ -265,7 +265,7 @@ protected:
 	template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes = true>
 	int residualImpl(double t, unsigned int secIdx, StateType const* const y, double const* const yDot, ResidualType* const res, util::ThreadLocalStorage& threadLocalMem);
 
-	template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes = true>
+	template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes = true, bool convDispResDone = false>
 	int residualBulk(double t, unsigned int secIdx, StateType const* y, double const* yDot, ResidualType* res, util::ThreadLocalStorage& threadLocalMem);
 
 	template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes = true>
@@ -695,12 +695,22 @@ protected:
 		globalJ.setFromTriplets(tripletList.begin(), tripletList.end());
 	}
 
-	template <typename StateType>
-	int calcTransportJacobian(const double t, const unsigned int secIdx, const StateType* const y)
+	/**
+	 * @brief Assembles the transport Jacobian, optionally emitting the bulk residual along with it
+	 * @details With @p fuseBulkResidual the convection dispersion operator produces its residual in the
+	 *          same sweep that assembles its Jacobian, and the caller skips the separate evaluation.
+	 *          The remaining blocks are assembled afterwards either way, since the film transfer and
+	 *          reaction Jacobians add into the bulk rows that the operator assigns.
+	 */
+	template <bool fuseBulkResidual, typename StateType, typename ResidualType>
+	int calcTransportJacobian(const double t, const unsigned int secIdx, const StateType* const y, double const* const yDot, ResidualType* const res)
 	{
 		Indexer idxr(_disc);
 		// inlet and bulk jacobian
-		_convDispOp.calcTransportJacobian(*this, t, secIdx, _globalJac, _jacInlet, idxr.offsetC(), y);
+		if constexpr (fuseBulkResidual)
+			_convDispOp.residualWithTransportJacobian(*this, t, secIdx, y, yDot, res, _globalJac, _jacInlet, idxr.offsetC());
+		else
+			_convDispOp.calcTransportJacobian(*this, t, secIdx, _globalJac, _jacInlet, idxr.offsetC(), y);
 
 		// particle transport jacobian
 		for (int colNode = 0; colNode < _disc.nPoints; colNode++)
