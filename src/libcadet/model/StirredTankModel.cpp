@@ -1485,7 +1485,10 @@ void StirredTankModel::multiplyWithDerivativeJacobian(const SimulationTime& simT
 
 	const auto& cm = _reaction.conservedMoieties("liquid");
 	if (cm.isEnabled() && cm.numEquilibriumReactions() > 0)
-		cm.applyToDerivativeVector(ret + idxr.offsetC(), sDot + idxr.offsetC(), _disc.nComp);
+	{
+		const std::vector<double> bulkMass(ret + idxr.offsetC(), ret + idxr.offsetC() + _disc.nComp);
+		cm.applyToDerivativeVector(ret + idxr.offsetC(), bulkMass.data(), _disc.nComp);
+	}
 
 	// Handle inlet DOFs (all algebraic)
 	std::fill_n(ret, _disc.nComp, 0.0);
