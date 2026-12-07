@@ -474,7 +474,6 @@ namespace cadet
 			if (hasLiquidEquilibrium && _bandedSolver)
 				throw InvalidParameterException("Rapid-equilibrium liquid reactions are not supported with BANDED_JACOBIAN for LUMPED_RATE_MODEL_WITHOUT_PORES");
 
-			resizeConservedMoietyJacobianBuffer();
 			_cMVectorEntries.resize(_disc.nComp);
 			useAnalyticJacobian(_analyticJac);
 
@@ -487,6 +486,20 @@ namespace cadet
 				// the solver repetitively solves the linear system with a static pattern of the jacobian (set above).
 				// The goal of analyzePattern() is to reorder the nonzero elements of the matrix, such that the factorization step creates less fill-in
 				_linearSolver->analyzePattern(_jacDisc, 0, static_cast<int>(_jacDisc.rows()));
+			}
+
+			// The buffer holds the entries of one node's liquid rows, which the pattern set above decides
+			_cMJacobianEntries.clear();
+			if (hasLiquidEquilibrium)
+			{
+				Indexer idxr(_disc);
+				std::size_t maxEntries = 0;
+				for (unsigned int point = 0; point < _disc.nPoints; ++point)
+				{
+					const int pointOffset = point * idxr.strideColNode();
+					maxEntries = std::max(maxEntries, cm.matrixBufferSize(_jac, _disc.nComp, pointOffset, 0, _jac.cols()));
+				}
+				_cMJacobianEntries.resize(maxEntries);
 			}
 
 			return bindingConfSuccess && dynReactionConfSuccess;
@@ -537,26 +550,6 @@ namespace cadet
 		{
 			const auto& cm = _reaction.conservedMoieties("liquid");
 			return (cm.isEnabled() && (cm.numEquilibriumReactions() > 0) && (_disc.nComp > 0)) ? _disc.nComp - 1 : 0;
-		}
-
-		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPores<ConvDispOperator>::resizeConservedMoietyJacobianBuffer()
-		{
-			const auto& cm = _reaction.conservedMoieties("liquid");
-			if (!cm.isEnabled() || (cm.numEquilibriumReactions() == 0))
-			{
-				_cMJacobianEntries.clear();
-				return;
-			}
-
-			Indexer idxr(_disc);
-			std::size_t maxEntries = 0;
-			for (unsigned int point = 0; point < _disc.nPoints; ++point)
-			{
-				const int pointOffset = point * idxr.strideColNode();
-				maxEntries = std::max(maxEntries, cm.matrixBufferSize(_jac, _disc.nComp, pointOffset, 0, _jac.cols()));
-			}
-			_cMJacobianEntries.resize(maxEntries);
 		}
 
 		template <typename ConvDispOperator>
@@ -1365,7 +1358,12 @@ namespace cadet
 			if (cm.isEnabled() && (cm.numEquilibriumReactions() > 0))
 			{
 				for (unsigned int point = 0; point < _disc.nPoints; ++point)
-					addConservedMoietyTimeDerivativeToJacobianNode(jac, idxr, alpha, invBeta(point));
+				{
+					const double invBetaPoint = invBeta(point);
+					parts::cell::addConservedMoietyTimeDerivativeToJacobianCell(jac, alpha, static_cast<int>(_disc.nComp), _disc.nBound, _disc.boundOffset,
+						_disc.strideBound, _binding[0]->reactionQuasiStationarity(), cm.conservedMoietyMatrix(), cm.numMoieties(),
+						[=](int) { return invBetaPoint; });
+				}
 			}
 			else
 			{
@@ -1420,7 +1418,10 @@ namespace cadet
 					if (hasLiquidEquilibrium)
 					{
 						// Conserved moiety rows plus algebraic equilibrium rows with vanishing right hand side
-						addConservedMoietyTimeDerivativeToJacobianNode(jac, idxr, 1.0, invBeta(node));
+						const double invBetaNode = invBeta(node);
+						parts::cell::addConservedMoietyTimeDerivativeToJacobianCell(jac, 1.0, static_cast<int>(_disc.nComp), _disc.nBound, _disc.boundOffset,
+							_disc.strideBound, _binding[0]->reactionQuasiStationarity(), cm.conservedMoietyMatrix(), cm.numMoieties(),
+							[=](int) { return invBetaNode; });
 						const int pointOffset = idxr.offsetC() + node * idxr.strideColNode();
 						linalg::BandedEigenSparseRowIterator eqJac(mat, node * idxr.strideColNode() + cm.numMoieties());
 						unsigned int eqIdx = 0;
@@ -1531,30 +1532,6 @@ namespace cadet
 			}
 		}
 
-		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPores<ConvDispOperator>::addConservedMoietyTimeDerivativeToJacobianNode(linalg::BandedEigenSparseRowIterator& jac, const Indexer& idxr, double alpha, double invBeta) const
-		{
-			const auto& cm = _reaction.conservedMoieties("liquid");
-			const auto& L = cm.conservedMoietyMatrix();
-			for (unsigned int moiety = 0; moiety < cm.numMoieties(); ++moiety, ++jac)
-			{
-				for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
-				{
-					const double factor = alpha * L(moiety, comp);
-					jac[static_cast<int>(comp) - static_cast<int>(moiety)] += factor;
-					for (unsigned int bound = 0; bound < _disc.nBound[comp]; ++bound)
-						jac[idxr.strideColLiquid() + static_cast<int>(idxr.offsetBoundComp(comp) + bound) - static_cast<int>(moiety)] += factor * invBeta;
-				}
-			}
-
-			jac += static_cast<int>(_disc.nComp - cm.numMoieties());
-			int const* const qsReaction = _binding[0]->reactionQuasiStationarity();
-			for (unsigned int bound = 0; bound < _disc.strideBound; ++bound, ++jac)
-			{
-				if (!qsReaction[bound])
-					jac[0] += alpha;
-			}
-		}
 
 		template <typename ConvDispOperator>
 		void LumpedRateModelWithoutPores<ConvDispOperator>::applyInitialCondition(const SimulationState& simState) const
