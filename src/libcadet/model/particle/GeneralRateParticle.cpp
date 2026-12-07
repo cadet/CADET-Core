@@ -198,9 +198,7 @@ namespace model
 		if (paramProvider.exists("NREAC_CROSS_PHASE"))
 			dynReactionConfSuccess = _reaction.configure("cross_phase", _parTypeIdx, unitOpIdx, paramProvider, false) && dynReactionConfSuccess;
 		if (paramProvider.exists("NREAC_LIQUID"))
-		{
 			dynReactionConfSuccess = _reaction.configure("liquid", _parTypeIdx, unitOpIdx, paramProvider, uoImplementsReqReactions) && dynReactionConfSuccess;
-		}
 		if (paramProvider.exists("NREAC_SOLID"))
 			dynReactionConfSuccess = _reaction.configure("solid", _parTypeIdx, unitOpIdx, paramProvider, false) && dynReactionConfSuccess;
 
@@ -458,8 +456,7 @@ namespace model
 
 	int GeneralRateParticle::calcFilmDiffJacobian(unsigned int secIdx, const int offsetCp, const int offsetC, const int nBulkPoints, const int nParType, const bulkFilmTransfer& bulkFilm, const active* const parTypeVolFrac, const active* const pointVelocity, Eigen::SparseMatrix<double, RowMajor>& globalJac, bool outliersOnly)
 	{
-		const int success = _parDiffOp->calcFilmDiffJacobian(secIdx, offsetCp, offsetC, nBulkPoints, nParType, bulkFilm, parTypeVolFrac, pointVelocity, globalJac, outliersOnly);
-			return success;
+		return _parDiffOp->calcFilmDiffJacobian(secIdx, offsetCp, offsetC, nBulkPoints, nParType, bulkFilm, parTypeVolFrac, pointVelocity, globalJac, outliersOnly);
 	}
 
 	bool GeneralRateParticle::setParameter(const ParameterId& pId, double value)

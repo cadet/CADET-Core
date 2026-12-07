@@ -23,6 +23,7 @@
 #include "model/ReactionModel.hpp"
 #include "model/reaction/ReactionSystem.hpp"
 #include "SimulationTypes.hpp"
+
 #include "LoggingUtils.hpp"
 #include "Logging.hpp"
 
@@ -364,7 +365,6 @@ namespace cell
 			else
 				solidRet[bnd] = factor * solidSdot[bnd];
 		}
-
 	}
 
 	/**

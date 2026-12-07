@@ -301,21 +301,17 @@ protected:
 
 	int multiplexInitialConditions(const cadet::ParameterId& pId, unsigned int adDirection, double adValue);
 	int multiplexInitialConditions(const cadet::ParameterId& pId, double val, bool checkSens);
-	void consistentInitialBulkLiquidEquilibrium(const SimulationTime& simTime, double* const vecStateY,
-		double errorTol, util::ThreadLocalStorage& threadLocalMem);
+	void consistentInitialBulkLiquidEquilibrium(const SimulationTime& simTime, double* const vecStateY, double errorTol, util::ThreadLocalStorage& threadLocalMem);
 	void consistentInitialParticleLiquidEquilibrium(const SimulationTime& simTime, double* const vecStateY,
 		double errorTol, util::ThreadLocalStorage& threadLocalMem);
-	void consistentInitialBindingEquilibrium(const SimulationTime& simTime, double* const vecStateY,
-		const AdJacobianParams& adJac, double errorTol, util::ThreadLocalStorage& threadLocalMem, unsigned int parType);
+	void consistentInitialBindingEquilibrium(const SimulationTime& simTime, double* const vecStateY, const AdJacobianParams& adJac, double errorTol, util::ThreadLocalStorage& threadLocalMem, unsigned int type);
 	void consistentInitialParticleLiquidBindingEquilibrium(const SimulationTime& simTime, double* const vecStateY,
 		double errorTol, util::ThreadLocalStorage& threadLocalMem, unsigned int parType);
-	void consistentInitialBulkTimeDerivative(const SimulationTime& simTime, double const* vecStateY,
-		double* const vecStateYdot, util::ThreadLocalStorage& threadLocalMem);
+	void consistentInitialBulkTimeDerivative(const SimulationTime& simTime, double const* vecStateY, double* const vecStateYdot, util::ThreadLocalStorage& threadLocalMem);
 	void consistentInitialParticleTimeDerivative(unsigned int parType, unsigned int par);
 	void consistentInitialParticleLiquidEquilibriumTimeDerivative(const SimulationTime& simTime, double const* vecStateY,
 		double* const vecStateYdot, util::ThreadLocalStorage& threadLocalMem, unsigned int parType, unsigned int par);
-	void consistentInitialBindingTimeDerivative(const SimulationTime& simTime, double* const vecStateYdot,
-		util::ThreadLocalStorage& threadLocalMem, unsigned int parType, unsigned int par);
+	void consistentInitialBindingTimeDerivative(const SimulationTime& simTime, double* const vecStateYdot, util::ThreadLocalStorage& threadLocalMem, unsigned int type, unsigned int par);
 	void consistentInitialParticleLiquidBindingEquilibriumTimeDerivative(const SimulationTime& simTime,
 		double const* vecStateY, double* const vecStateYdot, util::ThreadLocalStorage& threadLocalMem,
 		unsigned int parType, unsigned int par);
@@ -329,7 +325,6 @@ protected:
 	void consistentInitialParticleLiquidBindingEquilibriumSensitivity(const SimulationTime& simTime, double const* vecStateY,
 		double* const vecSensY, active const* adRes, unsigned int param, util::ThreadLocalStorage& threadLocalMem,
 		unsigned int parType);
-
 	void initializeSensitivityBulkStates(double* const sensY, std::size_t param) const;
 	void initializeSensitivityParticleStates(double* const sensY, std::size_t param, unsigned int type) const;
 	void consistentInitialSensitivityBindingEquilibrium(double* const sensY, double const* const sensYdot, util::ThreadLocalStorage& threadLocalMem, unsigned int type);

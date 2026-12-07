@@ -327,9 +327,7 @@ namespace model
 		if (paramProvider.exists("NREAC_CROSS_PHASE"))
 			dynReactionConfSuccess = _reaction.configure("cross_phase", _parTypeIdx, unitOpIdx, paramProvider, false) && dynReactionConfSuccess;
 		if (paramProvider.exists("NREAC_LIQUID"))
-		{
 			dynReactionConfSuccess = _reaction.configure("liquid", _parTypeIdx, unitOpIdx, paramProvider, uoImplementsReqReactions) && dynReactionConfSuccess;
-		}
 		if (paramProvider.exists("NREAC_SOLID"))
 			dynReactionConfSuccess = _reaction.configure("solid", _parTypeIdx, unitOpIdx, paramProvider, false) && dynReactionConfSuccess;
 
@@ -563,7 +561,6 @@ namespace model
 			const double surfToVol = static_cast<double>(surfaceToVolumeRatio());
 			int const* const bulkOffset = bulkFilm.offsets ? bulkFilm.offset(colNode) : nullptr;
 
-
 			// FILM_DIFFUSION_DEP is evaluated pointwise at this bulk point's local velocity
 			// (mass-lumped, same fidelity as FV's own midpoint-rule approximation of this term).
 			// Position is a no-op for the only supported dependency (POWER_LAW), which only uses velocity.
@@ -613,7 +610,6 @@ namespace model
 				// col: go to flux of current parType and adjust for offsetC. jump over previous colNodes and add component offset
 				jacP[jacC.row() - jacP.row()] = jacPF_val / static_cast<double>(poreAccFactor[comp]) * filmDiff_comp;
 			}
-
 		}
 
 		return 1;
