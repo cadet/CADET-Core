@@ -49,7 +49,7 @@ namespace cadet
 
 		template <typename ConvDispOperator>
 		LumpedRateModelWithoutPoresDG<ConvDispOperator>::LumpedRateModelWithoutPoresDG(UnitOpIdx unitOpIdx) : UnitOperationBase(unitOpIdx),
-			_bandedSolver(false), _analyticJac(true), _jacobianAdDirs(0), _factorizeJacobian(false), _checkJacobianPattern(true), _tempState(nullptr), _initC(0),
+			_bandedSolver(false), _porosityStride(0), _analyticJac(true), _jacobianAdDirs(0), _factorizeJacobian(false), _checkJacobianPattern(true), _tempState(nullptr), _initC(0),
 			_initCs(0), _initState(0), _initStateDot(0)
 		{
 			// Multiple particle types are not supported
@@ -377,22 +377,18 @@ namespace cadet
 			// the geometry dependent operators, which a profile is baked into.
 			readScalarParameterOrArray(_totalPorosity, paramProvider, "TOTAL_POROSITY", 1);
 
-			_axiallyConstantTotalPorosity = (_totalPorosity.size() == 1);
+			// A single value is held once and read by every node, see totalPorosity(). The stride
+			// between the values of two nodes is what distinguishes the two cases.
+			_porosityStride = (_totalPorosity.size() == 1) ? 0u : 1u;
 			_unitPorosity = 1.0;
 
-			if (_axiallyConstantTotalPorosity)
-			{
-				// Expand to all axial nodes. The copy is required because resize() may reallocate.
-				const active totalPorosity = _totalPorosity[0];
-				_totalPorosity.resize(_disc.nPoints, totalPorosity);
-			}
-			else if (_totalPorosity.size() != _disc.nPoints)
+			if (!axiallyConstantTotalPorosity() && (_totalPorosity.size() != _disc.nPoints))
 			{
 				throw InvalidParameterException("Field TOTAL_POROSITY must have either 1 or " + std::to_string(_disc.nPoints) +
 					" entries (one per discrete bulk point), but has " + std::to_string(_totalPorosity.size()));
 			}
 
-			for (unsigned int i = 0; i < _disc.nPoints; ++i)
+			for (unsigned int i = 0; i < _totalPorosity.size(); ++i)
 			{
 				const double eps = static_cast<double>(_totalPorosity[i]);
 				if (!(eps > 0.0) || (eps > 1.0))
@@ -403,13 +399,13 @@ namespace cadet
 			// picked up at the next section transition, when the operators are reassembled. Operators that
 			// cannot represent a varying weight report this here; the model builder already routes a
 			// varying porosity to one that can, so this is the second line of defence.
-			if (!_convDispOp.setPorosityProfile(_totalPorosity.data(), _axiallyConstantTotalPorosity ? 1u : _disc.nPoints))
+			if (!_convDispOp.setPorosityProfile(_totalPorosity.data(), static_cast<unsigned int>(_totalPorosity.size())))
 				throw InvalidParameterException("The transport operator of unit " + std::to_string(_unitOpIdx) + " does not support an axially varying TOTAL_POROSITY");
 
 			_convDispOp.configure(_unitOpIdx, paramProvider, _parameters);
 
 			// Add parameters to map
-			if (_axiallyConstantTotalPorosity)
+			if (axiallyConstantTotalPorosity())
 				_parameters[makeParamId(hashString("TOTAL_POROSITY"), _unitOpIdx, CompIndep, ParTypeIndep, BoundStateIndep, ReactionIndep, SectionIndep)] = &_totalPorosity[0];
 			else
 			{
@@ -600,7 +596,7 @@ namespace cadet
 		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::setFlowRates(active const* in, active const* out) CADET_NOEXCEPT
 		{
 			// An axially varying porosity is already part of the operator's area weight, see configure()
-			_convDispOp.setFlowRates(in[0], out[0], _axiallyConstantTotalPorosity ? _totalPorosity[0] : _unitPorosity);
+			_convDispOp.setFlowRates(in[0], out[0], axiallyConstantTotalPorosity() ? _totalPorosity[0] : _unitPorosity);
 		}
 
 		template <typename ConvDispOperator>
@@ -2112,19 +2108,6 @@ namespace cadet
 			if (_convDispOp.setParameter(pId, value))
 				return true;
 
-			// Intercept changes to TOTAL_POROSITY when not specified per axial node (but once globally),
-			// since it is expanded to all axial nodes in configure() but registered only once
-			if (_axiallyConstantTotalPorosity && (pId.name == hashString("TOTAL_POROSITY")))
-			{
-				if ((pId.section != SectionIndep) || (pId.component != CompIndep) || (pId.particleType != ParTypeIndep) || (pId.boundState != BoundStateIndep) || (pId.reaction != ReactionIndep))
-					return false;
-
-				for (unsigned int i = 0; i < _disc.nPoints; ++i)
-					_totalPorosity[i].setValue(value);
-
-				return true;
-			}
-
 			return UnitOperationBase::setParameter(pId, value);
 		}
 
@@ -2133,21 +2116,6 @@ namespace cadet
 		{
 			if (_convDispOp.setSensitiveParameterValue(_sensParams, pId, value))
 				return;
-
-			// Intercept changes to TOTAL_POROSITY when not specified per axial node (but once globally)
-			if (_axiallyConstantTotalPorosity && (pId.name == hashString("TOTAL_POROSITY")))
-			{
-				if ((pId.section != SectionIndep) || (pId.component != CompIndep) || (pId.particleType != ParTypeIndep) || (pId.boundState != BoundStateIndep) || (pId.reaction != ReactionIndep))
-					return;
-
-				if (!contains(_sensParams, &_totalPorosity[0]))
-					return;
-
-				for (unsigned int i = 0; i < _disc.nPoints; ++i)
-					_totalPorosity[i].setValue(value);
-
-				return;
-			}
 
 			UnitOperationBase::setSensitiveParameterValue(pId, value);
 		}
@@ -2158,21 +2126,6 @@ namespace cadet
 			if (_convDispOp.setSensitiveParameter(_sensParams, pId, adDirection, adValue))
 			{
 				LOG(Debug) << "Found parameter " << pId << ": Dir " << adDirection << " is set to " << adValue;
-				return true;
-			}
-
-			// Intercept changes to TOTAL_POROSITY when not specified per axial node (but once globally)
-			if (_axiallyConstantTotalPorosity && (pId.name == hashString("TOTAL_POROSITY")))
-			{
-				if ((pId.section != SectionIndep) || (pId.component != CompIndep) || (pId.particleType != ParTypeIndep) || (pId.boundState != BoundStateIndep) || (pId.reaction != ReactionIndep))
-					return false;
-
-				LOG(Debug) << "Found parameter " << pId << ": Dir " << adDirection << " is set to " << adValue;
-
-				_sensParams.insert(&_totalPorosity[0]);
-				for (unsigned int i = 0; i < _disc.nPoints; ++i)
-					_totalPorosity[i].setADValue(adDirection, adValue);
-
 				return true;
 			}
 
