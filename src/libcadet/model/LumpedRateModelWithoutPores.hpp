@@ -15,8 +15,8 @@
  * Defines the lumped rate model without pores (LRM) using a Discontinous Galerkin (DG) scheme.
  */
 
-#ifndef LIBCADET_LUMPEDRATEMODELWITHOUTPORESDG_HPP_
-#define LIBCADET_LUMPEDRATEMODELWITHOUTPORESDG_HPP_
+#ifndef LIBCADET_LumpedRateModelWithoutPores_HPP_
+#define LIBCADET_LumpedRateModelWithoutPores_HPP_
 
 #include "BindingModel.hpp"
 #include "ParallelSupport.hpp"
@@ -49,34 +49,34 @@ using namespace Eigen;
 namespace
 {
 	template <typename Operator>
-	struct LumpedRateModelWithoutPoresDGName { };
+	struct LumpedRateModelWithoutPoresName { };
 
 	template <>
-	struct LumpedRateModelWithoutPoresDGName<cadet::model::parts::AxialConvectionDispersionOperatorBaseCollocationDG>
+	struct LumpedRateModelWithoutPoresName<cadet::model::parts::AxialConvectionDispersionOperatorBaseCollocationDG>
 	{
 		static const char* identifier() CADET_NOEXCEPT { return "LUMPED_RATE_MODEL_WITHOUT_PORES_COLLOCATIONDG"; }
 	};
 
 	template <>
-	struct LumpedRateModelWithoutPoresDGName<cadet::model::parts::VariableCrossSectionConvectionDispersionOperatorBaseDG>
+	struct LumpedRateModelWithoutPoresName<cadet::model::parts::VariableCrossSectionConvectionDispersionOperatorBaseDG>
 	{
 		static const char* identifier() CADET_NOEXCEPT { return "LUMPED_RATE_MODEL_WITHOUT_PORES_DG"; }
 	};
 
 	template <>
-	struct LumpedRateModelWithoutPoresDGName<cadet::model::parts::AxialConvectionDispersionOperatorBaseFV>
+	struct LumpedRateModelWithoutPoresName<cadet::model::parts::AxialConvectionDispersionOperatorBaseFV>
 	{
 		static const char* identifier() CADET_NOEXCEPT { return "LUMPED_RATE_MODEL_WITHOUT_PORES_FV_SPARSE"; }
 	};
 
 	template <>
-	struct LumpedRateModelWithoutPoresDGName<cadet::model::parts::RadialConvectionDispersionOperatorBaseFV>
+	struct LumpedRateModelWithoutPoresName<cadet::model::parts::RadialConvectionDispersionOperatorBaseFV>
 	{
 		static const char* identifier() CADET_NOEXCEPT { return "RADIAL_LUMPED_RATE_MODEL_WITHOUT_PORES_FV_SPARSE"; }
 	};
 
 	template <>
-	struct LumpedRateModelWithoutPoresDGName<cadet::model::parts::FrustumConvectionDispersionOperatorBaseFV>
+	struct LumpedRateModelWithoutPoresName<cadet::model::parts::FrustumConvectionDispersionOperatorBaseFV>
 	{
 		static const char* identifier() CADET_NOEXCEPT { return "FRUSTUM_LUMPED_RATE_MODEL_WITHOUT_PORES_FV_SPARSE"; }
 	};
@@ -104,12 +104,12 @@ namespace cadet
 		* Methods are described in @cite Breuer2023 (DGSEM discretization), @cite Puttmann2013 @cite Puttmann2016 (forward sensitivities, AD, band compression)
 		*/
 		template <typename ConvDispOperator = parts::AxialConvectionDispersionOperatorBaseCollocationDG>
-		class LumpedRateModelWithoutPoresDG : public UnitOperationBase
+		class LumpedRateModelWithoutPores : public UnitOperationBase
 		{
 		public:
 
-			LumpedRateModelWithoutPoresDG(UnitOpIdx unitOpIdx);
-			virtual ~LumpedRateModelWithoutPoresDG() CADET_NOEXCEPT;
+			LumpedRateModelWithoutPores(UnitOpIdx unitOpIdx);
+			virtual ~LumpedRateModelWithoutPores() CADET_NOEXCEPT;
 
 			virtual unsigned int numDofs() const CADET_NOEXCEPT;
 			virtual unsigned int numPureDofs() const CADET_NOEXCEPT;
@@ -123,7 +123,7 @@ namespace cadet
 			virtual unsigned int numOutletPorts() const CADET_NOEXCEPT { return 1; }
 			virtual bool canAccumulate() const CADET_NOEXCEPT { return false; }
 
-			static const char* identifier() { return LumpedRateModelWithoutPoresDGName<ConvDispOperator>::identifier(); }
+			static const char* identifier() { return LumpedRateModelWithoutPoresName<ConvDispOperator>::identifier(); }
 			virtual const char* unitOperationName() const CADET_NOEXCEPT { return identifier(); }
 
 			virtual bool configureModelDiscretization(IParameterProvider& paramProvider, const IConfigHelper& helper);
@@ -405,8 +405,8 @@ namespace cadet
 			{
 			public:
 
-				Exporter(const Discretization& disc, const LumpedRateModelWithoutPoresDG& model, double const* data) : _disc(disc), _idx(disc), _model(model), _data(data) { }
-				Exporter(const Discretization&& disc, const LumpedRateModelWithoutPoresDG& model, double const* data) = delete;
+				Exporter(const Discretization& disc, const LumpedRateModelWithoutPores& model, double const* data) : _disc(disc), _idx(disc), _model(model), _data(data) { }
+				Exporter(const Discretization&& disc, const LumpedRateModelWithoutPores& model, double const* data) = delete;
 
 				virtual bool hasParticleFlux() const CADET_NOEXCEPT { return false; }
 				virtual bool hasParticleMobilePhase() const CADET_NOEXCEPT { return false; }
@@ -459,7 +459,7 @@ namespace cadet
 			protected:
 				const Discretization& _disc;
 				const Indexer _idx;
-				const LumpedRateModelWithoutPoresDG& _model;
+				const LumpedRateModelWithoutPores& _model;
 				double const* const _data;
 			};
 
@@ -643,4 +643,4 @@ namespace cadet
 	} // namespace model
 } // namespace cadet
 
-#endif  // LIBCADET_LUMPEDRATEMODELWITHOUTPORESDG_HPP_
+#endif  // LIBCADET_LumpedRateModelWithoutPores_HPP_

@@ -10,7 +10,7 @@
 //  is available at http://www.gnu.org/licenses/gpl.html
 // =============================================================================
 
-#include "model/LumpedRateModelWithoutPoresDG.hpp"
+#include "model/LumpedRateModelWithoutPores.hpp"
 #include "BindingModelFactory.hpp"
 #include "ParamReaderHelper.hpp"
 #include "cadet/Exceptions.hpp"
@@ -48,7 +48,7 @@ namespace cadet
 	{
 
 		template <typename ConvDispOperator>
-		LumpedRateModelWithoutPoresDG<ConvDispOperator>::LumpedRateModelWithoutPoresDG(UnitOpIdx unitOpIdx) : UnitOperationBase(unitOpIdx),
+		LumpedRateModelWithoutPores<ConvDispOperator>::LumpedRateModelWithoutPores(UnitOpIdx unitOpIdx) : UnitOperationBase(unitOpIdx),
 			_bandedSolver(false), _porosityStride(0), _analyticJac(true), _jacobianAdDirs(0), _factorizeJacobian(false), _checkJacobianPattern(true), _tempState(nullptr), _initC(0),
 			_initCs(0), _initState(0), _initStateDot(0)
 		{
@@ -58,7 +58,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		LumpedRateModelWithoutPoresDG<ConvDispOperator>::~LumpedRateModelWithoutPoresDG() CADET_NOEXCEPT
+		LumpedRateModelWithoutPores<ConvDispOperator>::~LumpedRateModelWithoutPores() CADET_NOEXCEPT
 		{
 			delete[] _tempState;
 
@@ -66,7 +66,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		unsigned int LumpedRateModelWithoutPoresDG<ConvDispOperator>::numDofs() const CADET_NOEXCEPT
+		unsigned int LumpedRateModelWithoutPores<ConvDispOperator>::numDofs() const CADET_NOEXCEPT
 		{
 			// Column bulk DOFs: nElem * nNodes * nComp mobile phase and nElem * nNodes * (sum boundStates) solid phase
 			// Inlet DOFs: nComp
@@ -74,7 +74,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		unsigned int LumpedRateModelWithoutPoresDG<ConvDispOperator>::numPureDofs() const CADET_NOEXCEPT
+		unsigned int LumpedRateModelWithoutPores<ConvDispOperator>::numPureDofs() const CADET_NOEXCEPT
 		{
 			// Column bulk DOFs: nElem * nNodes * nComp mobile phase and nElem * nNodes * (sum boundStates) solid phase
 			return _disc.nPoints * (_disc.nComp + _disc.strideBound);
@@ -82,7 +82,7 @@ namespace cadet
 
 
 		template <typename ConvDispOperator>
-		bool LumpedRateModelWithoutPoresDG<ConvDispOperator>::usesAD() const CADET_NOEXCEPT
+		bool LumpedRateModelWithoutPores<ConvDispOperator>::usesAD() const CADET_NOEXCEPT
 		{
 #ifdef CADET_CHECK_ANALYTIC_JACOBIAN
 			// We always need AD if we want to check the analytical Jacobian
@@ -94,7 +94,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		bool LumpedRateModelWithoutPoresDG<ConvDispOperator>::configureModelDiscretization(IParameterProvider& paramProvider, const IConfigHelper& helper)
+		bool LumpedRateModelWithoutPores<ConvDispOperator>::configureModelDiscretization(IParameterProvider& paramProvider, const IConfigHelper& helper)
 		{
 			const bool firstConfigCall = _tempState == nullptr; // used to not multiply allocate memory
 
@@ -363,7 +363,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		bool LumpedRateModelWithoutPoresDG<ConvDispOperator>::configure(IParameterProvider& paramProvider)
+		bool LumpedRateModelWithoutPores<ConvDispOperator>::configure(IParameterProvider& paramProvider)
 		{
 			_parameters.clear();
 
@@ -483,7 +483,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		unsigned int LumpedRateModelWithoutPoresDG<ConvDispOperator>::threadLocalMemorySize() const CADET_NOEXCEPT
+		unsigned int LumpedRateModelWithoutPores<ConvDispOperator>::threadLocalMemorySize() const CADET_NOEXCEPT
 		{
 			LinearMemorySizer lms;
 
@@ -520,7 +520,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::useAnalyticJacobian(const bool analyticJac)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::useAnalyticJacobian(const bool analyticJac)
 		{
 
 			Indexer idxr(_disc);
@@ -538,7 +538,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, const ConstSimulationState& simState, const AdJacobianParams& adJac)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, const ConstSimulationState& simState, const AdJacobianParams& adJac)
 		{
 			Indexer idxr(_disc);
 
@@ -595,14 +595,14 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::setFlowRates(active const* in, active const* out) CADET_NOEXCEPT
+		void LumpedRateModelWithoutPores<ConvDispOperator>::setFlowRates(active const* in, active const* out) CADET_NOEXCEPT
 		{
 			// An axially varying porosity is already part of the operator's area weight, see configure()
 			_convDispOp.setFlowRates(in[0], out[0], axiallyConstantTotalPorosity() ? _totalPorosity[0] : _unitPorosity);
 		}
 
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::reportSolution(ISolutionRecorder& recorder, double const* const solution) const
+		void LumpedRateModelWithoutPores<ConvDispOperator>::reportSolution(ISolutionRecorder& recorder, double const* const solution) const
 		{
 			Exporter expr(_disc, *this, solution);
 			recorder.beginUnitOperation(_unitOpIdx, *this, expr);
@@ -610,7 +610,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::reportSolutionStructure(ISolutionRecorder& recorder) const
+		void LumpedRateModelWithoutPores<ConvDispOperator>::reportSolutionStructure(ISolutionRecorder& recorder) const
 		{
 			Exporter expr(_disc, *this, nullptr);
 			recorder.unitOperationStructure(_unitOpIdx, *this, expr);
@@ -618,7 +618,7 @@ namespace cadet
 
 
 		template <typename ConvDispOperator>
-		unsigned int LumpedRateModelWithoutPoresDG<ConvDispOperator>::requiredADdirs() const CADET_NOEXCEPT
+		unsigned int LumpedRateModelWithoutPores<ConvDispOperator>::requiredADdirs() const CADET_NOEXCEPT
 		{
 			const unsigned int numDirsBinding = maxBindingAdDirs();
 #ifndef CADET_CHECK_ANALYTIC_JACOBIAN
@@ -629,7 +629,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::prepareADvectors(const AdJacobianParams& adJac) const
+		void LumpedRateModelWithoutPores<ConvDispOperator>::prepareADvectors(const AdJacobianParams& adJac) const
 		{
 			// Early out if AD Jacobian is disabled
 			if (!adJac.adY)
@@ -654,7 +654,7 @@ namespace cadet
 		 * @param [in] adDirOffset Number of AD directions used for non-Jacobian purposes (e.g., parameter sensitivities)
 		 */
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::extractJacobianFromAD(active const* const adRes, unsigned int adDirOffset)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::extractJacobianFromAD(active const* const adRes, unsigned int adDirOffset)
 		{
 			Indexer idxr(_disc);
 
@@ -680,7 +680,7 @@ namespace cadet
 		 * @param [in] adDirOffset Number of AD directions used for non-Jacobian purposes (e.g., parameter sensitivities)
 		 */
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::checkAnalyticJacobianAgainstAd(active const* const adRes, unsigned int adDirOffset)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::checkAnalyticJacobianAgainstAd(active const* const adRes, unsigned int adDirOffset)
 		{
 			Indexer idxr(_disc);
 
@@ -699,7 +699,7 @@ namespace cadet
 
 #endif
 		template <typename ConvDispOperator>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::jacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res, const AdJacobianParams& adJac, util::ThreadLocalStorage& threadLocalMem)
+		int LumpedRateModelWithoutPores<ConvDispOperator>::jacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res, const AdJacobianParams& adJac, util::ThreadLocalStorage& threadLocalMem)
 		{
 			BENCH_SCOPE(_timerResidual);
 
@@ -712,7 +712,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::residual(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res, util::ThreadLocalStorage& threadLocalMem)
+		int LumpedRateModelWithoutPores<ConvDispOperator>::residual(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res, util::ThreadLocalStorage& threadLocalMem)
 		{
 			BENCH_SCOPE(_timerResidual);
 
@@ -721,7 +721,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::residualWithJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res, const AdJacobianParams& adJac, util::ThreadLocalStorage& threadLocalMem)
+		int LumpedRateModelWithoutPores<ConvDispOperator>::residualWithJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res, const AdJacobianParams& adJac, util::ThreadLocalStorage& threadLocalMem)
 		{
 			BENCH_SCOPE(_timerResidual);
 
@@ -732,7 +732,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::residual(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res,
+		int LumpedRateModelWithoutPores<ConvDispOperator>::residual(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res,
 			const AdJacobianParams& adJac, util::ThreadLocalStorage& threadLocalMem, bool updateJacobian, bool paramSensitivity)
 		{
 			if (updateJacobian)
@@ -836,7 +836,7 @@ namespace cadet
 
 		template <typename ConvDispOperator>
 		template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::residualImpl(double t, unsigned int secIdx, StateType const* const y_, double const* const yDot_, ResidualType* const res_, util::ThreadLocalStorage& threadLocalMem)
+		int LumpedRateModelWithoutPores<ConvDispOperator>::residualImpl(double t, unsigned int secIdx, StateType const* const y_, double const* const yDot_, ResidualType* const res_, util::ThreadLocalStorage& threadLocalMem)
 		{
 			Indexer idxr(_disc);
 
@@ -892,7 +892,7 @@ namespace cadet
 
 		template <typename ConvDispOperator>
 		template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes, typename MatrixType>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::residualBindingImpl(double t, unsigned int secIdx, StateType const* const y_, double const* const yDot_, ResidualType* const res_, MatrixType& mat, util::ThreadLocalStorage& threadLocalMem)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::residualBindingImpl(double t, unsigned int secIdx, StateType const* const y_, double const* const yDot_, ResidualType* const res_, MatrixType& mat, util::ThreadLocalStorage& threadLocalMem)
 		{
 			Indexer idxr(_disc);
 
@@ -938,7 +938,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::residualSensFwdWithJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, const AdJacobianParams& adJac, util::ThreadLocalStorage& threadLocalMem)
+		int LumpedRateModelWithoutPores<ConvDispOperator>::residualSensFwdWithJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, const AdJacobianParams& adJac, util::ThreadLocalStorage& threadLocalMem)
 		{
 			BENCH_SCOPE(_timerResidualSens);
 
@@ -948,7 +948,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::residualSensFwdAdOnly(const SimulationTime& simTime, const ConstSimulationState& simState, active* const adRes, util::ThreadLocalStorage& threadLocalMem)
+		int LumpedRateModelWithoutPores<ConvDispOperator>::residualSensFwdAdOnly(const SimulationTime& simTime, const ConstSimulationState& simState, active* const adRes, util::ThreadLocalStorage& threadLocalMem)
 		{
 			BENCH_SCOPE(_timerResidualSens);
 
@@ -957,7 +957,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::residualSensFwdCombine(const SimulationTime& simTime, const ConstSimulationState& simState,
+		int LumpedRateModelWithoutPores<ConvDispOperator>::residualSensFwdCombine(const SimulationTime& simTime, const ConstSimulationState& simState,
 			const std::vector<const double*>& yS, const std::vector<const double*>& ySdot, const std::vector<double*>& resS, active const* adRes,
 			double* const tmp1, double* const tmp2, double* const tmp3)
 		{
@@ -1009,7 +1009,7 @@ namespace cadet
 		 * @param [in,out] ret Vector @f$ z @f$ which stores the result of the operation
 		 */
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::multiplyWithJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double const* yS, double alpha, double beta, double* ret)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::multiplyWithJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double const* yS, double alpha, double beta, double* ret)
 		{
 			Indexer idxr(_disc);
 
@@ -1059,7 +1059,7 @@ namespace cadet
 		 * @param [out] ret Vector @f$ z @f$ which stores the result of the operation
 		 */
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::multiplyWithDerivativeJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double const* sDot, double* ret)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::multiplyWithDerivativeJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double const* sDot, double* ret)
 		{
 			Indexer idxr(_disc);
 
@@ -1079,14 +1079,14 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::setExternalFunctions(IExternalFunction** extFuns, unsigned int size)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::setExternalFunctions(IExternalFunction** extFuns, unsigned int size)
 		{
 			if (_binding[0])
 				_binding[0]->setExternalFunctions(extFuns, size);
 		}
 
 		template <typename ConvDispOperator>
-		unsigned int LumpedRateModelWithoutPoresDG<ConvDispOperator>::localOutletComponentIndex(unsigned int port) const CADET_NOEXCEPT
+		unsigned int LumpedRateModelWithoutPores<ConvDispOperator>::localOutletComponentIndex(unsigned int port) const CADET_NOEXCEPT
 		{
 			// Inlets are duplicated so need to be accounted for
 			if (static_cast<double>(_convDispOp.forwardFlow()))
@@ -1098,25 +1098,25 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		unsigned int LumpedRateModelWithoutPoresDG<ConvDispOperator>::localInletComponentIndex(unsigned int port) const CADET_NOEXCEPT
+		unsigned int LumpedRateModelWithoutPores<ConvDispOperator>::localInletComponentIndex(unsigned int port) const CADET_NOEXCEPT
 		{
 			return 0;
 		}
 
 		template <typename ConvDispOperator>
-		unsigned int LumpedRateModelWithoutPoresDG<ConvDispOperator>::localOutletComponentStride(unsigned int port) const CADET_NOEXCEPT
+		unsigned int LumpedRateModelWithoutPores<ConvDispOperator>::localOutletComponentStride(unsigned int port) const CADET_NOEXCEPT
 		{
 			return 1;
 		}
 
 		template <typename ConvDispOperator>
-		unsigned int LumpedRateModelWithoutPoresDG<ConvDispOperator>::localInletComponentStride(unsigned int port) const CADET_NOEXCEPT
+		unsigned int LumpedRateModelWithoutPores<ConvDispOperator>::localInletComponentStride(unsigned int port) const CADET_NOEXCEPT
 		{
 			return 1;
 		}
 
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::expandErrorTol(double const* errorSpec, unsigned int errorSpecSize, double* expandOut)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::expandErrorTol(double const* errorSpec, unsigned int errorSpecSize, double* expandOut)
 		{
 			// @todo Write this function
 		}
@@ -1137,7 +1137,7 @@ namespace cadet
 		 * @return @c 0 on success, @c -1 on non-recoverable error, and @c +1 on recoverable error
 		 */
 		template <typename ConvDispOperator>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::linearSolve(double t, double alpha, double outerTol, double* const rhs, double const* const weight,
+		int LumpedRateModelWithoutPores<ConvDispOperator>::linearSolve(double t, double alpha, double outerTol, double* const rhs, double const* const weight,
 			const ConstSimulationState& simState)
 		{
 			BENCH_SCOPE(_timerLinearSolve);
@@ -1219,7 +1219,7 @@ namespace cadet
 		 * @param [in] idxr Indexer
 		 */
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::assembleDiscretizedJacobian(double alpha, const Indexer& idxr)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::assembleDiscretizedJacobian(double alpha, const Indexer& idxr)
 		{
 			// set to static jacobian entries
 			_jacDisc = _jac;
@@ -1239,7 +1239,7 @@ namespace cadet
 
 		template <typename ConvDispOperator>
 		template <typename MatrixType>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::assembleTimeDerivativeSystem(MatrixType& mat, const Indexer& idxr,
+		void LumpedRateModelWithoutPores<ConvDispOperator>::assembleTimeDerivativeSystem(MatrixType& mat, const Indexer& idxr,
 			const SimulationTime& simTime, double* const rhs, bool withFluxTimeDerivative, util::ThreadLocalStorage& threadLocalMem)
 		{
 			constexpr bool isBanded = std::is_same_v<MatrixType, linalg::FactorizableBandMatrix>;
@@ -1306,7 +1306,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::assembleDiscretizedJacobianBand(double alpha, const Indexer& idxr)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::assembleDiscretizedJacobianBand(double alpha, const Indexer& idxr)
 		{
 			// Both matrices hold the same partition, so this is a copy of the stored band
 			_jacDiscBand.copyOver(_jacBand);
@@ -1329,7 +1329,7 @@ namespace cadet
 		 */
 		template <typename ConvDispOperator>
 		template <typename RowIteratorType>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::addTimeDerivativeToJacobianNode(RowIteratorType& jac, const Indexer& idxr, double alpha, double invBeta) const
+		void LumpedRateModelWithoutPores<ConvDispOperator>::addTimeDerivativeToJacobianNode(RowIteratorType& jac, const Indexer& idxr, double alpha, double invBeta) const
 		{
 			// Mobile phase
 			for (int comp = 0; comp < static_cast<int>(_disc.nComp); ++comp, ++jac)
@@ -1362,7 +1362,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::applyInitialCondition(const SimulationState& simState) const
+		void LumpedRateModelWithoutPores<ConvDispOperator>::applyInitialCondition(const SimulationState& simState) const
 		{
 			Indexer idxr(_disc);
 
@@ -1401,7 +1401,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::readInitialCondition(IParameterProvider& paramProvider)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::readInitialCondition(IParameterProvider& paramProvider)
 		{
 			_initState.clear();
 			_initStateDot.clear();
@@ -1471,7 +1471,7 @@ namespace cadet
 		 * @todo Decrease amount of allocated memory by partially using temporary vectors (state and Schur complement)
 		 */
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::consistentInitialState(const SimulationTime& simTime, double* const vecStateY, const AdJacobianParams& adJac, double errorTol, util::ThreadLocalStorage& threadLocalMem)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::consistentInitialState(const SimulationTime& simTime, double* const vecStateY, const AdJacobianParams& adJac, double errorTol, util::ThreadLocalStorage& threadLocalMem)
 		{
 			BENCH_SCOPE(_timerConsistentInit);
 
@@ -1708,7 +1708,7 @@ namespace cadet
 		 * @param [in,out] vecStateYdot On entry, residual without taking time derivatives into account. On exit, consistent state time derivatives.
 		 */
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::consistentInitialTimeDerivative(const SimulationTime& simTime, double const* vecStateY, double* const vecStateYdot, util::ThreadLocalStorage& threadLocalMem)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::consistentInitialTimeDerivative(const SimulationTime& simTime, double const* vecStateY, double* const vecStateYdot, util::ThreadLocalStorage& threadLocalMem)
 		{
 			BENCH_SCOPE(_timerConsistentInit);
 
@@ -1781,7 +1781,7 @@ namespace cadet
 		 * @param [in] errorTol Error tolerance for algebraic equations
 		 */
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::leanConsistentInitialState(const SimulationTime& simTime, double* const vecStateY, const AdJacobianParams& adJac, double errorTol, util::ThreadLocalStorage& threadLocalMem)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::leanConsistentInitialState(const SimulationTime& simTime, double* const vecStateY, const AdJacobianParams& adJac, double errorTol, util::ThreadLocalStorage& threadLocalMem)
 		{
 		}
 
@@ -1812,7 +1812,7 @@ namespace cadet
 		 * @param [in] res On entry, residual without taking time derivatives into account. The data is overwritten during execution of the function.
 		 */
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::leanConsistentInitialTimeDerivative(double t, double const* const vecStateY, double* const vecStateYdot, double* const res, util::ThreadLocalStorage& threadLocalMem)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::leanConsistentInitialTimeDerivative(double t, double const* const vecStateY, double* const vecStateYdot, double* const res, util::ThreadLocalStorage& threadLocalMem)
 		{
 			BENCH_SCOPE(_timerConsistentInit);
 
@@ -1840,7 +1840,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::initializeSensitivityStates(const std::vector<double*>& vecSensY) const
+		void LumpedRateModelWithoutPores<ConvDispOperator>::initializeSensitivityStates(const std::vector<double*>& vecSensY) const
 		{
 			Indexer idxr(_disc);
 			for (std::size_t param = 0; param < vecSensY.size(); ++param)
@@ -1898,7 +1898,7 @@ namespace cadet
 		 * @todo Decrease amount of allocated memory by partially using temporary vectors (state and Schur complement)
 		 */
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::consistentInitialSensitivity(const SimulationTime& simTime, const ConstSimulationState& simState,
+		void LumpedRateModelWithoutPores<ConvDispOperator>::consistentInitialSensitivity(const SimulationTime& simTime, const ConstSimulationState& simState,
 			std::vector<double*>& vecSensY, std::vector<double*>& vecSensYdot, active const* const adRes, util::ThreadLocalStorage& threadLocalMem)
 		{
 			BENCH_SCOPE(_timerConsistentInit);
@@ -2057,7 +2057,7 @@ namespace cadet
 		 * @todo Decrease amount of allocated memory by partially using temporary vectors (state and Schur complement)
 		 */
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::leanConsistentInitialSensitivity(const SimulationTime& simTime, const ConstSimulationState& simState,
+		void LumpedRateModelWithoutPores<ConvDispOperator>::leanConsistentInitialSensitivity(const SimulationTime& simTime, const ConstSimulationState& simState,
 			std::vector<double*>& vecSensY, std::vector<double*>& vecSensYdot, active const* const adRes, util::ThreadLocalStorage& threadLocalMem)
 		{
 			BENCH_SCOPE(_timerConsistentInit);
@@ -2105,7 +2105,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		bool LumpedRateModelWithoutPoresDG<ConvDispOperator>::setParameter(const ParameterId& pId, double value)
+		bool LumpedRateModelWithoutPores<ConvDispOperator>::setParameter(const ParameterId& pId, double value)
 		{
 			if (_convDispOp.setParameter(pId, value))
 				return true;
@@ -2114,7 +2114,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPoresDG<ConvDispOperator>::setSensitiveParameterValue(const ParameterId& pId, double value)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::setSensitiveParameterValue(const ParameterId& pId, double value)
 		{
 			if (_convDispOp.setSensitiveParameterValue(_sensParams, pId, value))
 				return;
@@ -2123,7 +2123,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		bool LumpedRateModelWithoutPoresDG<ConvDispOperator>::setSensitiveParameter(const ParameterId& pId, unsigned int adDirection, double adValue)
+		bool LumpedRateModelWithoutPores<ConvDispOperator>::setSensitiveParameter(const ParameterId& pId, unsigned int adDirection, double adValue)
 		{
 			if (_convDispOp.setSensitiveParameter(_sensParams, pId, adDirection, adValue))
 			{
@@ -2136,7 +2136,7 @@ namespace cadet
 
 
 		template <typename ConvDispOperator>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::Exporter::writeMobilePhase(double* buffer) const
+		int LumpedRateModelWithoutPores<ConvDispOperator>::Exporter::writeMobilePhase(double* buffer) const
 		{
 			const int stride = _idx.strideColNode();
 			double const* ptr = _data + _idx.offsetC();
@@ -2150,7 +2150,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::Exporter::writeSolidPhase(double* buffer) const
+		int LumpedRateModelWithoutPores<ConvDispOperator>::Exporter::writeSolidPhase(double* buffer) const
 		{
 			const int stride = _idx.strideColNode();
 			double const* ptr = _data + _idx.offsetC() + _idx.strideColLiquid();
@@ -2164,14 +2164,14 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::Exporter::writeSolidPhase(unsigned int parType, double* buffer) const
+		int LumpedRateModelWithoutPores<ConvDispOperator>::Exporter::writeSolidPhase(unsigned int parType, double* buffer) const
 		{
 			cadet_assert(parType == 0);
 			return writeSolidPhase(buffer);
 		}
 
 		template <typename ConvDispOperator>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::Exporter::writeInlet(unsigned int port, double* buffer) const
+		int LumpedRateModelWithoutPores<ConvDispOperator>::Exporter::writeInlet(unsigned int port, double* buffer) const
 		{
 			cadet_assert(port == 0);
 			std::copy_n(_data, _disc.nComp, buffer);
@@ -2179,14 +2179,14 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::Exporter::writeInlet(double* buffer) const
+		int LumpedRateModelWithoutPores<ConvDispOperator>::Exporter::writeInlet(double* buffer) const
 		{
 			std::copy_n(_data, _disc.nComp, buffer);
 			return _disc.nComp;
 		}
 
 		template <typename ConvDispOperator>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::Exporter::writeOutlet(unsigned int port, double* buffer) const
+		int LumpedRateModelWithoutPores<ConvDispOperator>::Exporter::writeOutlet(unsigned int port, double* buffer) const
 		{
 			cadet_assert(port == 0);
 
@@ -2199,7 +2199,7 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
-		int LumpedRateModelWithoutPoresDG<ConvDispOperator>::Exporter::writeOutlet(double* buffer) const
+		int LumpedRateModelWithoutPores<ConvDispOperator>::Exporter::writeOutlet(double* buffer) const
 		{
 			if (_model._convDispOp.forwardFlow())
 				std::copy_n(&_idx.c(_data, _disc.nPoints - 1, 0), _disc.nComp, buffer);
@@ -2210,39 +2210,39 @@ namespace cadet
 		}
 
 		// Template instantiations
-		template class LumpedRateModelWithoutPoresDG<parts::AxialConvectionDispersionOperatorBaseCollocationDG>;
-		template class LumpedRateModelWithoutPoresDG<parts::VariableCrossSectionConvectionDispersionOperatorBaseDG>;
-		template class LumpedRateModelWithoutPoresDG<parts::AxialConvectionDispersionOperatorBaseFV>;
-		template class LumpedRateModelWithoutPoresDG<parts::RadialConvectionDispersionOperatorBaseFV>;
-		template class LumpedRateModelWithoutPoresDG<parts::FrustumConvectionDispersionOperatorBaseFV>;
+		template class LumpedRateModelWithoutPores<parts::AxialConvectionDispersionOperatorBaseCollocationDG>;
+		template class LumpedRateModelWithoutPores<parts::VariableCrossSectionConvectionDispersionOperatorBaseDG>;
+		template class LumpedRateModelWithoutPores<parts::AxialConvectionDispersionOperatorBaseFV>;
+		template class LumpedRateModelWithoutPores<parts::RadialConvectionDispersionOperatorBaseFV>;
+		template class LumpedRateModelWithoutPores<parts::FrustumConvectionDispersionOperatorBaseFV>;
 
 		IUnitOperation* createAxialLRMDG(UnitOpIdx uoId)
 		{
-			typedef LumpedRateModelWithoutPoresDG<parts::AxialConvectionDispersionOperatorBaseCollocationDG> AxialLRM;
+			typedef LumpedRateModelWithoutPores<parts::AxialConvectionDispersionOperatorBaseCollocationDG> AxialLRM;
 			return new AxialLRM(uoId);
 		}
 
 		IUnitOperation* createVariableCrossSectionLRMDG(UnitOpIdx uoId)
 		{
-			typedef LumpedRateModelWithoutPoresDG<parts::VariableCrossSectionConvectionDispersionOperatorBaseDG> VariableCrossSectionLRM;
+			typedef LumpedRateModelWithoutPores<parts::VariableCrossSectionConvectionDispersionOperatorBaseDG> VariableCrossSectionLRM;
 			return new VariableCrossSectionLRM(uoId);
 		}
 
 		IUnitOperation* createAxialLRMFVsparse(UnitOpIdx uoId)
 		{
-			typedef LumpedRateModelWithoutPoresDG<parts::AxialConvectionDispersionOperatorBaseFV> AxialLRMFVsparse;
+			typedef LumpedRateModelWithoutPores<parts::AxialConvectionDispersionOperatorBaseFV> AxialLRMFVsparse;
 			return new AxialLRMFVsparse(uoId);
 		}
 
 		IUnitOperation* createRadialLRMFVsparse(UnitOpIdx uoId)
 		{
-			typedef LumpedRateModelWithoutPoresDG<parts::RadialConvectionDispersionOperatorBaseFV> RadialLRMFVsparse;
+			typedef LumpedRateModelWithoutPores<parts::RadialConvectionDispersionOperatorBaseFV> RadialLRMFVsparse;
 			return new RadialLRMFVsparse(uoId);
 		}
 
 		IUnitOperation* createFrustumLRMFVsparse(UnitOpIdx uoId)
 		{
-			typedef LumpedRateModelWithoutPoresDG<parts::FrustumConvectionDispersionOperatorBaseFV> FrustumLRMFVsparse;
+			typedef LumpedRateModelWithoutPores<parts::FrustumConvectionDispersionOperatorBaseFV> FrustumLRMFVsparse;
 			return new FrustumLRMFVsparse(uoId);
 		}
 

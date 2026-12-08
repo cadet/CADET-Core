@@ -18,7 +18,7 @@
 	#include "model/GeneralRateModel2D.hpp"
 #endif
 #include "model/GeneralRateModel.hpp"
-#include "model/LumpedRateModelWithoutPoresDG.hpp"
+#include "model/LumpedRateModelWithoutPores.hpp"
 #include "model/LumpedRateModelWithPores.hpp"
 #include "CompileTimeConfig.hpp"
 #include "LoggingUtils.hpp"
@@ -432,8 +432,8 @@ namespace model
 		models[RadialCol1DCollocationFV::identifier()] = selectColumnUnitOperation;
 		models[FrustumCol1DCollocationFV::identifier()] = selectColumnUnitOperation;
 
-		typedef LumpedRateModelWithoutPoresDG<parts::VariableCrossSectionConvectionDispersionOperatorBaseDG> VarCrossSectionLRMDG;
-		typedef LumpedRateModelWithoutPoresDG<parts::AxialConvectionDispersionOperatorBaseCollocationDG> AxialLRMCOLLOCATIONDG;
+		typedef LumpedRateModelWithoutPores<parts::VariableCrossSectionConvectionDispersionOperatorBaseDG> VarCrossSectionLRMDG;
+		typedef LumpedRateModelWithoutPores<parts::AxialConvectionDispersionOperatorBaseCollocationDG> AxialLRMCOLLOCATIONDG;
 
 		models[AxialLRMCOLLOCATIONDG::identifier()] = selectColumnUnitOperation;
 		models[VarCrossSectionLRMDG::identifier()] = selectColumnUnitOperation;
