@@ -363,7 +363,12 @@ namespace column
 			// new interface for generalized 1D unit but reference file is with old unit
 			if (setupJson["model"]["unit_" + unitID]["UNIT_TYPE"] == "COLUMN_MODEL_1D" && pp.getString("UNIT_TYPE") != "COLUMN_MODEL_1D")
 			{
-				const int nParType = pp.exists("NPARTYPE") ? pp.getInt("NPARTYPE") : 1;
+				// The number of particle types is the one the setup prescribes, not the one of the
+				// reference file. Writing a particle group back creates it, so a column without
+				// particles would be handed one that contradicts its own NPARTYPE.
+				nlohmann::json& setupUnit = setupJson["model"]["unit_" + unitID];
+				const int nParType = (setupUnit.find("NPARTYPE") != setupUnit.end()) ? setupUnit["NPARTYPE"].get<int>()
+					: (pp.exists("NPARTYPE") ? pp.getInt("NPARTYPE") : 1);
 
 				pp.pushScope("discretization");
 
