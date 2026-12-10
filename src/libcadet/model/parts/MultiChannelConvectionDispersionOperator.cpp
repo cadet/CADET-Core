@@ -23,6 +23,7 @@
 #include "linalg/CompressedSparseMatrix.hpp"
 #include "model/parts/AxialConvectionDispersionKernelFV.hpp"
 #include "model/ParameterDependence.hpp"
+#include "model/reaction/ConservedMoieties.hpp"
 #include "model/exchange/LinearExchange.cpp"
 #include "model/exchange/LangumirExchange.cpp"
 
@@ -659,7 +660,7 @@ protected:
  * @brief Creates a MultiChannelConvectionDispersionOperator
  */
 MultiChannelConvectionDispersionOperator::MultiChannelConvectionDispersionOperator() : _dir(0), _gridEquidistant(true),  _stencilMemory(0),
-	_reconstrDerivatives(nullptr), _weno(nullptr), _koren(nullptr), _linearSolver(nullptr)
+	_reconstrDerivatives(nullptr), _weno(nullptr), _koren(nullptr), _linearSolver(nullptr), _conservedMoieties(nullptr)
 {
 }
 
@@ -1251,6 +1252,35 @@ void MultiChannelConvectionDispersionOperator::setSparsityPattern()
 					const unsigned int idxCur = idxColRadBlock + comp;
 					for (unsigned int comp2 = 0; comp2 < _nComp; ++comp2)
 						pattern.add(idxCur, idxColRadBlock + comp2);
+				}
+			}
+		}
+	}
+
+	// Conserved moiety rows combine all rows of their block.
+	if (_conservedMoieties && _conservedMoieties->hasRapidEquilibrium())
+	{
+		const unsigned int strideCell = _nComp * _nChannel;
+		const unsigned int maxNonZeros = std::max(lowerNonZeros, upperNonZeros);
+		for (unsigned int col = 0; col < _nCol; ++col)
+		{
+			const unsigned int firstColumn = (col > maxNonZeros) ? (col - maxNonZeros) * strideCell : 0;
+			const unsigned int lastColumn = std::min(col + maxNonZeros + 1, _nCol) * strideCell;
+
+			for (unsigned int rad = 0; rad < _nChannel; ++rad)
+			{
+				const unsigned int firstRow = col * strideCell + rad * _nComp;
+				for (unsigned int column = firstColumn; column < lastColumn; ++column)
+				{
+					bool isNonZero = false;
+					for (unsigned int comp = 0; (comp < _nComp) && !isNonZero; ++comp)
+						isNonZero = pattern.isNonZero(firstRow + comp, column);
+
+					if (!isNonZero)
+						continue;
+
+					for (unsigned int comp = 0; comp < _nComp; ++comp)
+						pattern.add(firstRow + comp, column);
 				}
 			}
 		}
