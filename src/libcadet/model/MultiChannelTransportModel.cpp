@@ -488,6 +488,15 @@ unsigned int MultiChannelTransportModel::threadLocalMemorySize() const CADET_NOE
 	// conserved moiety
 	lms.add<active>(_disc.nComp);
 	lms.add<double>(_disc.nComp);
+	lms.commit();
+	const std::size_t resImplSize = lms.bufferSize();
+
+	// Memory for consistentInitialState()
+	lms.add<double>(_nonlinearSolver->workspaceSize(_disc.nComp));
+	lms.add<double>(_disc.nComp);
+	lms.add<double>(_disc.nComp);
+	lms.addBlock(resImplSize);
+	lms.commit();
 
 	return lms.bufferSize();
 }
