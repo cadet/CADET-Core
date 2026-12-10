@@ -453,7 +453,7 @@ bool MultiChannelTransportModel::configure(IParameterProvider& paramProvider)
 	bool dynReactionConfSuccess = true;
 	
 	if (paramProvider.exists("NREAC_LIQUID"))
-		dynReactionConfSuccess = _reaction.configure("liquid", 0, _unitOpIdx, paramProvider, false) && dynReactionConfSuccess;
+		dynReactionConfSuccess = _reaction.configure("liquid", 0, _unitOpIdx, paramProvider, true) && dynReactionConfSuccess;
 
 	if (_reaction.conservedMoieties("liquid").hasRapidEquilibrium())
 		_jacInlet.resize(_disc.nComp * _disc.nComp * _disc.nChannel);
