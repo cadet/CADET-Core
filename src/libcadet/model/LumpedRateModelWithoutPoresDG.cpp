@@ -253,14 +253,16 @@ namespace cadet
 			}
 			else
 			{
-				// Reserve the wider of the two bandwidths on both sides so that the partition can be
-				// switched on flow reversal, then take the partition of forward flow.
+				// Flow reversal swaps the two bandwidths, which leaves the number of diagonals
+				// unchanged, so the Jacobian is allocated with the partition of forward flow.
+				// The factorization fills the lower band up to the upper bandwidth, so the
+				// discretized Jacobian reserves the wider of the two on both sides and takes the
+				// partition of forward flow within that allocation.
 				// Binding couples states within a node and stays inside the transport bandwidth.
 				const unsigned int lb = _convDispOp.jacobianLowerBandwidth();
 				const unsigned int ub = _convDispOp.jacobianUpperBandwidth();
 				const unsigned int halfBandwidth = std::max(lb, ub);
-				_jacBand.resize(nPureDofs, halfBandwidth, halfBandwidth);
-				_jacBand.repartition(lb, ub);
+				_jacBand.resize(nPureDofs, lb, ub);
 				_jacDiscBand.resize(nPureDofs, halfBandwidth, halfBandwidth);
 				_jacDiscBand.repartition(lb, ub);
 			}
