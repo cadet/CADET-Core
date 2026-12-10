@@ -438,6 +438,7 @@ bool MultiChannelTransportModel::configureModelDiscretization(IParameterProvider
 	exchangeConfSuccess = _exchange[0]->configureModelDiscretization(paramProvider, _disc.nComp, _disc.nChannel, _disc.nCol);
 
 	const bool transportSuccess = _convDispOp.configureModelDiscretization(paramProvider, helper, _disc.nComp, _disc.nCol, _disc.nChannel, reactionConfSuccess);
+	_convDispOp.setConservedMoieties(&_reaction.conservedMoieties("liquid"));
 
 	// Setup the memory for tempState based on state vector
 	_tempState = new double[numDofs()];
@@ -449,6 +450,11 @@ bool MultiChannelTransportModel::configure(IParameterProvider& paramProvider)
 {
 	_parameters.clear();
 
+	bool dynReactionConfSuccess = true;
+	
+	if (paramProvider.exists("NREAC_LIQUID"))
+		dynReactionConfSuccess = _reaction.configure("liquid", 0, _unitOpIdx, paramProvider, false) && dynReactionConfSuccess;
+
 	const bool transportSuccess = _convDispOp.configure(_unitOpIdx, paramProvider, _parameters);
 
 	// Add parameters to map
@@ -457,13 +463,6 @@ bool MultiChannelTransportModel::configure(IParameterProvider& paramProvider)
 	registerParam1DArray(_parameters, _initC, [=, this](bool multi, unsigned int comp) { return makeParamId(hashString("INIT_C"), _unitOpIdx, comp, ParTypeIndep, BoundStateIndep, ReactionIndep, SectionIndep); });
 	if (_disc.nChannel > 1)
 		registerParam2DArray(_parameters, _initC, [=, this](bool multi, unsigned int rad, unsigned int comp) { return makeParamId(hashString("INIT_C"), _unitOpIdx, comp, ParTypeIndep, BoundStateIndep, rad, SectionIndep); }, _disc.nComp);
-
-	// Reconfigure reaction model
-	bool dynReactionConfSuccess = true;
-	
-	if (paramProvider.exists("NREAC_LIQUID"))
-		dynReactionConfSuccess = _reaction.configure("liquid", 0, _unitOpIdx, paramProvider, false) && dynReactionConfSuccess;
-
 
 	// Reconfigure exchange model
 	bool exchangeConfSuccess = true;

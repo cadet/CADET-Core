@@ -42,6 +42,8 @@ class IModel;
 namespace model
 {
 
+class ConservedMoieties;
+
 namespace parts
 {
 
@@ -73,6 +75,7 @@ public:
 	bool configure(UnitOpIdx unitOpIdx, IParameterProvider& paramProvider, std::unordered_map<ParameterId, active*>& parameters);
 	void checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const;
 	bool notifyDiscontinuousSectionTransition(double t, unsigned int secIdx);
+	void setConservedMoieties(const ConservedMoieties* conservedMoieties) CADET_NOEXCEPT { _conservedMoieties = conservedMoieties; }
 
 	linalg::BandedSparseRowIterator getJacRowIterator(const int rowIdx) { return  _jacC.row(rowIdx); }
 
@@ -153,6 +156,7 @@ protected:
 	unsigned int _nCol; //!< Number of axial cells
 	unsigned int _nChannel; //!< Number of channels
 	bool _hasDynamicReactions; //!< Determines whether the model has dynamic reactions (only relevant for sparsity pattern)
+	const ConservedMoieties* _conservedMoieties; //!< Conserved moieties of the bulk liquid reactions (owned by the unit operation)
 
 	active _colLength; //!< Column length \f$ L \f$
 	std::vector<active> _crossSections; //!< Cross section area of each compartment
