@@ -170,8 +170,24 @@ void ColumnModel2D::assembleDiscretizedGlobalJacobian(double alpha, Indexer idxr
 	// set to static (per section) jacobian
 	_globalJacDisc = _globalJac;
 
-	// add time derivative to bulk jacobian
-	_convDispOp.addTimeDerivativeToJacobian(alpha, _globalJacDisc);
+	// adds time derivative bulk jacobian rows in conserved moiety form
+	const auto& cm = _reaction.conservedMoieties("liquid");
+	if (cm.hasRapidEquilibrium())
+	{
+		const Eigen::MatrixXd& L = cm.conservedMoietyMatrix();
+
+		for (unsigned int point = 0; point < _disc.nBulkPoints; ++point)
+		{
+			const int pointOffset = point * idxr.strideColRadialNode();
+			for (unsigned int moiety = 0; moiety < cm.numMoieties(); ++moiety)
+			{
+				for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+					_globalJacDisc.coeffRef(pointOffset + moiety, pointOffset + comp) += alpha * L(moiety, comp);
+			}
+		}
+	}
+	else // add time derivative to bulk jacobian
+		_convDispOp.addTimeDerivativeToJacobian(alpha, _globalJacDisc);
 
 	// Add time derivatives to particles
 	for (unsigned int parType = 0; parType < _disc.nParType; parType++)
