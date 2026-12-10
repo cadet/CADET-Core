@@ -171,21 +171,8 @@ void ColumnModel2D::assembleDiscretizedGlobalJacobian(double alpha, Indexer idxr
 	_globalJacDisc = _globalJac;
 
 	// adds time derivative bulk jacobian rows in conserved moiety form
-	const auto& cm = _reaction.conservedMoieties("liquid");
-	if (cm.hasRapidEquilibrium())
-	{
-		const Eigen::MatrixXd& L = cm.conservedMoietyMatrix();
-
-		for (unsigned int point = 0; point < _disc.nBulkPoints; ++point)
-		{
-			const int pointOffset = point * idxr.strideColRadialNode();
-			for (unsigned int moiety = 0; moiety < cm.numMoieties(); ++moiety)
-			{
-				for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
-					_globalJacDisc.coeffRef(pointOffset + moiety, pointOffset + comp) += alpha * L(moiety, comp);
-			}
-		}
-	}
+	if (_reaction.conservedMoieties("liquid").hasRapidEquilibrium())
+		addBulkConservedMoietyTimeDerivative(alpha, _globalJacDisc);
 	else // add time derivative to bulk jacobian
 		_convDispOp.addTimeDerivativeToJacobian(alpha, _globalJacDisc);
 
@@ -201,6 +188,32 @@ void ColumnModel2D::assembleDiscretizedGlobalJacobian(double alpha, Indexer idxr
 				// Time derivative for mobile and solid phase equations (advances jac accordingly)
 				addTimeDerivativeToJacobianParticleShell(jac, idxr, alpha, parType);
 			}
+		}
+	}
+}
+
+/**
+ * @brief Adds the time derivative Jacobian of the bulk rows in conserved moiety form
+ * @details With rapid-equilibrium reactions in the bulk liquid, the moiety rows of a bulk point
+ *          read @f$ L \dot{c} @f$, so @f$ \alpha L @f$ is added to them. The equilibrium rows are
+ *          algebraic and receive nothing.
+ * @param [in] alpha Factor in front of @f$ \frac{\partial F}{\partial \dot{y}} @f$
+ * @param [in,out] mat Jacobian without inlet DOFs, whose pattern holds the conserved moiety blocks
+ */
+void ColumnModel2D::addBulkConservedMoietyTimeDerivative(double alpha, Eigen::SparseMatrix<double, Eigen::RowMajor>& mat) const
+{
+	Indexer idxr(_disc);
+	const auto& cm = _reaction.conservedMoieties("liquid");
+	const Eigen::MatrixXd& L = cm.conservedMoietyMatrix();
+
+	for (unsigned int point = 0; point < _disc.nBulkPoints; ++point)
+	{
+		const int pointOffset = point * idxr.strideColRadialNode();
+
+		for (unsigned int moiety = 0; moiety < cm.numMoieties(); ++moiety)
+		{
+			for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+				mat.coeffRef(pointOffset + moiety, pointOffset + comp) += alpha * L(moiety, comp);
 		}
 	}
 }
