@@ -155,7 +155,6 @@ protected:
 	unsigned int _nCol; //!< Number of axial cells
 	unsigned int _nChannel; //!< Number of channels
 	bool _hasDynamicReactions; //!< Determines whether the model has dynamic reactions (only relevant for sparsity pattern)
-	const ConservedMoieties* _conservedMoieties; //!< Conserved moieties of the bulk liquid reactions (owned by the unit operation)
 
 	active _colLength; //!< Column length \f$ L \f$
 	std::vector<active> _crossSections; //!< Cross section area of each compartment
@@ -183,6 +182,8 @@ protected:
 
 	linalg::CompressedSparseMatrix _jacC; //!< Jacobian
 	LinearSolver* _linearSolver; //!< Solves linear system with time discretized Jacobian
+
+	const ConservedMoieties* _conservedMoieties; //!< Conserved moieties of the bulk liquid reactions (owned by the unit operation)
 };
 
 } // namespace parts
