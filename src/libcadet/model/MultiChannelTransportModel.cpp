@@ -498,6 +498,12 @@ unsigned int MultiChannelTransportModel::threadLocalMemorySize() const CADET_NOE
 	lms.addBlock(resImplSize);
 	lms.commit();
 
+	// Memory for consistentInitialSensitivity()
+	lms.add<double>(_disc.nComp); // rhs
+	lms.add<double>(_disc.nComp); // scaleFactors
+	lms.addBlock(resImplSize);
+	lms.commit();
+
 	return lms.bufferSize();
 }
 

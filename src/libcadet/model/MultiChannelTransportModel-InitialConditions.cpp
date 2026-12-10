@@ -628,6 +628,11 @@ void MultiChannelTransportModel::consistentInitialSensitivity(const SimulationTi
 
 	Indexer idxr(_disc);
 
+	const auto& cm = _reaction.conservedMoieties("liquid");
+	linalg::DenseMatrix jacobianMatrix;
+	if (cm.hasRapidEquilibrium())
+		jacobianMatrix.resize(_disc.nComp, _disc.nComp);
+
 	for (std::size_t param = 0; param < vecSensY.size(); ++param)
 	{
 		double* const sensY = vecSensY[param];
@@ -638,6 +643,58 @@ void MultiChannelTransportModel::consistentInitialSensitivity(const SimulationTi
 			sensYdot[i] = -adRes[i].getADValue(param);
 
 		// Step 1: Solve algebraic equations
+
+		// Project the bulk sensitivities onto the linearized rapid-equilibrium reactions: keep the conserved moieties L s
+		// of each block and solve dg / dc * s = -dg / dp
+		if (cm.hasRapidEquilibrium())
+		{
+			const Eigen::MatrixXd& L = cm.conservedMoietyMatrix();
+			const unsigned int nMoieties = cm.numMoieties();
+			const unsigned int nEq = cm.numEquilibriumReactions();
+
+			LinearBufferAllocator tlmAlloc = threadLocalMem.get();
+			BufferedArray<double> rhsBuffer = tlmAlloc.array<double>(_disc.nComp);
+			BufferedArray<double> scaleBuffer = tlmAlloc.array<double>(_disc.nComp);
+			double* const rhs = static_cast<double*>(rhsBuffer);
+			double* const scaleFactors = static_cast<double*>(scaleBuffer);
+
+			for (unsigned int colCell = 0; colCell < _disc.nCol * _disc.nChannel; ++colCell)
+			{
+				const unsigned int offset = idxr.offsetC() + colCell * idxr.strideChannelCell();
+				const unsigned int axialCell = colCell / _disc.nChannel;
+				const unsigned int channelCell = colCell % _disc.nChannel;
+				const double z = (0.5 + static_cast<double>(axialCell)) / static_cast<double>(_disc.nCol);
+				const ColumnPosition colPos{z, static_cast<double>(channelCell), 0.0};
+
+				// Upper part: conserved moieties, lower part: linearized equilibrium equations
+				jacobianMatrix.setAll(0.0);
+				for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
+				{
+					for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+						jacobianMatrix.native(moiety, comp) = L(moiety, comp);
+				}
+
+				unsigned int eqIdx = 0;
+				for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+				{
+					if (reaction)
+						reaction->analyticEquilibriumJacobian(simTime.t, simTime.secIdx, colPos, _disc.nComp, simState.vecStateY + offset, eqIdx, nMoieties, jacobianMatrix.row(nMoieties), tlmAlloc.manageRemainingMemory());
+				}
+				cadet_assert(eqIdx == nEq);
+
+				// The equilibrium rows of the (transformed) residual hold dg / dp
+				cm.applyToVector(rhs, sensY + offset, _disc.nComp);
+				for (unsigned int eq = 0; eq < nEq; ++eq)
+					rhs[nMoieties + eq] = -adRes[offset + nMoieties + eq].getADValue(param);
+
+				jacobianMatrix.rowScaleFactors(scaleFactors);
+				jacobianMatrix.scaleRows(scaleFactors);
+				if (!jacobianMatrix.factorize() || !jacobianMatrix.solve(scaleFactors, rhs))
+					LOG(Error) << "Consistent liquid equilibrium sensitivity initialization failed at bulk cell " << colCell;
+
+				std::copy_n(rhs, _disc.nComp, sensY + offset);
+			}
+		}
 
 		// Step 2: Compute the correct time derivative of the state vector
 
@@ -650,6 +707,7 @@ void MultiChannelTransportModel::consistentInitialSensitivity(const SimulationTi
 
 		// Handle bulk block
 		_convDispOp.solveTimeDerivativeSystem(simTime, sensYdot + idxr.offsetC());
+		solveBulkTimeDerivativeSystem(simTime, simState.vecStateY, sensYdot, threadLocalMem);
 	}
 }
 
@@ -702,6 +760,9 @@ void MultiChannelTransportModel::consistentInitialSensitivity(const SimulationTi
 void MultiChannelTransportModel::leanConsistentInitialSensitivity(const SimulationTime& simTime, const ConstSimulationState& simState,
 	std::vector<double*>& vecSensY, std::vector<double*>& vecSensYdot, active const* const adRes, util::ThreadLocalStorage& threadLocalMem)
 {
+	if (_reaction.conservedMoieties("liquid").hasRapidEquilibrium())
+		throw InvalidParameterException("MultiChannelTransportModel lean consistent sensitivity initialization: reactions in rapid equilibrium are not supported yet");
+
 	BENCH_SCOPE(_timerConsistentInit);
 
 	Indexer idxr(_disc);
