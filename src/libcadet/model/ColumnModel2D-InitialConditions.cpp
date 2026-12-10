@@ -728,6 +728,78 @@ void ColumnModel2D::consistentInitialBulkTimeDerivative(const SimulationTime& si
 }
 
 /**
+ * @brief Projects the bulk initial sensitivities onto the linearized rapid-equilibrium reactions
+ * @details Keeps the conserved moieties @f$ L s @f$ of the initial sensitivity and solves the linearized
+ *          equilibrium equations @f$ \frac{\partial g}{\partial c} s = -\frac{\partial g}{\partial p} @f$
+ *          for the bulk sensitivities at every bulk point. Nothing is done without rapid-equilibrium reactions.
+ * @param [in] simTime Simulation time information (time point, section index, pre-factor of time derivatives)
+ * @param [in] vecStateY Consistently initialized state vector
+ * @param [in,out] vecSensY Sensitivity state vector of parameter @p param
+ * @param [in] adRes Residual vector of AD datatypes with parameter sensitivities
+ * @param [in] param Index of the parameter (AD direction) of the sensitivity
+ * @param [in] threadLocalMem Thread local memory
+ */
+void ColumnModel2D::consistentInitialBulkLiquidEquilibriumSensitivity(const SimulationTime& simTime, double const* vecStateY, double* const vecSensY, active const* adRes, unsigned int param, util::ThreadLocalStorage& threadLocalMem)
+{
+	const auto& cm = _reaction.conservedMoieties("liquid");
+	if (!cm.hasRapidEquilibrium())
+		return;
+
+	Indexer idxr(_disc);
+	const Eigen::MatrixXd& L = cm.conservedMoietyMatrix();
+	const unsigned int nMoieties = cm.numMoieties();
+	const unsigned int nEq = cm.numEquilibriumReactions();
+	const unsigned int probSize = _disc.nComp;
+
+	LinearBufferAllocator tlmAlloc = threadLocalMem.get();
+	BufferedArray<double> matrixBuffer = tlmAlloc.array<double>(probSize * probSize);
+	BufferedArray<double> rhsBuffer = tlmAlloc.array<double>(probSize);
+	BufferedArray<double> scaleBuffer = tlmAlloc.array<double>(probSize);
+	BufferedArray<lapackInt_t> pivotBuffer = tlmAlloc.array<lapackInt_t>(probSize);
+	double* const rhs = static_cast<double*>(rhsBuffer);
+	double* const scaleFactors = static_cast<double*>(scaleBuffer);
+	linalg::DenseMatrixView jacobianMatrix(static_cast<double*>(matrixBuffer), static_cast<lapackInt_t*>(pivotBuffer), probSize, probSize);
+
+	for (unsigned int point = 0; point < _disc.nBulkPoints; ++point)
+	{
+		const int pointOffset = idxr.offsetC() + point * idxr.strideColRadialNode();
+		const ColumnPosition colPos{ _convDispOp.relativeAxialCoordinate(point / _disc.radNPoints), _convDispOp.relativeRadialCoordinate(point % _disc.radNPoints), 0.0 };
+
+		// Upper part: conserved moieties, lower part: linearized equilibrium equations
+		jacobianMatrix.setAll(0.0);
+		for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
+		{
+			for (unsigned int comp = 0; comp < probSize; ++comp)
+				jacobianMatrix.native(moiety, comp) = L(moiety, comp);
+		}
+
+		unsigned int eqIdx = 0;
+		for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+		{
+			if (!reaction)
+				continue;
+
+			reaction->analyticEquilibriumJacobian(simTime.t, simTime.secIdx, colPos, probSize, vecStateY + pointOffset, eqIdx, nMoieties, jacobianMatrix.row(nMoieties), tlmAlloc.manageRemainingMemory());
+		}
+
+		cadet_assert(eqIdx == nEq);
+
+		// The moieties of the initial sensitivity are kept, the equilibrium rows of the (transformed)
+		// residual hold dg / dp
+		cm.applyToVector(rhs, vecSensY + pointOffset, probSize);
+		for (unsigned int eq = 0; eq < nEq; ++eq)
+			rhs[nMoieties + eq] = -adRes[pointOffset + nMoieties + eq].getADValue(param);
+
+		jacobianMatrix.rowScaleFactors(scaleFactors);
+		jacobianMatrix.scaleRows(scaleFactors);
+		jacobianMatrix.factorize();
+		jacobianMatrix.solve(scaleFactors, rhs);
+
+		std::copy_n(rhs, probSize, vecSensY + pointOffset);
+	}
+}
+
+/**
  * @brief Computes consistent initial values (state variables without their time derivatives)
  * @details Given the DAE \f[ F(t, y, \dot{y}) = 0, \f] the initial values \f$ y_0 \f$ and \f$ \dot{y}_0 \f$ have
  *          to be consistent. This functions updates the initial state \f$ y_0 \f$ and overwrites the time
@@ -1410,7 +1482,10 @@ void ColumnModel2D::consistentInitialSensitivity(const SimulationTime& simTime, 
 
 		// Step 1: Solve algebraic equations
 
-		// Step 1a: Compute quasi-stationary binding model state
+		// Step 1a: Project bulk sensitivities onto the linearized rapid-equilibrium reactions
+		consistentInitialBulkLiquidEquilibriumSensitivity(simTime, simState.vecStateY, sensY, adRes, static_cast<unsigned int>(param), threadLocalMem);
+
+		// Step 1b: Compute quasi-stationary binding model state
 		for (unsigned int parType = 0; parType < _disc.nParType; ++parType)
 		{
 			if (!_binding[parType]->hasQuasiStationaryReactions())
@@ -1494,7 +1569,7 @@ void ColumnModel2D::consistentInitialSensitivity(const SimulationTime& simTime, 
 
 		// Assemble bulk block
 		std::fill_n(_globalJacDisc.valuePtr(), _globalJacDisc.nonZeros(), 0.0);
-		_convDispOp.addTimeDerivativeToJacobian(1.0, _globalJacDisc);
+		consistentInitialBulkTimeDerivative(simTime, simState.vecStateY, sensYdot, threadLocalMem);
 
 		// Process the particle blocks
 #ifdef CADET_PARALLELIZE
@@ -1613,6 +1688,11 @@ void ColumnModel2D::leanConsistentInitialSensitivity(const SimulationTime& simTi
 	BENCH_SCOPE(_timerConsistentInit);
 
 	Indexer idxr(_disc);
+
+	// Same as in consistentInitialSensitivity(), except that the bulk block below is treated as
+	// identity, which does not hold for the conserved moiety and equilibrium rows
+	if (_reaction.conservedMoieties("liquid").hasRapidEquilibrium())
+		throw InvalidParameterException("ColumnModel2D lean consistent sensitivity initialization: reactions in rapid equilibrium are not supported yet");
 
 	for (std::size_t param = 0; param < vecSensY.size(); ++param)
 	{
