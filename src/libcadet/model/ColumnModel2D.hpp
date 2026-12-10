@@ -267,6 +267,8 @@ protected:
 	template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes>
 	int residualFlux(double t, unsigned int secIdx, StateType const* y, double const* yDot, ResidualType* res);
 
+	template <typename StateType, typename ResidualType, bool wantJac, bool wantRes>
+	void residualBulkConservedMoieties(double t, unsigned int secIdx, StateType const* yBase, ResidualType* resBase, util::ThreadLocalStorage& threadLocalMem);
 
 	void extractJacobianFromAD(active const* const adRes, unsigned int adDirOffset);
 
