@@ -455,6 +455,9 @@ bool MultiChannelTransportModel::configure(IParameterProvider& paramProvider)
 	if (paramProvider.exists("NREAC_LIQUID"))
 		dynReactionConfSuccess = _reaction.configure("liquid", 0, _unitOpIdx, paramProvider, false) && dynReactionConfSuccess;
 
+	if (_reaction.conservedMoieties("liquid").hasRapidEquilibrium())
+		_jacInlet.resize(_disc.nComp * _disc.nComp * _disc.nChannel);
+
 	const bool transportSuccess = _convDispOp.configure(_unitOpIdx, paramProvider, _parameters);
 
 	// Add parameters to map
@@ -482,6 +485,9 @@ unsigned int MultiChannelTransportModel::threadLocalMemorySize() const CADET_NOE
 		if (_reaction.getDynReactionVector("liquid")[i] && _reaction.getDynReactionVector("liquid")[i]->requiresWorkspace())
 			lms.fitBlock(_reaction.getDynReactionVector("liquid")[i]->workspaceSize(_disc.nComp, 0, nullptr));
 	}
+	// conserved moiety
+	lms.add<active>(_disc.nComp);
+	lms.add<double>(_disc.nComp);
 
 	return lms.bufferSize();
 }
@@ -530,6 +536,28 @@ void MultiChannelTransportModel::updateInletJacobian() CADET_NOEXCEPT
 
 	// Setup the matrix connecting inlet DOFs to first column cells
 	_jacInlet.clear();
+
+	// With conserved moieties, the inlet enters the moiety rows of the first (forward flow) or last (backward flow) cell
+	const auto& cm = _reaction.conservedMoieties("liquid");
+	if (cm.hasRapidEquilibrium())
+	{
+		const Eigen::MatrixXd& L = cm.conservedMoietyMatrix();
+		for (unsigned int rad = 0; rad < _disc.nChannel; ++rad)
+		{
+			const double f = _convDispOp.inletFactor(_curSecIdx, rad);
+			const unsigned int offset = (_convDispOp.currentVelocity(rad) >= 0.0) ? 0 : (_disc.nCol - 1) * idxr.strideColAxialCell();
+
+			for (unsigned int moiety = 0; moiety < cm.numMoieties(); ++moiety)
+			{
+				for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+				{
+					if (L(moiety, comp) != 0.0)
+						_jacInlet.addElement(offset + moiety * idxr.strideColComp() + rad * idxr.strideChannelCell(), comp, L(moiety, comp) * f);
+				}
+			}
+		}
+		return;
+	}
 
 	for (unsigned int rad = 0; rad < _disc.nChannel; ++rad)
 	{
@@ -797,6 +825,78 @@ int MultiChannelTransportModel::residualImpl(double t, unsigned int secIdx, Stat
 					_reaction.getDynReactionVector("liquid")[i]->analyticJacobianAdd(t, secIdx, colPos, _disc.nComp, reinterpret_cast<double const*>(yC), -1.0, _convDispOp.jacobian().row(colCell * idxr.strideChannelCell()), tlmAlloc);
 				}
 			}
+		}
+	}
+
+	// Transform the bulk rows of each block to conserved moieties and equilibrium equations
+	const auto& cm = _reaction.conservedMoieties("liquid");
+	if (!cm.hasRapidEquilibrium())
+		return 0;
+
+	const unsigned int nMoieties = cm.numMoieties();
+	const unsigned int nEq = cm.numEquilibriumReactions();
+	const Eigen::MatrixXd& L = cm.conservedMoietyMatrix();
+	BufferedArray<ResidualType> oldRes = tlmAlloc.array<ResidualType>(_disc.nComp);
+	BufferedArray<double> oldJac = tlmAlloc.array<double>(_disc.nComp);
+	linalg::CompressedSparseMatrix& jac = _convDispOp.jacobian();
+
+	for (unsigned int colCell = 0; colCell < _disc.nCol * _disc.nChannel; ++colCell)
+	{
+		const unsigned int axialCell = colCell / _disc.nChannel;
+		const unsigned int channelCell = colCell % _disc.nChannel;
+		const double z = (0.5 + static_cast<double>(axialCell)) / static_cast<double>(_disc.nCol);
+		const ColumnPosition colPos{z, static_cast<double>(channelCell), 0.0};
+
+		// The Jacobian does not contain the inlet DOFs, whereas the state vector does
+		const unsigned int jacOffset = colCell * idxr.strideChannelCell();
+		StateType const* const yCell = y + idxr.offsetC() + jacOffset;
+		ResidualType* const resCell = res + idxr.offsetC() + jacOffset;
+
+		std::copy_n(resCell, _disc.nComp, static_cast<ResidualType*>(oldRes));
+		cm.applyToVector(resCell, static_cast<ResidualType*>(oldRes), _disc.nComp);
+
+		ResidualType* const eqRes = resCell + nMoieties;
+		std::fill_n(eqRes, nEq, 0.0);
+
+		unsigned int eqIdx = 0;
+		for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+		{
+			if (reaction)
+				reaction->residualEquilibriumFlux(t, secIdx, colPos, _disc.nComp, yCell, eqRes, eqIdx, tlmAlloc.manageRemainingMemory());
+		}
+		cadet_assert(eqIdx == nEq);
+
+		if (wantJac)
+		{
+			// All rows of a block share their columns (see setSparsityPattern()), so the rows are combined entry by entry
+			const linalg::sparse_int_t nnz = jac.numNonZerosInRow(jacOffset);
+			for (unsigned int comp = 1; comp < _disc.nComp; ++comp)
+				cadet_assert(jac.numNonZerosInRow(jacOffset + comp) == nnz);
+
+			for (linalg::sparse_int_t entry = 0; entry < nnz; ++entry)
+			{
+				for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+					oldJac[comp] = jac.valuesOfRow(jacOffset + comp)[entry];
+
+				for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
+				{
+					double& value = jac.valuesOfRow(jacOffset + moiety)[entry];
+					value = 0.0;
+					for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+						value += L(moiety, comp) * oldJac[comp];
+				}
+
+				for (unsigned int eq = 0; eq < nEq; ++eq)
+					jac.valuesOfRow(jacOffset + nMoieties + eq)[entry] = 0.0;
+			}
+
+			unsigned int eqJacIdx = 0;
+			for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+			{
+				if (reaction)
+					reaction->analyticEquilibriumJacobian(t, secIdx, colPos, _disc.nComp, reinterpret_cast<double const*>(yCell), eqJacIdx, nMoieties, jac.row(jacOffset + nMoieties), tlmAlloc.manageRemainingMemory());
+			}
+			cadet_assert(eqJacIdx == nEq);
 		}
 	}
 
