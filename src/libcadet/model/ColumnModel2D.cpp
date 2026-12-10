@@ -722,15 +722,33 @@ bool ColumnModel2D::configure(IParameterProvider& paramProvider)
 		hasBulkReaction = true;
 
 	setJacobianPattern(_globalJac, 0, hasBulkReaction);
+	
+	// Size the buffer of in-place conserved moiety transformation of the Jacobian
+	const auto& cm = _reaction.conservedMoieties("liquid");
+	if (cm.hasRapidEquilibrium())
+	{
+		Indexer idxr(_disc);
+		std::size_t maxEntries = 0;
+
+		for (unsigned int point = 0; point < _disc.nBulkPoints; ++point)
+		{
+			const int pointOffset = point * idxr.strideColRadialNode();
+			maxEntries = std::max(maxEntries, cm.matrixBufferSize(_globalJac, _disc.nComp, pointOffset, 0, _globalJac.cols()));
+		}
+
+		_cMJacobianEntries.resize(maxEntries);
+	}
+
 	_globalJacDisc = _globalJac;
 
-	// the solver repetitively solves the linear system with a static pattern of the jacobian (set above). 
+	// the solver repetitively solves the linear system with a static pattern of the jacobian (set above).
 	// The goal of analyzePattern() is to reorder the nonzero elements of the matrix, such that the factorization step creates less fill-in
 	_linearSolver->analyzePattern(_globalJacDisc, 0, static_cast<int>(_globalJacDisc.rows()));
 
 
 	return transportSuccess && particleConfSuccess && dynReactionConfSuccess;
 }
+
 
 
 unsigned int ColumnModel2D::threadLocalMemorySize() const CADET_NOEXCEPT
