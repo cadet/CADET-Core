@@ -713,7 +713,7 @@ bool ColumnModel2D::configure(IParameterProvider& paramProvider)
 	bool dynReactionConfSuccess = true;
 	// Reconfigure reaction model
 	if (paramProvider.exists("NREAC_LIQUID"))
-		dynReactionConfSuccess = _reaction.configure("liquid", 0, _unitOpIdx, paramProvider, false) && dynReactionConfSuccess;
+		dynReactionConfSuccess = _reaction.configure("liquid", 0, _unitOpIdx, paramProvider, true) && dynReactionConfSuccess;
 
 
 	// jaobian pattern set after binding and particle surface diffusion are configured
