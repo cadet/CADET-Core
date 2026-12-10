@@ -1652,6 +1652,17 @@ void ColumnModel2D::multiplyWithDerivativeJacobian(const SimulationTime& simTime
 		}
 	} CADET_PARFOR_END;
 
+	// With rapid-equilibrium reactions, the moiety rows of a bulk point read L * cDot and the equilibrium rows are algebraic
+	const auto& cm = _reaction.conservedMoieties("liquid");
+	if (cm.hasRapidEquilibrium())
+	{
+		for (unsigned int point = 0; point < _disc.nBulkPoints; ++point)
+		{
+			const int pointOffset = idxr.offsetC() + point * idxr.strideColRadialNode();
+			cm.applyToDerivativeVector(ret + pointOffset, sDot + pointOffset, _disc.nComp);
+		}
+	}
+
 	// Handle inlet DOFs (all algebraic)
 	std::fill_n(ret, _disc.nComp, 0.0);
 }
