@@ -208,6 +208,10 @@ protected:
 	{
 		Indexer idxr(_disc);
 
+		// The operator writes only the entries that connect a component to itself, so entries that
+		// another component has written, such as the conserved moiety rows, would survive here
+		_jacInlet.setZero();
+
 		// inlet and bulk jacobian
 		_convDispOp.assembleConvDispJacobian(_globalJac, _jacInlet, true, 0);
 

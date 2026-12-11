@@ -1328,3 +1328,53 @@ TEST_CASE("2D column liquid equilibrium MAL initial concentration sensitivity", 
 		}
 	}
 }
+
+TEST_CASE("2D column liquid equilibrium MAL repeated analytic Jacobian", "[Column_2D],[MassActionLaw],[ReactionModel],[Jacobian],[CI],[ConservedMoieties]")
+{
+	for (int withParticles = 0; withParticles < 2; ++withParticles)
+	{
+		SECTION(withParticles ? "With particles" : "Without particles")
+		{
+			cadet::JsonParameterProvider jpp = create2DColumnWithBulkLiquidEquilibrium(withParticles);
+			cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+			REQUIRE(nullptr != mb);
+			cadet::ad::setDirections(cadet::ad::getMaxDirections());
+			cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
+			std::vector<cadet::active> adRates(flowRates2D.begin(), flowRates2D.end());
+			unit->setFlowRates(adRates.data(), adRates.data());
+
+			const unsigned int nDofs = unit->numDofs();
+			std::vector<double> y(nDofs, 0.0);
+			cadet::test::util::populate(y.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, nDofs);
+
+			cadet::util::ThreadLocalStorage tls;
+			tls.resize(unit->threadLocalMemorySize());
+			const cadet::SimulationTime simTime{0.0, 0u};
+			const cadet::ConstSimulationState simState{y.data(), nullptr};
+			const cadet::AdJacobianParams noAdParams{nullptr, nullptr, 0u};
+			unit->notifyDiscontinuousSectionTransition(0.0, 0u, simState, noAdParams);
+
+			// The inlet DOFs reach the first bulk points through the inlet Jacobian block
+			std::vector<double> dir(nDofs, 0.0);
+			const unsigned int inletDofs = unit->numComponents() * unit->numInletPorts();
+			cadet::test::util::populate(dir.data(), [](unsigned int idx) { return std::cos(idx * 0.17) + 1.5; }, inletDofs);
+
+			std::vector<double> firstJacDir(nDofs, 0.0);
+			std::vector<double> secondJacDir(nDofs, 0.0);
+			std::vector<double> res(nDofs, 0.0);
+
+			unit->residualWithJacobian(simTime, simState, res.data(), noAdParams, tls);
+			unit->multiplyWithJacobian(simTime, simState, dir.data(), 1.0, 0.0, firstJacDir.data());
+
+			// The Jacobian at a given state does not depend on how often it has been computed
+			unit->residualWithJacobian(simTime, simState, res.data(), noAdParams, tls);
+			unit->multiplyWithJacobian(simTime, simState, dir.data(), 1.0, 0.0, secondJacDir.data());
+
+			for (unsigned int dof = 0; dof < nDofs; ++dof)
+				CHECK(secondJacDir[dof] == cadet::test::makeApprox(firstJacDir[dof], 1e-14, 1e-14));
+
+			mb->destroyUnitOperation(unit);
+			destroyModelBuilder(mb);
+		}
+	}
+}
