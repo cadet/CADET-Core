@@ -208,6 +208,9 @@ protected:
 	{
 		Indexer idxr(_disc);
 
+		// needed for reactions which couple component entries, the convDispOp only overwrites the transport part
+		_jacInlet.setZero();
+
 		// inlet and bulk jacobian
 		_convDispOp.assembleConvDispJacobian(_globalJac, _jacInlet, true, 0);
 
