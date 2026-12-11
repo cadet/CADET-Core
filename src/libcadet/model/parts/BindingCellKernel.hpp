@@ -419,10 +419,28 @@ namespace cell
 			jac[0] += alpha;
 		}
 	}
-	// Adds L * Jacobian @f$  L \frac{\partial F}{\partial \dot{y}} @f$ to particle liquid rows of system Jacobian
-	template <typename rowIter_t, typename matrix_t>
-	void addConservedMoietyTimeDerivativeToJacobianParticleShell(rowIter_t& jac, double alpha, double porosity, int nComp,unsigned int const* const nBoundPerComp, active const* const poreAccessFactor, const unsigned int nTotalBound,
-		unsigned int const* const offsetBoundComp, int const* const qsReaction, const matrix_t& conservedMoieties, unsigned int nMoieties)
+
+	/**
+	 * @brief Adds L * Jacobian @f$  L \frac{\partial F}{\partial \dot{y}} @f$ to the conserved moiety rows of a cell
+	 * @details The cell holds the liquid states followed by the bound states. The untransformed liquid row of
+	 *          component @c comp depends on its own time derivative with factor 1 and on each of its bound states
+	 *          with factor @p boundFactor(comp). The first @p nMoieties liquid rows hold the conserved moieties,
+	 *          the following algebraic equilibrium rows have no time derivative. Non quasi-stationary bound
+	 *          states keep their own mass entry.
+	 * @param [in,out] jac Row iterator pointing to the first liquid row of the cell, advanced past the cell
+	 * @param [in] alpha Factor in front of @f$ \frac{\partial F}{\partial \dot{y}} @f$
+	 * @param [in] nComp Number of components
+	 * @param [in] nBoundPerComp Number of bound states of each component
+	 * @param [in] offsetBoundComp Offset of the first bound state of each component in the solid phase
+	 * @param [in] nTotalBound Total number of bound states
+	 * @param [in] qsReaction Quasi-stationarity flag of each bound state
+	 * @param [in] conservedMoieties Conserved moiety matrix @f$ L @f$
+	 * @param [in] nMoieties Number of conserved moieties
+	 * @param [in] boundFactor Callable @c double(int comp) returning the factor of the bound states of @c comp
+	 */
+	template <typename rowIter_t, typename matrix_t, typename BoundFactor>
+	void addConservedMoietyTimeDerivativeToJacobianCell(rowIter_t& jac, double alpha, int nComp, unsigned int const* const nBoundPerComp,
+		unsigned int const* const offsetBoundComp, const unsigned int nTotalBound, int const* const qsReaction, const matrix_t& conservedMoieties, unsigned int nMoieties, BoundFactor&& boundFactor)
 	{
 		for (unsigned int m = 0; m < nMoieties; ++m, ++jac)
 		{
@@ -432,11 +450,11 @@ namespace cell
 				const double factor = alpha * static_cast<double>(conservedMoieties(m, comp));
 				jac[comp - static_cast<int>(m)] += factor;
 
-				const double invBetaP = (1.0 - porosity) / (static_cast<double>(poreAccessFactor[comp]) * porosity);
+				const double boundCompFactor = factor * boundFactor(comp);
 				for (unsigned int i = 0; i < nBoundPerComp[comp]; ++i)
 				{
 					const int idxBoundState = static_cast<int>(offsetBoundComp[comp] + i);
-					jac[nComp + idxBoundState - static_cast<int>(m)] += factor * invBetaP;
+					jac[nComp + idxBoundState - static_cast<int>(m)] += boundCompFactor;
 				}
 			}
 		}
@@ -450,6 +468,15 @@ namespace cell
 			if (!qsReaction[bnd])
 				jac[0] += alpha;
 		}
+	}
+
+	// Adds L * Jacobian @f$  L \frac{\partial F}{\partial \dot{y}} @f$ to particle liquid rows of system Jacobian
+	template <typename rowIter_t, typename matrix_t>
+	void addConservedMoietyTimeDerivativeToJacobianParticleShell(rowIter_t& jac, double alpha, double porosity, int nComp,unsigned int const* const nBoundPerComp, active const* const poreAccessFactor, const unsigned int nTotalBound,
+		unsigned int const* const offsetBoundComp, int const* const qsReaction, const matrix_t& conservedMoieties, unsigned int nMoieties)
+	{
+		addConservedMoietyTimeDerivativeToJacobianCell(jac, alpha, nComp, nBoundPerComp, offsetBoundComp, nTotalBound, qsReaction, conservedMoieties, nMoieties,
+			[=](int comp) { return (1.0 - porosity) / (static_cast<double>(poreAccessFactor[comp]) * porosity); });
 	}
 
 } // namespace cell

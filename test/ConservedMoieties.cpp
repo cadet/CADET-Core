@@ -472,6 +472,356 @@ TEST_CASE("1D column liquid equilibrium MAL consistent initialization", "[Column
 	destroyModelBuilder(mb);
 }
 
+TEST_CASE("LRM DG liquid equilibrium MAL consistent initialization", "[LRM],[DG],[MassActionLaw],[ReactionModel],[ConsistentInit],[CI],[ConservedMoieties]")
+{
+	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+	REQUIRE(nullptr != mb);
+
+	for (int adMode = 0; adMode < 2; ++adMode)
+	{
+		const bool adEnabled = adMode > 0;
+		SECTION(std::string("AD ") + (adEnabled ? "enabled" : "disabled"))
+		{
+			cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("LUMPED_RATE_MODEL_WITHOUT_PORES", "DG");
+			jpp.set("INIT_C", std::vector<double>{2.7, 0.3});
+			jpp.set("NREAC_LIQUID", 1);
+			jpp.addScope("liquid_reaction_000");
+			jpp.pushScope("liquid_reaction_000");
+			jpp.set("TYPE", "MASS_ACTION_LAW");
+			jpp.set("MAL_KFWD", std::vector<double>{2.0});
+			jpp.set("MAL_KBWD", std::vector<double>{1.0});
+			jpp.set("MAL_STOICHIOMETRY", std::vector<double>{-1.0, 1.0});
+			jpp.set("IS_KINETIC", std::vector<int>{0});
+			jpp.popScope();
+
+			cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
+			std::vector<double> y(unit->numDofs(), 0.0);
+			y[0] = 1.0;
+			y[1] = 2.0;
+			const unsigned int nComp = unit->numComponents();
+			const unsigned int pointStride = 2 * nComp;
+			const unsigned int nPoints = (unit->numDofs() - nComp) / pointStride;
+			for (unsigned int point = 0; point < nPoints; ++point)
+			{
+				y[nComp + point * pointStride] = 2.7;
+				y[nComp + point * pointStride + 1] = 0.3;
+			}
+
+			cadet::test::unitoperation::testConsistentInitialization(unit, adEnabled, y.data(), 1e-14, 1e-11);
+			for (unsigned int point = 0; point < nPoints; ++point)
+			{
+				const double* const c = y.data() + nComp + point * pointStride;
+				CHECK(c[0] == cadet::test::makeApprox(1.0, 1e-12, 1e-12));
+				CHECK(c[1] == cadet::test::makeApprox(2.0, 1e-12, 1e-12));
+				CHECK((c[0] + c[1]) == cadet::test::makeApprox(3.0, 1e-12, 1e-12));
+			}
+
+			mb->destroyUnitOperation(unit);
+		}
+	}
+
+	destroyModelBuilder(mb);
+}
+
+TEST_CASE("LRM DG kinetic and equilibrium MAL share liquid equilibrium", "[LRM],[DG],[MassActionLaw],[ReactionModel],[ConsistentInit],[CI],[ConservedMoieties]")
+{
+	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+	REQUIRE(nullptr != mb);
+
+	cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("LUMPED_RATE_MODEL_WITHOUT_PORES", "DG");
+	jpp.set("INIT_C", std::vector<double>{2.7, 0.3});
+	jpp.set("NREAC_LIQUID", 1);
+	jpp.addScope("liquid_reaction_000");
+	jpp.pushScope("liquid_reaction_000");
+	jpp.set("TYPE", "MASS_ACTION_LAW");
+	jpp.set("MAL_KFWD", std::vector<double>{2.0});
+	jpp.set("MAL_KBWD", std::vector<double>{1.0});
+	jpp.set("MAL_STOICHIOMETRY", std::vector<double>{-1.0, 1.0});
+	jpp.set("IS_KINETIC", std::vector<int>{0});
+	jpp.popScope();
+
+	cadet::IUnitOperation* const eqUnit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
+	const unsigned int nComp = eqUnit->numComponents();
+	const unsigned int inletDofs = nComp * eqUnit->numInletPorts();
+	const unsigned int pointStride = 2 * nComp;
+	REQUIRE((eqUnit->numDofs() - inletDofs) % pointStride == 0);
+	const unsigned int nPoints = (eqUnit->numDofs() - inletDofs) / pointStride;
+	std::vector<double> yEq(eqUnit->numDofs(), 0.0);
+	yEq[0] = 1.0;
+	yEq[1] = 2.0;
+	for (unsigned int point = 0; point < nPoints; ++point)
+	{
+		const unsigned int offset = inletDofs + point * pointStride;
+		yEq[offset] = 2.7;
+		yEq[offset + 1] = 0.3;
+		yEq[offset + nComp] = 12.3 / 45.0;
+		yEq[offset + nComp + 1] = 2.0 * 35.5 / 20.0;
+	}
+	cadet::test::unitoperation::testConsistentInitialization(eqUnit, false, yEq.data(), 1e-14, 1e-11);
+
+	jpp.pushScope("liquid_reaction_000");
+	jpp.set("IS_KINETIC", std::vector<int>{1});
+	jpp.popScope();
+	cadet::IUnitOperation* const kinUnit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
+	REQUIRE(kinUnit->numDofs() == eqUnit->numDofs());
+
+	std::vector<double> yKin = yEq;
+	std::vector<double> residual(kinUnit->numDofs(), 0.0);
+	cadet::util::ThreadLocalStorage tls;
+	tls.resize(kinUnit->threadLocalMemorySize());
+	const cadet::AdJacobianParams noAdParams{nullptr, nullptr, 0u};
+	kinUnit->notifyDiscontinuousSectionTransition(0.0, 0u, {yKin.data(), nullptr}, noAdParams);
+	kinUnit->residual(cadet::SimulationTime{0.0, 0u}, cadet::ConstSimulationState{yKin.data(), nullptr}, residual.data(), tls);
+	for (unsigned int point = 0; point < nPoints; ++point)
+	{
+		const double* const c = yKin.data() + inletDofs + point * pointStride;
+		CHECK(c[0] == cadet::test::makeApprox(1.0, 1e-12, 1e-12));
+		CHECK(c[1] == cadet::test::makeApprox(2.0, 1e-12, 1e-12));
+	}
+	for (unsigned int dof = inletDofs; dof < residual.size(); ++dof)
+		CHECK(std::abs(residual[dof]) <= 1e-11);
+
+	mb->destroyUnitOperation(eqUnit);
+	mb->destroyUnitOperation(kinUnit);
+	destroyModelBuilder(mb);
+}
+
+TEST_CASE("LRM DG liquid equilibrium MAL Jacobians", "[LRM],[DG],[MassActionLaw],[ReactionModel],[Jacobian],[AD],[FD],[CI],[ConservedMoieties]")
+{
+	cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("LUMPED_RATE_MODEL_WITHOUT_PORES", "DG");
+	jpp.set("NREAC_LIQUID", 1);
+	jpp.addScope("liquid_reaction_000");
+	jpp.pushScope("liquid_reaction_000");
+	jpp.set("TYPE", "MASS_ACTION_LAW");
+	jpp.set("MAL_KFWD", std::vector<double>{2.0});
+	jpp.set("MAL_KBWD", std::vector<double>{1.0});
+	jpp.set("MAL_STOICHIOMETRY", std::vector<double>{-1.0, 1.0});
+	jpp.set("IS_KINETIC", std::vector<int>{0});
+	jpp.popScope();
+
+	SECTION("State Jacobian")
+	{
+		cadet::test::column::testJacobianAD(jpp, std::numeric_limits<float>::epsilon() * 100.0);
+	}
+	SECTION("Time derivative Jacobian")
+	{
+		cadet::test::unitoperation::testTimeDerivativeJacobianFD(jpp, 1e-6, 0.0, std::numeric_limits<float>::epsilon() * 100.0);
+	}
+}
+
+TEST_CASE("LRM DG liquid equilibrium MAL initial concentration sensitivity", "[LRM],[DG],[MassActionLaw],[ReactionModel],[Sensitivity],[ConsistentInit],[CI],[ConservedMoieties]")
+{
+	cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("LUMPED_RATE_MODEL_WITHOUT_PORES", "DG");
+	jpp.set("INIT_C", std::vector<double>{2.7, 0.3});
+	jpp.set("TOTAL_POROSITY", 0.75);
+	jpp.set("NREAC_LIQUID", 1);
+	jpp.addScope("liquid_reaction_000");
+	jpp.pushScope("liquid_reaction_000");
+	jpp.set("TYPE", "MASS_ACTION_LAW");
+	jpp.set("MAL_KFWD", std::vector<double>{2.0});
+	jpp.set("MAL_KBWD", std::vector<double>{1.0});
+	jpp.set("MAL_STOICHIOMETRY", std::vector<double>{-1.0, 1.0});
+	jpp.set("IS_KINETIC", std::vector<int>{0});
+	jpp.popScope();
+
+	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+	REQUIRE(nullptr != mb);
+	cadet::ad::setDirections(cadet::ad::getMaxDirections());
+	cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
+	REQUIRE(unit->setSensitiveParameter(cadet::makeParamId("INIT_C", 0, 0, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep), 0, 1.0));
+	REQUIRE(unit->numSensParams() == 1);
+
+	const unsigned int nDofs = unit->numDofs();
+	const unsigned int nComp = unit->numComponents();
+	const unsigned int pointStride = 2 * nComp;
+	const unsigned int nPoints = (nDofs - nComp) / pointStride;
+	std::vector<double> y(nDofs, 0.0);
+	std::vector<double> yDot(nDofs, 0.0);
+	std::vector<cadet::active> adRes(nDofs);
+	const cadet::AdJacobianParams adParams{adRes.data(), nullptr, 1u};
+	unit->prepareADvectors(adParams);
+	unit->readInitialCondition(jpp);
+	unit->applyInitialCondition(cadet::SimulationState{y.data(), yDot.data()});
+	cadet::util::ThreadLocalStorage tls;
+	tls.resize(unit->threadLocalMemorySize());
+	const cadet::SimulationTime simTime{0.0, 0u};
+	unit->notifyDiscontinuousSectionTransition(0.0, 0u, {y.data(), yDot.data()}, adParams);
+	unit->consistentInitialState(simTime, y.data(), adParams, 1e-14, tls);
+	unit->residualWithJacobian(simTime, {y.data(), nullptr}, yDot.data(), adParams, tls);
+	unit->consistentInitialTimeDerivative(simTime, y.data(), yDot.data(), tls);
+	unit->residualSensFwdWithJacobian(simTime, {y.data(), yDot.data()}, adParams, tls);
+
+	std::vector<double> sensY(nDofs, 0.0);
+	std::vector<double> sensYdot(nDofs, 0.0);
+	std::vector<double*> sensYPtr{sensY.data()};
+	std::vector<double*> sensYdotPtr{sensYdot.data()};
+	unit->initializeSensitivityStates(sensYPtr);
+	unit->consistentInitialSensitivity(simTime, {y.data(), yDot.data()}, sensYPtr, sensYdotPtr, adRes.data(), tls);
+	for (unsigned int point = 0; point < nPoints; ++point)
+	{
+		const unsigned int pointOffset = nComp + point * pointStride;
+		CHECK(sensY[pointOffset] == cadet::test::makeApprox(1.0 / 3.0, 1e-11, 1e-11));
+		CHECK(sensY[pointOffset + 1] == cadet::test::makeApprox(2.0 / 3.0, 1e-11, 1e-11));
+	}
+
+	std::vector<double> sensRes(nDofs, 0.0);
+	std::vector<const double*> sensYConst{sensY.data()};
+	std::vector<const double*> sensYdotConst{sensYdot.data()};
+	std::vector<double*> sensResPtr{sensRes.data()};
+	std::vector<double> tmp1(nDofs, 0.0);
+	std::vector<double> tmp2(nDofs, 0.0);
+	std::vector<double> tmp3(nDofs, 0.0);
+	unit->residualSensFwdAdOnly(simTime, {y.data(), yDot.data()}, adRes.data(), tls);
+	unit->residualSensFwdCombine(simTime, {y.data(), yDot.data()}, sensYConst, sensYdotConst, sensResPtr, adRes.data(), tmp1.data(), tmp2.data(), tmp3.data());
+	CHECK(cadet::linalg::linfNorm(sensRes.data() + nComp, nDofs - nComp) <= 1e-10);
+
+	mb->destroyUnitOperation(unit);
+	destroyModelBuilder(mb);
+}
+
+TEST_CASE("LRM DG liquid equilibrium MAL coupled binding initialization", "[LRM],[DG],[MassActionLaw],[ReactionModel],[Binding],[ConsistentInit],[CI],[ConservedMoieties]")
+{
+	cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("LUMPED_RATE_MODEL_WITHOUT_PORES", "DG");
+	jpp.set("INIT_C", std::vector<double>{2.7, 0.3});
+	jpp.set("TOTAL_POROSITY", 0.75);
+	jpp.pushScope("particle_type_000");
+	jpp.set("INIT_CS", std::vector<double>{0.4, 0.6});
+	jpp.pushScope("adsorption");
+	jpp.set("IS_KINETIC", 0);
+	jpp.popScope();
+	jpp.popScope();
+	jpp.set("NREAC_LIQUID", 1);
+	jpp.addScope("liquid_reaction_000");
+	jpp.pushScope("liquid_reaction_000");
+	jpp.set("TYPE", "MASS_ACTION_LAW");
+	jpp.set("MAL_KFWD", std::vector<double>{2.0});
+	jpp.set("MAL_KBWD", std::vector<double>{1.0});
+	jpp.set("MAL_STOICHIOMETRY", std::vector<double>{-1.0, 1.0});
+	jpp.set("IS_KINETIC", std::vector<int>{0});
+	jpp.popScope();
+
+	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+	REQUIRE(nullptr != mb);
+	cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
+	std::vector<double> y(unit->numDofs(), 0.0);
+	std::vector<double> yDot(unit->numDofs(), 0.0);
+	unit->readInitialCondition(jpp);
+	unit->applyInitialCondition(cadet::SimulationState{y.data(), yDot.data()});
+
+	const unsigned int nComp = unit->numComponents();
+	const unsigned int inletDofs = nComp * unit->numInletPorts();
+	const unsigned int pointStride = 2 * nComp;
+	REQUIRE((unit->numDofs() - inletDofs) % pointStride == 0);
+	const unsigned int nPoints = (unit->numDofs() - inletDofs) / pointStride;
+	const double invBeta = 1.0 / 0.75 - 1.0;
+	const double initialConservedMass = 2.7 + 0.3 + invBeta * (0.4 + 0.6);
+	cadet::test::unitoperation::testConsistentInitialization(unit, false, y.data(), 1e-14, 1e-10);
+	for (unsigned int point = 0; point < nPoints; ++point)
+	{
+		double const* const c = y.data() + inletDofs + point * pointStride;
+		double const* const q = c + nComp;
+		CHECK(c[1] == cadet::test::makeApprox(2.0 * c[0], 1e-11, 1e-11));
+		CHECK(q[0] == cadet::test::makeApprox((12.3 / 45.0) * c[0], 1e-11, 1e-11));
+		CHECK(q[1] == cadet::test::makeApprox((35.5 / 20.0) * c[1], 1e-11, 1e-11));
+		CHECK((c[0] + c[1] + invBeta * (q[0] + q[1])) == cadet::test::makeApprox(initialConservedMass, 1e-11, 1e-11));
+	}
+
+	REQUIRE(unit->setSensitiveParameter(cadet::makeParamId("TOTAL_POROSITY", 0, cadet::CompIndep, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep), 0, 1.0));
+	cadet::util::ThreadLocalStorage tls;
+	tls.resize(unit->threadLocalMemorySize());
+	const cadet::SimulationTime simTime{0.0, 0u};
+	const cadet::AdJacobianParams adParams{nullptr, nullptr, 1u};
+	unit->notifyDiscontinuousSectionTransition(0.0, 0u, {y.data(), yDot.data()}, adParams);
+	unit->residualWithJacobian(simTime, {y.data(), nullptr}, yDot.data(), adParams, tls);
+	unit->consistentInitialTimeDerivative(simTime, y.data(), yDot.data(), tls);
+	cadet::test::unitoperation::testConsistentInitializationSensitivity(unit, false, y.data(), yDot.data(), 1e-9);
+
+	mb->destroyUnitOperation(unit);
+	destroyModelBuilder(mb);
+}
+
+TEST_CASE("LRM DG liquid equilibrium MAL coupled binding sparse vs banded Jacobian", "[LRM],[DG],[MassActionLaw],[ReactionModel],[Binding],[ConsistentInit],[Jacobian],[CI],[ConservedMoieties]")
+{
+	// Runs the conserved moiety reformulation through the sparse and the banded solver.
+	struct Result
+	{
+		std::vector<double> y;
+		std::vector<double> yDot;
+		std::vector<double> linSol;
+	};
+
+	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+	REQUIRE(nullptr != mb);
+
+	const auto run = [&](bool banded) -> Result
+	{
+		cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("LUMPED_RATE_MODEL_WITHOUT_PORES", "DG");
+		jpp.set("INIT_C", std::vector<double>{2.7, 0.3});
+		jpp.set("TOTAL_POROSITY", 0.75);
+		jpp.pushScope("particle_type_000");
+		jpp.set("INIT_CS", std::vector<double>{0.4, 0.6});
+		jpp.pushScope("adsorption");
+		jpp.set("IS_KINETIC", 0);
+		jpp.popScope();
+		jpp.popScope();
+		jpp.set("NREAC_LIQUID", 1);
+		jpp.addScope("liquid_reaction_000");
+		jpp.pushScope("liquid_reaction_000");
+		jpp.set("TYPE", "MASS_ACTION_LAW");
+		jpp.set("MAL_KFWD", std::vector<double>{2.0});
+		jpp.set("MAL_KBWD", std::vector<double>{1.0});
+		jpp.set("MAL_STOICHIOMETRY", std::vector<double>{-1.0, 1.0});
+		jpp.set("IS_KINETIC", std::vector<int>{0});
+		jpp.popScope();
+		jpp.pushScope("discretization");
+		jpp.set("LINEAR_SOLVER", banded ? "Band" : "SparseLU");
+		jpp.popScope();
+
+		cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
+		const unsigned int nDofs = unit->numDofs();
+		Result result{std::vector<double>(nDofs, 0.0), std::vector<double>(nDofs, 0.0), std::vector<double>(nDofs, 0.0)};
+		unit->readInitialCondition(jpp);
+		unit->applyInitialCondition(cadet::SimulationState{result.y.data(), result.yDot.data()});
+
+		cadet::util::ThreadLocalStorage tls;
+		tls.resize(unit->threadLocalMemorySize());
+		const cadet::SimulationTime simTime{0.0, 0u};
+		const cadet::AdJacobianParams adParams{nullptr, nullptr, 0u};
+		unit->useAnalyticJacobian(true);
+		unit->notifyDiscontinuousSectionTransition(0.0, 0u, {result.y.data(), result.yDot.data()}, adParams);
+
+		// Consistent initialization: state, then time derivative with an up-to-date Jacobian
+		unit->consistentInitialState(simTime, result.y.data(), adParams, 1e-14, tls);
+		unit->residualWithJacobian(simTime, {result.y.data(), nullptr}, result.yDot.data(), adParams, tls);
+		unit->consistentInitialTimeDerivative(simTime, result.y.data(), result.yDot.data(), tls);
+
+		// Solve the BDF system (dF/dy + alpha * dF/dydot) x = rhs at the consistent state
+		std::vector<double> res(nDofs, 0.0);
+		unit->residualWithJacobian(simTime, {result.y.data(), result.yDot.data()}, res.data(), adParams, tls);
+		for (unsigned int i = 0; i < nDofs; ++i)
+			result.linSol[i] = 1.0 + 0.01 * static_cast<double>(i % 17);
+		const std::vector<double> weight(nDofs, 1.0);
+		REQUIRE(unit->linearSolve(0.0, 2.5, 1e-12, result.linSol.data(), weight.data(), {result.y.data(), result.yDot.data()}) == 0);
+
+		mb->destroyUnitOperation(unit);
+		return result;
+	};
+
+	const Result sparse = run(false);
+	const Result banded = run(true);
+	REQUIRE(sparse.y.size() == banded.y.size());
+
+	for (std::size_t i = 0; i < sparse.y.size(); ++i)
+	{
+		CAPTURE(i);
+		CHECK(banded.y[i] == cadet::test::makeApprox(sparse.y[i], 1e-12, 1e-12));
+		CHECK(banded.yDot[i] == cadet::test::makeApprox(sparse.yDot[i], 1e-10, 1e-10));
+		CHECK(banded.linSol[i] == cadet::test::makeApprox(sparse.linSol[i], 1e-10, 1e-10));
+	}
+
+	destroyModelBuilder(mb);
+}
+
 TEST_CASE("1D column particle liquid and binding equilibrium consistent initialization", "[Column_1D],[MassActionLaw],[ReactionModel],[ConsistentInit],[Binding],[Particle],[CI],[ConservedMoieties]")
 {
 	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
