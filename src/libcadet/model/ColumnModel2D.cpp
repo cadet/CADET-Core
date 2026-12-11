@@ -722,7 +722,7 @@ bool ColumnModel2D::configure(IParameterProvider& paramProvider)
 		hasBulkReaction = true;
 
 	setJacobianPattern(_globalJac, 0, hasBulkReaction);
-	
+
 	// Size the buffer of in-place conserved moiety transformation of the Jacobian
 	const auto& cm = _reaction.conservedMoieties("liquid");
 	if (cm.hasRapidEquilibrium())
@@ -748,7 +748,6 @@ bool ColumnModel2D::configure(IParameterProvider& paramProvider)
 
 	return transportSuccess && particleConfSuccess && dynReactionConfSuccess;
 }
-
 
 
 unsigned int ColumnModel2D::threadLocalMemorySize() const CADET_NOEXCEPT
@@ -1462,7 +1461,6 @@ void ColumnModel2D::residualBulkConservedMoieties(double t, unsigned int secIdx,
 		}
 	}
 }
-
 
 template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes>
 int ColumnModel2D::residualBulk(double t, unsigned int secIdx, StateType const* yBase, double const* yDotBase, ResidualType* resBase, util::ThreadLocalStorage& threadLocalMem)
