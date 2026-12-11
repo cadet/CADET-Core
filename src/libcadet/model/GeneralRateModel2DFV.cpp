@@ -10,7 +10,7 @@
 //  is available at http://www.gnu.org/licenses/gpl.html
 // =============================================================================
 
-#include "model/GeneralRateModel2D.hpp"
+#include "model/GeneralRateModel2DFV.hpp"
 #include "BindingModelFactory.hpp"
 #include "ParamReaderHelper.hpp"
 #include "ParamReaderScopes.hpp"
@@ -327,19 +327,19 @@ constexpr double SurfVolRatioSlab = 1.0;
 
 int schurComplementMultiplierGRM2D(void* userData, double const* x, double* z)
 {
-	GeneralRateModel2D* const grm = static_cast<GeneralRateModel2D*>(userData);
+	GeneralRateModel2DFV* const grm = static_cast<GeneralRateModel2DFV*>(userData);
 	return grm->schurComplementMatrixVector(x, z);
 }
 
 
-GeneralRateModel2D::GeneralRateModel2D(UnitOpIdx unitOpIdx) : UnitOperationBase(unitOpIdx),
+GeneralRateModel2DFV::GeneralRateModel2DFV(UnitOpIdx unitOpIdx) : UnitOperationBase(unitOpIdx),
 	 _jacP(nullptr), _jacPdisc(nullptr), _jacPF(nullptr), _jacFP(nullptr), _jacInlet(),
 	_analyticJac(true), _jacobianAdDirs(0), _curSecIdx(0), _factorizeJacobian(false), _tempState(nullptr),
 	_initC(0), _singleRadiusInitC(true), _initCp(0), _singleRadiusInitCp(true), _initCs(0), _singleRadiusInitCs(true), _initState(0), _initStateDot(0)
 {
 }
 
-GeneralRateModel2D::~GeneralRateModel2D() CADET_NOEXCEPT
+GeneralRateModel2DFV::~GeneralRateModel2DFV() CADET_NOEXCEPT
 {
 	delete[] _tempState;
 
@@ -361,7 +361,7 @@ GeneralRateModel2D::~GeneralRateModel2D() CADET_NOEXCEPT
 	_reacParticle.clear();
 }
 
-unsigned int GeneralRateModel2D::numDofs() const CADET_NOEXCEPT
+unsigned int GeneralRateModel2DFV::numDofs() const CADET_NOEXCEPT
 {
 	// Column bulk DOFs: nCol * nComp * nRad
 	// Particle DOFs: nCol * nRad * nParType particles each having nComp (liquid phase) + sum boundStates (solid phase) DOFs
@@ -371,7 +371,7 @@ unsigned int GeneralRateModel2D::numDofs() const CADET_NOEXCEPT
 	return _disc.nCol * _disc.nRad * (_disc.nComp * (1 + _disc.nParType)) + _disc.parTypeOffset[_disc.nParType] + _disc.nComp * _disc.nRad;
 }
 
-unsigned int GeneralRateModel2D::numPureDofs() const CADET_NOEXCEPT
+unsigned int GeneralRateModel2DFV::numPureDofs() const CADET_NOEXCEPT
 {
 	// Column bulk DOFs: nCol * nComp * nRad
 	// Particle DOFs: nCol * nRad * nParType particles each having nComp (liquid phase) + sum boundStates (solid phase) DOFs
@@ -381,7 +381,7 @@ unsigned int GeneralRateModel2D::numPureDofs() const CADET_NOEXCEPT
 }
 
 
-bool GeneralRateModel2D::usesAD() const CADET_NOEXCEPT
+bool GeneralRateModel2DFV::usesAD() const CADET_NOEXCEPT
 {
 #ifdef CADET_CHECK_ANALYTIC_JACOBIAN
 	// We always need AD if we want to check the analytical Jacobian
@@ -392,7 +392,7 @@ bool GeneralRateModel2D::usesAD() const CADET_NOEXCEPT
 #endif
 }
 
-bool GeneralRateModel2D::configureModelDiscretization(IParameterProvider& paramProvider, const IConfigHelper& helper)
+bool GeneralRateModel2DFV::configureModelDiscretization(IParameterProvider& paramProvider, const IConfigHelper& helper)
 {
 	// Read unit type as name to allow model configuration via GRM, LRMP. Here, the particle types are set correspondingly
 	std::string unitName = paramProvider.getString("UNIT_TYPE");
@@ -738,7 +738,7 @@ bool GeneralRateModel2D::configureModelDiscretization(IParameterProvider& paramP
 	return transportSuccess && bindingConfSuccess && reactionConfSuccess;
 }
 
-bool GeneralRateModel2D::configure(IParameterProvider& paramProvider)
+bool GeneralRateModel2DFV::configure(IParameterProvider& paramProvider)
 {
 	_parameters.clear();
 
@@ -1098,7 +1098,7 @@ bool GeneralRateModel2D::configure(IParameterProvider& paramProvider)
 }
 
 
-unsigned int GeneralRateModel2D::threadLocalMemorySize() const CADET_NOEXCEPT
+unsigned int GeneralRateModel2DFV::threadLocalMemorySize() const CADET_NOEXCEPT
 {
 	LinearMemorySizer lms;
 
@@ -1141,7 +1141,7 @@ unsigned int GeneralRateModel2D::threadLocalMemorySize() const CADET_NOEXCEPT
 	return lms.bufferSize();
 }
 
-unsigned int GeneralRateModel2D::numAdDirsForJacobian() const CADET_NOEXCEPT
+unsigned int GeneralRateModel2DFV::numAdDirsForJacobian() const CADET_NOEXCEPT
 {
 	// We need as many directions as the highest bandwidth of the diagonal blocks:
 	// The bandwidth of the column block depends on the size of the WENO stencil, whereas
@@ -1157,7 +1157,7 @@ unsigned int GeneralRateModel2D::numAdDirsForJacobian() const CADET_NOEXCEPT
 	return maxStride;
 }
 
-void GeneralRateModel2D::useAnalyticJacobian(const bool analyticJac)
+void GeneralRateModel2DFV::useAnalyticJacobian(const bool analyticJac)
 {
 #ifndef CADET_CHECK_ANALYTIC_JACOBIAN
 	_analyticJac = analyticJac;
@@ -1172,7 +1172,7 @@ void GeneralRateModel2D::useAnalyticJacobian(const bool analyticJac)
 #endif
 }
 
-void GeneralRateModel2D::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, const ConstSimulationState& simState, const AdJacobianParams& adJac)
+void GeneralRateModel2DFV::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, const ConstSimulationState& simState, const AdJacobianParams& adJac)
 {
 	// Setup flux Jacobian blocks at the beginning of the simulation or in case of
 	// section dependent film or particle diffusion coefficients
@@ -1195,7 +1195,7 @@ void GeneralRateModel2D::notifyDiscontinuousSectionTransition(double t, unsigned
  *          degrade the Newton matrix, it enters multiplyWithJacobian() and thereby the forward
  *          sensitivity residual directly, where the error does not cancel out.
  */
-void GeneralRateModel2D::updateInletJacobian() CADET_NOEXCEPT
+void GeneralRateModel2DFV::updateInletJacobian() CADET_NOEXCEPT
 {
 	Indexer idxr(_disc);
 
@@ -1225,7 +1225,7 @@ void GeneralRateModel2D::updateInletJacobian() CADET_NOEXCEPT
 	}
 }
 
-void GeneralRateModel2D::setFlowRates(active const* in, active const* out) CADET_NOEXCEPT
+void GeneralRateModel2DFV::setFlowRates(active const* in, active const* out) CADET_NOEXCEPT
 {
 	_convDispOp.setFlowRates(in, out);
 
@@ -1234,21 +1234,21 @@ void GeneralRateModel2D::setFlowRates(active const* in, active const* out) CADET
 	updateInletJacobian();
 }
 
-void GeneralRateModel2D::reportSolution(ISolutionRecorder& recorder, double const* const solution) const
+void GeneralRateModel2DFV::reportSolution(ISolutionRecorder& recorder, double const* const solution) const
 {
 	Exporter expr(_disc, *this, solution);
 	recorder.beginUnitOperation(_unitOpIdx, *this, expr);
 	recorder.endUnitOperation();
 }
 
-void GeneralRateModel2D::reportSolutionStructure(ISolutionRecorder& recorder) const
+void GeneralRateModel2DFV::reportSolutionStructure(ISolutionRecorder& recorder) const
 {
 	Exporter expr(_disc, *this, nullptr);
 	recorder.unitOperationStructure(_unitOpIdx, *this, expr);
 }
 
 
-unsigned int GeneralRateModel2D::requiredADdirs() const CADET_NOEXCEPT
+unsigned int GeneralRateModel2DFV::requiredADdirs() const CADET_NOEXCEPT
 {
 	const unsigned int numDirsBinding = maxBindingAdDirs();
 #ifndef CADET_CHECK_ANALYTIC_JACOBIAN
@@ -1259,7 +1259,7 @@ unsigned int GeneralRateModel2D::requiredADdirs() const CADET_NOEXCEPT
 #endif
 }
 
-void GeneralRateModel2D::prepareADvectors(const AdJacobianParams& adJac) const
+void GeneralRateModel2DFV::prepareADvectors(const AdJacobianParams& adJac) const
 {
 	// Early out if AD is disabled
 	if (!adJac.adY)
@@ -1285,7 +1285,7 @@ void GeneralRateModel2D::prepareADvectors(const AdJacobianParams& adJac) const
  * @param [in] adRes Residual vector of AD datatypes with band compressed seed vectors
  * @param [in] adDirOffset Number of AD directions used for non-Jacobian purposes (e.g., parameter sensitivities)
  */
-void GeneralRateModel2D::extractJacobianFromAD(active const* const adRes, unsigned int adDirOffset)
+void GeneralRateModel2DFV::extractJacobianFromAD(active const* const adRes, unsigned int adDirOffset)
 {
 	Indexer idxr(_disc);
 
@@ -1308,7 +1308,7 @@ void GeneralRateModel2D::extractJacobianFromAD(active const* const adRes, unsign
  * @param [in] adRes Residual vector of AD datatypes with band compressed seed vectors
  * @param [in] adDirOffset Number of AD directions used for non-Jacobian purposes (e.g., parameter sensitivities)
  */
-void GeneralRateModel2D::checkAnalyticJacobianAgainstAd(active const* const adRes, unsigned int adDirOffset) const
+void GeneralRateModel2DFV::checkAnalyticJacobianAgainstAd(active const* const adRes, unsigned int adDirOffset) const
 {
 	Indexer idxr(_disc);
 
@@ -1330,7 +1330,7 @@ void GeneralRateModel2D::checkAnalyticJacobianAgainstAd(active const* const adRe
 
 #endif
 
-int GeneralRateModel2D::jacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res, const AdJacobianParams& adJac, util::ThreadLocalStorage& threadLocalMem)
+int GeneralRateModel2DFV::jacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res, const AdJacobianParams& adJac, util::ThreadLocalStorage& threadLocalMem)
 {
 	BENCH_SCOPE(_timerResidual);
 
@@ -1343,7 +1343,7 @@ int GeneralRateModel2D::jacobian(const SimulationTime& simTime, const ConstSimul
 		return residual(simTime, simState, res, adJac, threadLocalMem, true, false);
 }
 
-int GeneralRateModel2D::residual(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res, util::ThreadLocalStorage& threadLocalMem)
+int GeneralRateModel2DFV::residual(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res, util::ThreadLocalStorage& threadLocalMem)
 {
 	BENCH_SCOPE(_timerResidual);
 
@@ -1351,7 +1351,7 @@ int GeneralRateModel2D::residual(const SimulationTime& simTime, const ConstSimul
 	return residualImpl<double, double, double, false>(simTime.t, simTime.secIdx, simState.vecStateY, simState.vecStateYdot, res, threadLocalMem);
 }
 
-int GeneralRateModel2D::residualWithJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res, const AdJacobianParams& adJac, util::ThreadLocalStorage& threadLocalMem)
+int GeneralRateModel2DFV::residualWithJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res, const AdJacobianParams& adJac, util::ThreadLocalStorage& threadLocalMem)
 {
 	BENCH_SCOPE(_timerResidual);
 
@@ -1359,7 +1359,7 @@ int GeneralRateModel2D::residualWithJacobian(const SimulationTime& simTime, cons
 	return residual(simTime, simState, res, adJac, threadLocalMem, true, false);
 }
 
-int GeneralRateModel2D::residual(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res,
+int GeneralRateModel2DFV::residual(const SimulationTime& simTime, const ConstSimulationState& simState, double* const res,
 	const AdJacobianParams& adJac, util::ThreadLocalStorage& threadLocalMem, bool updateJacobian, bool paramSensitivity)
 {
 	if (updateJacobian)
@@ -1462,7 +1462,7 @@ int GeneralRateModel2D::residual(const SimulationTime& simTime, const ConstSimul
 }
 
 template <typename StateType, typename ResidualType, typename ParamType, bool wantJac>
-int GeneralRateModel2D::residualImpl(double t, unsigned int secIdx, StateType const* const y, double const* const yDot, ResidualType* const res, util::ThreadLocalStorage& threadLocalMem)
+int GeneralRateModel2DFV::residualImpl(double t, unsigned int secIdx, StateType const* const y, double const* const yDot, ResidualType* const res, util::ThreadLocalStorage& threadLocalMem)
 {
 	BENCH_START(_timerResidualPar);
 
@@ -1496,7 +1496,7 @@ int GeneralRateModel2D::residualImpl(double t, unsigned int secIdx, StateType co
 }
 
 template <typename StateType, typename ResidualType, typename ParamType, bool wantJac>
-int GeneralRateModel2D::residualBulk(double t, unsigned int secIdx, StateType const* yBase, double const* yDotBase, ResidualType* resBase, util::ThreadLocalStorage& threadLocalMem)
+int GeneralRateModel2DFV::residualBulk(double t, unsigned int secIdx, StateType const* yBase, double const* yDotBase, ResidualType* resBase, util::ThreadLocalStorage& threadLocalMem)
 {
 	_convDispOp.residual(*this, t, secIdx, yBase, yDotBase, resBase, wantJac, typename ParamSens<ParamType>::enabled());
 	if (! _reaction.getDynReactionVector("liquid")[0])
@@ -1535,7 +1535,7 @@ int GeneralRateModel2D::residualBulk(double t, unsigned int secIdx, StateType co
 }
 
 template <typename StateType, typename ResidualType, typename ParamType, bool wantJac>
-int GeneralRateModel2D::residualParticle(double t, unsigned int parType, unsigned int colCell, unsigned int secIdx, StateType const* yBase, double const* yDotBase, ResidualType* resBase, util::ThreadLocalStorage& threadLocalMem)
+int GeneralRateModel2DFV::residualParticle(double t, unsigned int parType, unsigned int colCell, unsigned int secIdx, StateType const* yBase, double const* yDotBase, ResidualType* resBase, util::ThreadLocalStorage& threadLocalMem)
 {
 	Indexer idxr(_disc);
 
@@ -1755,7 +1755,7 @@ int GeneralRateModel2D::residualParticle(double t, unsigned int parType, unsigne
 }
 
 template <typename StateType, typename ResidualType, typename ParamType>
-int GeneralRateModel2D::residualFlux(double t, unsigned int secIdx, StateType const* yBase, double const* yDotBase, ResidualType* resBase)
+int GeneralRateModel2DFV::residualFlux(double t, unsigned int secIdx, StateType const* yBase, double const* yDotBase, ResidualType* resBase)
 {
 	Indexer idxr(_disc);
 
@@ -1906,7 +1906,7 @@ int GeneralRateModel2D::residualFlux(double t, unsigned int secIdx, StateType co
  * @param [in] t Current time
  * @param [in] secIdx Index of the current section
  */
-void GeneralRateModel2D::assembleOffdiagJac(double t, unsigned int secIdx)
+void GeneralRateModel2DFV::assembleOffdiagJac(double t, unsigned int secIdx)
 {
 	// Clear matrices for new assembly
 	_jacCF.clear();
@@ -2053,7 +2053,7 @@ void GeneralRateModel2D::assembleOffdiagJac(double t, unsigned int secIdx)
 	_discParFlux.destroy<double>();
 }
 
-int GeneralRateModel2D::residualSensFwdWithJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, const AdJacobianParams& adJac, util::ThreadLocalStorage& threadLocalMem)
+int GeneralRateModel2DFV::residualSensFwdWithJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, const AdJacobianParams& adJac, util::ThreadLocalStorage& threadLocalMem)
 {
 	BENCH_SCOPE(_timerResidualSens);
 
@@ -2062,7 +2062,7 @@ int GeneralRateModel2D::residualSensFwdWithJacobian(const SimulationTime& simTim
 	return residual(simTime, simState, nullptr, adJac, threadLocalMem, true, true);
 }
 
-int GeneralRateModel2D::residualSensFwdAdOnly(const SimulationTime& simTime, const ConstSimulationState& simState, active* const adRes, util::ThreadLocalStorage& threadLocalMem)
+int GeneralRateModel2DFV::residualSensFwdAdOnly(const SimulationTime& simTime, const ConstSimulationState& simState, active* const adRes, util::ThreadLocalStorage& threadLocalMem)
 {
 	BENCH_SCOPE(_timerResidualSens);
 
@@ -2070,7 +2070,7 @@ int GeneralRateModel2D::residualSensFwdAdOnly(const SimulationTime& simTime, con
 	return residualImpl<double, active, active, false>(simTime.t, simTime.secIdx, simState.vecStateY, simState.vecStateYdot, adRes, threadLocalMem);
 }
 
-int GeneralRateModel2D::residualSensFwdCombine(const SimulationTime& simTime, const ConstSimulationState& simState,
+int GeneralRateModel2DFV::residualSensFwdCombine(const SimulationTime& simTime, const ConstSimulationState& simState,
 	const std::vector<const double*>& yS, const std::vector<const double*>& ySdot, const std::vector<double*>& resS, active const* adRes,
 	double* const tmp1, double* const tmp2, double* const tmp3)
 {
@@ -2124,7 +2124,7 @@ int GeneralRateModel2D::residualSensFwdCombine(const SimulationTime& simTime, co
  * @param [in] beta Factor @f$ \beta @f$ in front of @f$ z @f$
  * @param [in,out] ret Vector @f$ z @f$ which stores the result of the operation
  */
-void GeneralRateModel2D::multiplyWithJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double const* yS, double alpha, double beta, double* ret)
+void GeneralRateModel2DFV::multiplyWithJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double const* yS, double alpha, double beta, double* ret)
 {
 	Indexer idxr(_disc);
 
@@ -2188,7 +2188,7 @@ void GeneralRateModel2D::multiplyWithJacobian(const SimulationTime& simTime, con
  * @param [in] sDot Vector @f$ x @f$ that is transformed by the Jacobian @f$ \frac{\partial F}{\partial \dot{y}} @f$
  * @param [out] ret Vector @f$ z @f$ which stores the result of the operation
  */
-void GeneralRateModel2D::multiplyWithDerivativeJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double const* sDot, double* ret)
+void GeneralRateModel2DFV::multiplyWithDerivativeJacobian(const SimulationTime& simTime, const ConstSimulationState& simState, double const* sDot, double* ret)
 {
 	Indexer idxr(_disc);
 
@@ -2231,7 +2231,7 @@ void GeneralRateModel2D::multiplyWithDerivativeJacobian(const SimulationTime& si
 	std::fill_n(ret, _disc.nComp * _disc.nRad, 0.0);
 }
 
-void GeneralRateModel2D::setExternalFunctions(IExternalFunction** extFuns, unsigned int size)
+void GeneralRateModel2DFV::setExternalFunctions(IExternalFunction** extFuns, unsigned int size)
 {
 	for (IBindingModel* bm : _binding)
 	{
@@ -2240,7 +2240,7 @@ void GeneralRateModel2D::setExternalFunctions(IExternalFunction** extFuns, unsig
 	}
 }
 
-unsigned int GeneralRateModel2D::localOutletComponentIndex(unsigned int port) const CADET_NOEXCEPT
+unsigned int GeneralRateModel2DFV::localOutletComponentIndex(unsigned int port) const CADET_NOEXCEPT
 {
 	// Inlets are duplicated so need to be accounted for
 	if (static_cast<double>(_convDispOp.currentVelocity(port)) >= 0.0)
@@ -2251,23 +2251,23 @@ unsigned int GeneralRateModel2D::localOutletComponentIndex(unsigned int port) co
 		return _disc.nComp * _disc.nRad + _disc.nComp * port;
 }
 
-unsigned int GeneralRateModel2D::localInletComponentIndex(unsigned int port) const CADET_NOEXCEPT
+unsigned int GeneralRateModel2DFV::localInletComponentIndex(unsigned int port) const CADET_NOEXCEPT
 {
 	// Always 0 due to dedicated inlet DOFs
 	return _disc.nComp * port;
 }
 
-unsigned int GeneralRateModel2D::localOutletComponentStride(unsigned int port) const CADET_NOEXCEPT
+unsigned int GeneralRateModel2DFV::localOutletComponentStride(unsigned int port) const CADET_NOEXCEPT
 {
 	return 1;
 }
 
-unsigned int GeneralRateModel2D::localInletComponentStride(unsigned int port) const CADET_NOEXCEPT
+unsigned int GeneralRateModel2DFV::localInletComponentStride(unsigned int port) const CADET_NOEXCEPT
 {
 	return 1;
 }
 
-void GeneralRateModel2D::expandErrorTol(double const* errorSpec, unsigned int errorSpecSize, double* expandOut)
+void GeneralRateModel2DFV::expandErrorTol(double const* errorSpec, unsigned int errorSpecSize, double* expandOut)
 {
 	// @todo Write this function
 }
@@ -2275,7 +2275,7 @@ void GeneralRateModel2D::expandErrorTol(double const* errorSpec, unsigned int er
 /**
  * @brief Computes equidistant radial nodes in the beads
  */
-void GeneralRateModel2D::setEquidistantRadialDisc(unsigned int parType)
+void GeneralRateModel2DFV::setEquidistantRadialDisc(unsigned int parType)
 {
 	active* const ptrCenterRadius = _parCenterRadius.data() + _disc.nParCellsBeforeType[parType];
 	active* const ptrOuterSurfAreaPerVolume = _parOuterSurfAreaPerVolume.data() + _disc.nParCellsBeforeType[parType];
@@ -2338,7 +2338,7 @@ void GeneralRateModel2D::setEquidistantRadialDisc(unsigned int parType)
 /**
  * @brief Computes the radial nodes in the beads in such a way that all shells have the same volume
  */
-void GeneralRateModel2D::setEquivolumeRadialDisc(unsigned int parType)
+void GeneralRateModel2DFV::setEquivolumeRadialDisc(unsigned int parType)
 {
 	active* const ptrCellSize = _parCellSize.data() + _disc.nParCellsBeforeType[parType];
 	active* const ptrCenterRadius = _parCenterRadius.data() + _disc.nParCellsBeforeType[parType];
@@ -2420,7 +2420,7 @@ void GeneralRateModel2D::setEquivolumeRadialDisc(unsigned int parType)
  * @brief Computes all helper quantities for radial bead discretization from given radial cell boundaries
  * @details Calculates surface areas per volume for every shell and the radial shell centers.
  */
-void GeneralRateModel2D::setUserdefinedRadialDisc(unsigned int parType)
+void GeneralRateModel2DFV::setUserdefinedRadialDisc(unsigned int parType)
 {
 	active* const ptrCellSize = _parCellSize.data() + _disc.nParCellsBeforeType[parType];
 	active* const ptrCenterRadius = _parCenterRadius.data() + _disc.nParCellsBeforeType[parType];
@@ -2486,7 +2486,7 @@ void GeneralRateModel2D::setUserdefinedRadialDisc(unsigned int parType)
 	}
 }
 
-void GeneralRateModel2D::updateRadialDisc()
+void GeneralRateModel2DFV::updateRadialDisc()
 {
 	for (unsigned int i = 0; i < _disc.nParType; ++i)
 	{
@@ -2499,7 +2499,7 @@ void GeneralRateModel2D::updateRadialDisc()
 	}
 }
 
-bool GeneralRateModel2D::setParameter(const ParameterId& pId, double value)
+bool GeneralRateModel2DFV::setParameter(const ParameterId& pId, double value)
 {
 	if (pId.unitOperation == _unitOpIdx)
 	{
@@ -2546,7 +2546,7 @@ bool GeneralRateModel2D::setParameter(const ParameterId& pId, double value)
 	return result;
 }
 
-bool GeneralRateModel2D::setParameter(const ParameterId& pId, int value)
+bool GeneralRateModel2DFV::setParameter(const ParameterId& pId, int value)
 {
 	if ((pId.unitOperation != _unitOpIdx) && (pId.unitOperation != UnitOpIndep))
 		return false;
@@ -2560,7 +2560,7 @@ bool GeneralRateModel2D::setParameter(const ParameterId& pId, int value)
 	return UnitOperationBase::setParameter(pId, value);
 }
 
-bool GeneralRateModel2D::setParameter(const ParameterId& pId, bool value)
+bool GeneralRateModel2DFV::setParameter(const ParameterId& pId, bool value)
 {
 	if ((pId.unitOperation != _unitOpIdx) && (pId.unitOperation != UnitOpIndep))
 		return false;
@@ -2574,7 +2574,7 @@ bool GeneralRateModel2D::setParameter(const ParameterId& pId, bool value)
 	return UnitOperationBase::setParameter(pId, value);
 }
 
-void GeneralRateModel2D::setSensitiveParameterValue(const ParameterId& pId, double value)
+void GeneralRateModel2DFV::setSensitiveParameterValue(const ParameterId& pId, double value)
 {
 	if (pId.unitOperation == _unitOpIdx)
 	{
@@ -2615,7 +2615,7 @@ void GeneralRateModel2D::setSensitiveParameterValue(const ParameterId& pId, doub
 		updateRadialDisc();
 }
 
-bool GeneralRateModel2D::setSensitiveParameter(const ParameterId& pId, unsigned int adDirection, double adValue)
+bool GeneralRateModel2DFV::setSensitiveParameter(const ParameterId& pId, unsigned int adDirection, double adValue)
 {
 	if (pId.unitOperation == _unitOpIdx)
 	{
@@ -2704,14 +2704,14 @@ bool GeneralRateModel2D::setSensitiveParameter(const ParameterId& pId, unsigned 
 }
 
 
-int GeneralRateModel2D::Exporter::writeMobilePhase(double* buffer) const
+int GeneralRateModel2DFV::Exporter::writeMobilePhase(double* buffer) const
 {
 	const int blockSize = numMobilePhaseDofs();
 	std::copy_n(_idx.c(_data), blockSize, buffer);
 	return blockSize;
 }
 
-int GeneralRateModel2D::Exporter::writeSolidPhase(double* buffer) const
+int GeneralRateModel2DFV::Exporter::writeSolidPhase(double* buffer) const
 {
 	int numWritten = 0;
 	for (unsigned int i = 0; i < _disc.nParType; ++i)
@@ -2723,7 +2723,7 @@ int GeneralRateModel2D::Exporter::writeSolidPhase(double* buffer) const
 	return numWritten;
 }
 
-int GeneralRateModel2D::Exporter::writeParticleMobilePhase(double* buffer) const
+int GeneralRateModel2DFV::Exporter::writeParticleMobilePhase(double* buffer) const
 {
 	int numWritten = 0;
 	for (unsigned int i = 0; i < _disc.nParType; ++i)
@@ -2735,7 +2735,7 @@ int GeneralRateModel2D::Exporter::writeParticleMobilePhase(double* buffer) const
 	return numWritten;
 }
 
-int GeneralRateModel2D::Exporter::writeSolidPhase(unsigned int parType, double* buffer) const
+int GeneralRateModel2DFV::Exporter::writeSolidPhase(unsigned int parType, double* buffer) const
 {
 	cadet_assert(parType < _disc.nParType);
 
@@ -2753,7 +2753,7 @@ int GeneralRateModel2D::Exporter::writeSolidPhase(unsigned int parType, double* 
 	return _disc.nCol * _disc.nRad * _disc.nParCell[parType] * _disc.strideBound[parType];
 }
 
-int GeneralRateModel2D::Exporter::writeParticleMobilePhase(unsigned int parType, double* buffer) const
+int GeneralRateModel2DFV::Exporter::writeParticleMobilePhase(unsigned int parType, double* buffer) const
 {
 	cadet_assert(parType < _disc.nParType);
 
@@ -2771,34 +2771,34 @@ int GeneralRateModel2D::Exporter::writeParticleMobilePhase(unsigned int parType,
 	return _disc.nCol * _disc.nRad * _disc.nParCell[parType] * _disc.nComp;
 }
 
-int GeneralRateModel2D::Exporter::writeParticleFlux(double* buffer) const
+int GeneralRateModel2DFV::Exporter::writeParticleFlux(double* buffer) const
 {
 	const int blockSize = numParticleFluxDofs();
 	std::copy_n(_idx.jf(_data), blockSize, buffer);
 	return blockSize;
 }
 
-int GeneralRateModel2D::Exporter::writeParticleFlux(unsigned int parType, double* buffer) const
+int GeneralRateModel2DFV::Exporter::writeParticleFlux(unsigned int parType, double* buffer) const
 {
 	const unsigned int blockSize = _disc.nComp * _disc.nRad * _disc.nCol;
 	std::copy_n(_idx.jf(_data) + blockSize * parType, blockSize, buffer);
 	return blockSize;
 }
 
-int GeneralRateModel2D::Exporter::writeInlet(unsigned int port, double* buffer) const
+int GeneralRateModel2DFV::Exporter::writeInlet(unsigned int port, double* buffer) const
 {
 	cadet_assert(port < _disc.nRad);
 	std::copy_n(_data + port * _disc.nComp, _disc.nComp, buffer);
 	return _disc.nComp;
 }
 
-int GeneralRateModel2D::Exporter::writeInlet(double* buffer) const
+int GeneralRateModel2DFV::Exporter::writeInlet(double* buffer) const
 {
 	std::copy_n(_data, _disc.nComp * _disc.nRad, buffer);
 	return _disc.nComp * _disc.nRad;
 }
 
-int GeneralRateModel2D::Exporter::writeOutlet(unsigned int port, double* buffer) const
+int GeneralRateModel2DFV::Exporter::writeOutlet(unsigned int port, double* buffer) const
 {
 	cadet_assert(port < _disc.nRad);
 
@@ -2810,7 +2810,7 @@ int GeneralRateModel2D::Exporter::writeOutlet(unsigned int port, double* buffer)
 	return _disc.nComp;
 }
 
-int GeneralRateModel2D::Exporter::writeOutlet(double* buffer) const
+int GeneralRateModel2DFV::Exporter::writeOutlet(double* buffer) const
 {
 	for (int i = 0; i < _disc.nRad; ++i)
 	{

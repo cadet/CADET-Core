@@ -15,8 +15,8 @@
  * Defines the lumped rate model with pores (LRMP).
  */
 
-#ifndef LIBCADET_LUMPEDRATEMODELWITHPORES_HPP_
-#define LIBCADET_LUMPEDRATEMODELWITHPORES_HPP_
+#ifndef LIBCADET_LUMPEDRATEMODELWITHPORESFV_HPP_
+#define LIBCADET_LUMPEDRATEMODELWITHPORESFV_HPP_
 
 #include "UnitOperationBase.hpp"
 #include "cadet/StrongTypes.hpp"
@@ -39,22 +39,22 @@
 namespace
 {
 	template <typename Operator>
-	struct LumpedRateModelWithPoresName { };
+	struct LumpedRateModelWithPoresFVName { };
 
 	template <>
-	struct LumpedRateModelWithPoresName<cadet::model::parts::AxialConvectionDispersionOperatorFV>
+	struct LumpedRateModelWithPoresFVName<cadet::model::parts::AxialConvectionDispersionOperatorFV>
 	{
 		static const char* identifier() CADET_NOEXCEPT { return "LUMPED_RATE_MODEL_WITH_PORES_FV"; }
 	};
 
 	template <>
-	struct LumpedRateModelWithPoresName<cadet::model::parts::RadialConvectionDispersionOperatorFV>
+	struct LumpedRateModelWithPoresFVName<cadet::model::parts::RadialConvectionDispersionOperatorFV>
 	{
 		static const char* identifier() CADET_NOEXCEPT { return "RADIAL_LUMPED_RATE_MODEL_WITH_PORES_FV"; }
 	};
 
 	template <>
-	struct LumpedRateModelWithPoresName<cadet::model::parts::FrustumConvectionDispersionOperatorFV>
+	struct LumpedRateModelWithPoresFVName<cadet::model::parts::FrustumConvectionDispersionOperatorFV>
 	{
 		static const char* identifier() CADET_NOEXCEPT { return "FRUSTUM_LUMPED_RATE_MODEL_WITH_PORES_FV"; }
 	};
@@ -88,12 +88,12 @@ u c_{\text{in},i}(t) &= u c_i(t,0) - D_{\text{ax},i} \frac{\partial c_i}{\partia
  * Methods are described in @cite VonLieres2010a (WENO, linear solver), @cite Puttmann2013 @cite Puttmann2016 (forward sensitivities, AD, band compression)
  */
 template <typename ConvDispOperator>
-class LumpedRateModelWithPores : public UnitOperationBase
+class LumpedRateModelWithPoresFV : public UnitOperationBase
 {
 public:
 
-	LumpedRateModelWithPores(UnitOpIdx unitOpIdx);
-	virtual ~LumpedRateModelWithPores() CADET_NOEXCEPT;
+	LumpedRateModelWithPoresFV(UnitOpIdx unitOpIdx);
+	virtual ~LumpedRateModelWithPoresFV() CADET_NOEXCEPT;
 
 	virtual unsigned int numDofs() const CADET_NOEXCEPT;
 	virtual unsigned int numPureDofs() const CADET_NOEXCEPT;
@@ -107,7 +107,7 @@ public:
 	virtual unsigned int numOutletPorts() const CADET_NOEXCEPT { return 1; }
 	virtual bool canAccumulate() const CADET_NOEXCEPT { return false; }
 
-	static const char* identifier() CADET_NOEXCEPT { return LumpedRateModelWithPoresName<ConvDispOperator>::identifier(); }
+	static const char* identifier() CADET_NOEXCEPT { return LumpedRateModelWithPoresFVName<ConvDispOperator>::identifier(); }
 	virtual const char* unitOperationName() const CADET_NOEXCEPT { return identifier(); }
 
 	virtual bool configureModelDiscretization(IParameterProvider& paramProvider, const IConfigHelper& helper);
@@ -339,7 +339,7 @@ protected:
 	BENCH_TIMER(_timerMatVec)
 	BENCH_TIMER(_timerGmres)
 
-	// Wrapper for calling the corresponding function in GeneralRateModel class
+	// Wrapper for calling the corresponding function in GeneralRateModelFV class
 	template <typename Op_t>
 	friend int schurComplementMultiplierLRMPores(void* userData, double const* x, double* z);
 
@@ -395,8 +395,8 @@ protected:
 	{
 	public:
 
-		Exporter(const Discretization& disc, const LumpedRateModelWithPores& model, double const* data) : _disc(disc), _idx(disc), _model(model), _data(data) { }
-		Exporter(const Discretization&& disc, const LumpedRateModelWithPores& model, double const* data) = delete;
+		Exporter(const Discretization& disc, const LumpedRateModelWithPoresFV& model, double const* data) : _disc(disc), _idx(disc), _model(model), _data(data) { }
+		Exporter(const Discretization&& disc, const LumpedRateModelWithPoresFV& model, double const* data) = delete;
 
 		virtual bool hasParticleFlux() const CADET_NOEXCEPT { return true; }
 		virtual bool hasParticleMobilePhase() const CADET_NOEXCEPT { return true; }
@@ -455,20 +455,20 @@ protected:
 	protected:
 		const Discretization& _disc;
 		const Indexer _idx;
-		const LumpedRateModelWithPores& _model;
+		const LumpedRateModelWithPoresFV& _model;
 		double const* const _data;
 	};
 };
 
-extern template class LumpedRateModelWithPores<parts::AxialConvectionDispersionOperatorFV>;
-extern template class LumpedRateModelWithPores<parts::RadialConvectionDispersionOperatorFV>;
-extern template class LumpedRateModelWithPores<parts::FrustumConvectionDispersionOperatorFV>;
+extern template class LumpedRateModelWithPoresFV<parts::AxialConvectionDispersionOperatorFV>;
+extern template class LumpedRateModelWithPoresFV<parts::RadialConvectionDispersionOperatorFV>;
+extern template class LumpedRateModelWithPoresFV<parts::FrustumConvectionDispersionOperatorFV>;
 
-IUnitOperation* createAxialFVLRMP(UnitOpIdx uoId);
-IUnitOperation* createRadialFVLRMP(UnitOpIdx uoId);
-IUnitOperation* createFrustumFVLRMP(UnitOpIdx uoId);
+IUnitOperation* createAxialLRMPFV(UnitOpIdx uoId);
+IUnitOperation* createRadialLRMPFV(UnitOpIdx uoId);
+IUnitOperation* createFrustumLRMPFV(UnitOpIdx uoId);
 
 } // namespace model
 } // namespace cadet
 
-#endif  // LIBCADET_LUMPEDRATEMODELWITHPORES_HPP_
+#endif  // LIBCADET_LUMPEDRATEMODELWITHPORESFV_HPP_
