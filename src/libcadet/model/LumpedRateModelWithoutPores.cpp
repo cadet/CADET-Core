@@ -962,10 +962,10 @@ namespace cadet
 					{
 						LinearBufferAllocator tlmAlloc = threadLocalMem.get();
 						const int pointOffset = point * idxr.strideColNode();
-						cm.applyToMatrix(_jac, _disc.nComp, pointOffset, 0, _jac.cols(), _cMJacobianEntries.data(), _cMJacobianEntries.size());
+						cm.applyToMatrix(jac, _disc.nComp, pointOffset, 0, jac.cols(), _cMJacobianEntries.data(), _cMJacobianEntries.size());
 						for (unsigned int reaction = 0; reaction < nEq; ++reaction)
-							_jac.innerVector(pointOffset + nMoieties + reaction) *= 0.0;
-						linalg::BandedEigenSparseRowIterator eqJac(_jac, pointOffset + nMoieties);
+							jac.visitRow(pointOffset + nMoieties + reaction, 0, jac.cols(), [](Eigen::Index, double& value) { value = 0.0; });
+						linalg::BandedEigenSparseRowIterator eqJac(jac, pointOffset + nMoieties);
 						unsigned int eqIdx = 0;
 						for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
 						{
@@ -2343,6 +2343,7 @@ namespace cadet
 			double* const fixedSensitivity = static_cast<double*>(fixedSensitivityBuffer);
 			double* const initialState = static_cast<double*>(initialStateBuffer);
 			linalg::DenseMatrixView jacobianMatrix(static_cast<double*>(matrixBuffer), static_cast<lapackInt_t*>(pivotBuffer), probSize, probSize);
+			linalg::JacobianMatrixView jac = jacobian();
 
 			for (unsigned int point = 0; point < _disc.nPoints; ++point)
 			{
@@ -2361,7 +2362,7 @@ namespace cadet
 				// Recover the bound state used before coupled initialization without storing a per-node delta.
 				_binding[0]->preConsistentInitialState(simTime.t, simTime.secIdx, colPos, initialState + _disc.nComp, initialState, tlmAlloc.manageRemainingMemory());
 				jacobianMatrix.setAll(0.0);
-				linalg::copyMatrixSubset(_jac, mask, mask, jacOffset, jacOffset, jacobianMatrix);
+				linalg::copyMatrixSubset(jac, mask, mask, jacOffset, jacOffset, jacobianMatrix);
 				jacobianMatrix.submatrixSetAll(0.0, 0, 0, _disc.nComp, probSize);
 
 				const active invBeta = 1.0 / totalPorosity(point) - 1.0;
@@ -2406,7 +2407,7 @@ namespace cadet
 					const int globalRow = jacOffset + _disc.nComp + bound;
 					double fixedContribution = 0.0;
 					for (unsigned int state = 0; state < static_cast<unsigned int>(mask.len); ++state)
-						fixedContribution += _jac.coeff(globalRow, jacOffset + state) * fixedSensitivity[state];
+						fixedContribution += jac.coeff(globalRow, jacOffset + state) * fixedSensitivity[state];
 					rhs[selectedRow++] = -adRes[stateOffset + _disc.nComp + bound].getADValue(param) - fixedContribution;
 				}
 

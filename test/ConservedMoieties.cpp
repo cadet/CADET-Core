@@ -774,7 +774,7 @@ TEST_CASE("LRM DG liquid equilibrium MAL coupled binding sparse vs banded Jacobi
 		jpp.set("IS_KINETIC", std::vector<int>{0});
 		jpp.popScope();
 		jpp.pushScope("discretization");
-		jpp.set("BANDED_JACOBIAN", banded);
+		jpp.set("LINEAR_SOLVER", banded ? "Band" : "SparseLU");
 		jpp.popScope();
 
 		cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
