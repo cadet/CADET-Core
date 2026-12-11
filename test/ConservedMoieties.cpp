@@ -30,6 +30,7 @@
 #include "Utils.hpp"
 #include "common/Driver.hpp"
 #include "linalg/Norms.hpp"
+#include "JacobianHelper.hpp"
 #include "model/StirredTankModel.hpp"
 #include "model/UnitOperation.hpp"
 #include "model/reaction/ConservedMoieties.hpp"
@@ -1151,4 +1152,230 @@ TEST_CASE("2D column rejects a rapid-equilibrium particle liquid reaction", "[Co
 	REQUIRE_THROWS_AS(cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb), cadet::InvalidParameterException);
 
 	destroyModelBuilder(mb);
+}
+
+namespace
+{
+	/**
+	 * @brief Creates an MCT with the reaction A <-> B in rapid equilibrium in the bulk liquid
+	 * @details The equilibrium of the mass action law reads c_B = 2 c_A, so the conserved moiety
+	 *          c_A + c_B = 3 of INIT_C = (2.7, 0.3) is split into c = (1, 2).
+	 *          With two channels, the second channel flows backwards if @p opposingFlow is set.
+	 */
+	cadet::JsonParameterProvider createMCTWithBulkLiquidEquilibrium(unsigned int nChannel, bool opposingFlow, const std::string& linearSolver = "")
+	{
+		nlohmann::json config;
+		config["UNIT_TYPE"] = "MULTI_CHANNEL_TRANSPORT";
+		config["NCOMP"] = 2;
+		config["COL_DISPERSION"] = 1e-4;
+		config["NCHANNEL"] = nChannel;
+		config["BED_LENGTH"] = 1.0;
+		config["INIT_C"] = {2.7, 0.3};
+
+		if (nChannel == 1)
+		{
+			config["EXCHANGE_MATRIX"] = {0.0, 0.0};
+			config["CHANNEL_CROSS_SECTION_AREAS"] = {1.0};
+			config["VELOCITY"] = {opposingFlow ? -1.0 : 1.0};
+		}
+		else
+		{
+			config["EXCHANGE_MATRIX"] = {0.0, 0.0, 0.01, 0.02, 0.03, 0.01, 0.0, 0.0};
+			config["CHANNEL_CROSS_SECTION_AREAS"] = {1.0, 1.0};
+			config["VELOCITY"] = {1.0, opposingFlow ? -1.0 : 1.0};
+		}
+
+		nlohmann::json disc;
+		disc["NCOL"] = 8;
+		disc["USE_ANALYTIC_JACOBIAN"] = true;
+		if (!linearSolver.empty())
+			disc["LINEAR_SOLVER_BULK"] = linearSolver;
+		disc["weno"]["WENO_ORDER"] = 3;
+		disc["weno"]["BOUNDARY_MODEL"] = 0;
+		disc["weno"]["WENO_EPS"] = 1e-10;
+		config["discretization"] = disc;
+
+		config["NREAC_LIQUID"] = 1;
+		config["liquid_reaction_000"]["TYPE"] = "MASS_ACTION_LAW";
+		config["liquid_reaction_000"]["MAL_KFWD"] = {2.0};
+		config["liquid_reaction_000"]["MAL_KBWD"] = {1.0};
+		config["liquid_reaction_000"]["MAL_STOICHIOMETRY"] = {-1.0, 1.0};
+		config["liquid_reaction_000"]["IS_KINETIC"] = {0};
+
+		return cadet::JsonParameterProvider(config);
+	}
+}
+
+TEST_CASE("MCT liquid equilibrium MAL Jacobian vs AD", "[MCT],[MassActionLaw],[ReactionModel],[Jacobian],[AD],[CI],[ConservedMoieties]")
+{
+	for (int opposingFlow = 0; opposingFlow < 2; ++opposingFlow)
+	{
+		SECTION(opposingFlow ? "Opposing flow" : "Forward flow")
+		{
+			// The FD pattern check is skipped, since the inlet Jacobian couples all channels to the inlet of the first one
+			cadet::JsonParameterProvider jpp = createMCTWithBulkLiquidEquilibrium(2, opposingFlow);
+			cadet::test::column::testJacobianAD(jpp, 1e10, std::numeric_limits<float>::epsilon() * 100.0, {1.0, 1.0});
+		}
+	}
+}
+
+TEST_CASE("MCT liquid equilibrium MAL Jacobian vs FD including inlet", "[MCT],[MassActionLaw],[ReactionModel],[Jacobian],[FD],[Inlet],[CI],[ConservedMoieties]")
+{
+	// One channel only, since the inlet Jacobian couples all channels to the inlet of the first one
+	for (int opposingFlow = 0; opposingFlow < 2; ++opposingFlow)
+	{
+		SECTION(opposingFlow ? "Backward flow" : "Forward flow")
+		{
+			cadet::JsonParameterProvider jpp = createMCTWithBulkLiquidEquilibrium(1, opposingFlow);
+			cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+			REQUIRE(nullptr != mb);
+			cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
+			std::vector<cadet::active> rates(unit->numInletPorts(), 1.0);
+			unit->setFlowRates(rates.data(), rates.data());
+
+			const unsigned int nDofs = unit->numDofs();
+			std::vector<double> y(nDofs, 0.0);
+			std::vector<double> res(nDofs, 0.0);
+			std::vector<double> dir(nDofs, 0.0);
+			std::vector<double> colA(nDofs, 0.0);
+			std::vector<double> colB(nDofs, 0.0);
+			cadet::test::util::populate(y.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, nDofs);
+
+			cadet::util::ThreadLocalStorage tls;
+			tls.resize(unit->threadLocalMemorySize());
+			const cadet::AdJacobianParams noAdParams{nullptr, nullptr, 0u};
+			const cadet::SimulationTime simTime{0.0, 0u};
+			unit->notifyDiscontinuousSectionTransition(0.0, 0u, {y.data(), nullptr}, noAdParams);
+			unit->residualWithJacobian(simTime, {y.data(), nullptr}, res.data(), noAdParams, tls);
+
+			cadet::test::compareJacobianFD(
+				[&](double const* lDir, double* lRes) { unit->residual(simTime, {lDir, nullptr}, lRes, tls); },
+				[&](double const* lDir, double* lRes) { unit->multiplyWithJacobian(simTime, {y.data(), nullptr}, lDir, 1.0, 0.0, lRes); },
+				y.data(), dir.data(), colA.data(), colB.data(), nDofs, 1e-6, 1e-7, 1e-5);
+
+			mb->destroyUnitOperation(unit);
+			destroyModelBuilder(mb);
+		}
+	}
+}
+
+TEST_CASE("MCT liquid equilibrium MAL time derivative Jacobian vs FD", "[MCT],[MassActionLaw],[ReactionModel],[Jacobian],[FD],[CI],[ConservedMoieties]")
+{
+	cadet::JsonParameterProvider jpp = createMCTWithBulkLiquidEquilibrium(2, true);
+	cadet::test::unitoperation::testTimeDerivativeJacobianFD(jpp, 1e-6, 0.0, 1e-3);
+}
+
+TEST_CASE("MCT liquid equilibrium MAL consistent initialization", "[MCT],[MassActionLaw],[ReactionModel],[ConsistentInit],[CI],[ConservedMoieties]")
+{
+	for (int opposingFlow = 0; opposingFlow < 2; ++opposingFlow)
+	{
+		for (int adMode = 0; adMode < 2; ++adMode)
+		{
+			SECTION(std::string(opposingFlow ? "Opposing flow" : "Forward flow") + ", AD " + (adMode ? "enabled" : "disabled"))
+			{
+				cadet::JsonParameterProvider jpp = createMCTWithBulkLiquidEquilibrium(2, opposingFlow);
+				cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+				REQUIRE(nullptr != mb);
+				cadet::ad::setDirections(cadet::ad::getMaxDirections());
+				cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
+				std::vector<cadet::active> rates(unit->numInletPorts(), 1.0);
+				unit->setFlowRates(rates.data(), rates.data());
+
+				const unsigned int nComp = unit->numComponents();
+				const unsigned int inletDofs = unit->numDofs() - unit->numPureDofs();
+				const unsigned int nBlocks = unit->numPureDofs() / nComp;
+
+				std::vector<double> y(unit->numDofs(), 0.0);
+				cadet::test::util::populate(y.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, unit->numDofs());
+				for (unsigned int block = 0; block < nBlocks; ++block)
+				{
+					y[inletDofs + block * nComp] = 2.7;
+					y[inletDofs + block * nComp + 1] = 0.3;
+				}
+
+				cadet::test::unitoperation::testConsistentInitialization(unit, adMode > 0, y.data(), 1e-14, 1e-10);
+
+				for (unsigned int block = 0; block < nBlocks; ++block)
+				{
+					CHECK(y[inletDofs + block * nComp] == cadet::test::makeApprox(1.0, 1e-12, 1e-12));
+					CHECK(y[inletDofs + block * nComp + 1] == cadet::test::makeApprox(2.0, 1e-12, 1e-12));
+				}
+
+				mb->destroyUnitOperation(unit);
+				destroyModelBuilder(mb);
+			}
+		}
+	}
+}
+
+TEST_CASE("MCT liquid equilibrium MAL initial concentration sensitivity", "[MCT],[MassActionLaw],[ReactionModel],[Sensitivity],[ConsistentInit],[CI],[ConservedMoieties]")
+{
+	for (int opposingFlow = 0; opposingFlow < 2; ++opposingFlow)
+	{
+		SECTION(opposingFlow ? "Opposing flow" : "Forward flow")
+		{
+			cadet::JsonParameterProvider jpp = createMCTWithBulkLiquidEquilibrium(2, opposingFlow);
+			cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+			REQUIRE(nullptr != mb);
+			cadet::ad::setDirections(cadet::ad::getMaxDirections());
+			cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
+			REQUIRE(unit->setSensitiveParameter(cadet::makeParamId("INIT_C", 0, 0, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep), 0, 1.0));
+			REQUIRE(unit->numSensParams() == 1);
+			std::vector<cadet::active> rates(unit->numInletPorts(), 1.0);
+			unit->setFlowRates(rates.data(), rates.data());
+
+			const unsigned int nDofs = unit->numDofs();
+			std::vector<double> y(nDofs, 0.0);
+			std::vector<double> yDot(nDofs, 0.0);
+			std::vector<cadet::active> adRes(nDofs);
+			const cadet::AdJacobianParams adParams{adRes.data(), nullptr, 1u};
+			unit->prepareADvectors(adParams);
+			unit->readInitialCondition(jpp);
+			unit->applyInitialCondition(cadet::SimulationState{y.data(), yDot.data()});
+
+			cadet::util::ThreadLocalStorage tls;
+			tls.resize(unit->threadLocalMemorySize());
+			const cadet::SimulationTime simTime{0.0, 0u};
+			unit->notifyDiscontinuousSectionTransition(0.0, 0u, {y.data(), yDot.data()}, adParams);
+			unit->consistentInitialState(simTime, y.data(), adParams, 1e-14, tls);
+			unit->residualWithJacobian(simTime, {y.data(), nullptr}, yDot.data(), adParams, tls);
+			unit->consistentInitialTimeDerivative(simTime, y.data(), yDot.data(), tls);
+			unit->residualSensFwdWithJacobian(simTime, {y.data(), yDot.data()}, adParams, tls);
+
+			std::vector<double> sensY(nDofs, 0.0);
+			std::vector<double> sensYdot(nDofs, 0.0);
+			std::vector<double*> sensYPtr{sensY.data()};
+			std::vector<double*> sensYdotPtr{sensYdot.data()};
+			unit->initializeSensitivityStates(sensYPtr);
+			unit->consistentInitialSensitivity(simTime, {y.data(), yDot.data()}, sensYPtr, sensYdotPtr, adRes.data(), tls);
+
+			// Raising INIT_C of the first component raises the conserved moiety by one, which the
+			// equilibrium c_B = 2 c_A splits into (1/3, 2/3)
+			const unsigned int nComp = unit->numComponents();
+			const unsigned int inletDofs = nDofs - unit->numPureDofs();
+			for (unsigned int block = 0; block < unit->numPureDofs() / nComp; ++block)
+			{
+				CHECK(y[inletDofs + block * nComp] == cadet::test::makeApprox(1.0, 1e-12, 1e-12));
+				CHECK(sensY[inletDofs + block * nComp] == cadet::test::makeApprox(1.0 / 3.0, 1e-11, 1e-11));
+				CHECK(sensY[inletDofs + block * nComp + 1] == cadet::test::makeApprox(2.0 / 3.0, 1e-11, 1e-11));
+			}
+
+			// The initialized sensitivities have to satisfy the sensitivity system
+			std::vector<double> sensRes(nDofs, 0.0);
+			std::vector<const double*> sensYConst{sensY.data()};
+			std::vector<const double*> sensYdotConst{sensYdot.data()};
+			std::vector<double*> sensResPtr{sensRes.data()};
+			std::vector<double> tmp1(nDofs, 0.0);
+			std::vector<double> tmp2(nDofs, 0.0);
+			std::vector<double> tmp3(nDofs, 0.0);
+			unit->residualSensFwdAdOnly(simTime, {y.data(), yDot.data()}, adRes.data(), tls);
+			unit->residualSensFwdCombine(simTime, {y.data(), yDot.data()}, sensYConst, sensYdotConst, sensResPtr, adRes.data(), tmp1.data(), tmp2.data(), tmp3.data());
+			CHECK(cadet::linalg::linfNorm(sensRes.data() + inletDofs, nDofs - inletDofs) <= 1e-10);
+
+			CHECK_THROWS_AS(unit->leanConsistentInitialSensitivity(simTime, {y.data(), yDot.data()}, sensYPtr, sensYdotPtr, adRes.data(), tls), cadet::InvalidParameterException);
+
+			mb->destroyUnitOperation(unit);
+			destroyModelBuilder(mb);
+		}
+	}
 }
