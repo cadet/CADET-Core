@@ -586,7 +586,7 @@ TEST_CASE("LRM DG kinetic and equilibrium MAL share liquid equilibrium", "[LRM],
 	destroyModelBuilder(mb);
 }
 
-TEST_CASE("LRM DG liquid equilibrium MAL Jacobians", "[LRM],[DG],[MassActionLaw],[ReactionModel],[Jacobian],[AD],[FD],[ConservedMoieties]")
+TEST_CASE("LRM DG liquid equilibrium MAL Jacobians", "[LRM],[DG],[MassActionLaw],[ReactionModel],[Jacobian],[AD],[FD],[CI],[ConservedMoieties]")
 {
 	cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("LUMPED_RATE_MODEL_WITHOUT_PORES", "DG");
 	jpp.set("NREAC_LIQUID", 1);
@@ -740,7 +740,7 @@ TEST_CASE("LRM DG liquid equilibrium MAL coupled binding initialization", "[LRM]
 	destroyModelBuilder(mb);
 }
 
-TEST_CASE("LRM DG liquid equilibrium MAL coupled binding sparse vs banded Jacobian", "[LRM],[DG],[MassActionLaw],[ReactionModel],[Binding],[ConsistentInit],[Jacobian],[ConservedMoieties]")
+TEST_CASE("LRM DG liquid equilibrium MAL coupled binding sparse vs banded Jacobian", "[LRM],[DG],[MassActionLaw],[ReactionModel],[Binding],[ConsistentInit],[Jacobian],[CI],[ConservedMoieties]")
 {
 	// Runs the conserved moiety reformulation through the sparse and the banded solver.
 	struct Result
