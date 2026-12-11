@@ -2189,6 +2189,12 @@ namespace cadet
 		template <typename ConvDispOperator>
 		void LumpedRateModelWithoutPores<ConvDispOperator>::leanConsistentInitialState(const SimulationTime& simTime, double* const vecStateY, const AdJacobianParams& adJac, double errorTol, util::ThreadLocalStorage& threadLocalMem)
 		{
+			// Step 1 keeps the state as it is, which leaves the liquid equilibrium equations unsolved.
+			// They are algebraic and hold no time derivative that leanConsistentInitialTimeDerivative()
+			// could use to absorb the resulting residual, so it would remain in the initial state
+			// instead of being repaired in step 2.
+			if (_reaction.conservedMoieties("liquid").hasRapidEquilibrium())
+				throw InvalidParameterException("LumpedRateModelWithoutPores lean consistent initialization: reactions in rapid equilibrium are not supported yet");
 		}
 
 		/**
