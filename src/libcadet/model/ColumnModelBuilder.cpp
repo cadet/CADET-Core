@@ -19,7 +19,6 @@
 #endif
 #include "model/GeneralRateModel.hpp"
 #include "model/LumpedRateModelWithoutPores.hpp"
-#include "model/LumpedRateModelWithoutPoresDG.hpp"
 #include "model/LumpedRateModelWithPores.hpp"
 #include "CompileTimeConfig.hpp"
 #include "LoggingUtils.hpp"
@@ -174,6 +173,10 @@ namespace model
 		// discretization of general rate particles up front, so that a mixed bulk/particle discretization is routed
 		// to the modular ColumnModel1D, which combines any bulk with any particle discretization.
 		// Only general rate particles are spatially resolved, all other particle models ignore SPATIAL_METHOD.
+		// A column whose particles hold no transport at all is solved by the unified unit operation
+		// alone, so the arrow head optimization has nothing left to select for it, see below.
+		bool withoutParticleTransport = (paramProvider.getInt("NPARTYPE") < 1) || (uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES");
+
 		std::string parDiscName = "FV";
 		if (paramProvider.getInt("NPARTYPE") > 0 && paramProvider.exists("particle_type_000"))
 		{
@@ -183,6 +186,9 @@ namespace model
 			const bool poreDiffusion = paramProvider.exists("HAS_PORE_DIFFUSION") ? paramProvider.getBool("HAS_PORE_DIFFUSION") : false;
 			const bool surfaceDiffusion = paramProvider.exists("HAS_SURFACE_DIFFUSION") ? paramProvider.getBool("HAS_SURFACE_DIFFUSION") : false;
 			const bool generalRateParticle = (filmDiffusion && (poreDiffusion || surfaceDiffusion)) || uoType == "GENERAL_RATE_MODEL" || uoType == "GRM";
+
+			if (!generalRateParticle && ParticleModel(filmDiffusion, poreDiffusion, surfaceDiffusion).getParticleTransportType() == "LIQUID_EQUILIBRIUM_PARTICLE")
+				withoutParticleTransport = true;
 
 			if (generalRateParticle && paramProvider.exists("discretization"))
 			{
@@ -217,9 +223,12 @@ namespace model
 		// ARROW_HEAD_OPTIMIZATION defaults to true for FV bulk and FV particle discretization, preserving the
 		// existing block-structured (arrow-head) Jacobian solver in the dedicated FV unit operation classes.
 		// Set it to false to route FV through ColumnModel1D (global sparse solver).
-		const bool arrowHeadOpt = paramProvider.exists("FV_ARROW_HEAD_OPTIMIZATION")
-			? paramProvider.getBool("FV_ARROW_HEAD_OPTIMIZATION")
-			: (discName == "FV" && parDiscName == "FV");
+		// A column without particle transport has no dedicated unit operation left to select, so the field
+		// is ignored there rather than rejected, which keeps an input file written for either route valid.
+		const bool arrowHeadOpt = !withoutParticleTransport
+			&& (paramProvider.exists("FV_ARROW_HEAD_OPTIMIZATION")
+				? paramProvider.getBool("FV_ARROW_HEAD_OPTIMIZATION")
+				: (discName == "FV" && parDiscName == "FV"));
 
 		if (arrowHeadOpt && discName != "FV")
 		{
@@ -281,11 +290,11 @@ namespace model
 					else if (discName == "FV")
 					{
 						if (colGeometry == "AXIAL_FLOW_CYLINDER")
-							model = arrowHeadOpt ? createAxialFVLRM(uoId) : createAxialLRMFVsparse(uoId);
+							model = createAxialLRMFVsparse(uoId);
 						else if (colGeometry == "RADIAL_FLOW_CYLINDER_SHELL")
-							model = arrowHeadOpt ? createRadialFVLRM(uoId) : createRadialLRMFVsparse(uoId);
+							model = createRadialLRMFVsparse(uoId);
 						else if (colGeometry == "AXIAL_FLOW_FRUSTUM")
-							model = arrowHeadOpt ? createFrustumFVLRM(uoId) : createFrustumLRMFVsparse(uoId);
+							model = createFrustumLRMFVsparse(uoId);
 					}
 					else
 						LOG(Error) << "Unknown bulk discretization type " << discName << " for unit " << uoId;
@@ -333,24 +342,12 @@ namespace model
 			}
 			else if (discName == "FV")
 			{
-				if (arrowHeadOpt)
-				{
-					if (colGeometry == "AXIAL_FLOW_CYLINDER")
-						model = createAxialFVLRM(uoId);
-					else if (colGeometry == "RADIAL_FLOW_CYLINDER_SHELL")
-						model = createRadialFVLRM(uoId);
-					else if (colGeometry == "AXIAL_FLOW_FRUSTUM")
-						model = createFrustumFVLRM(uoId);
-				}
-				else
-				{
-					if (colGeometry == "AXIAL_FLOW_CYLINDER")
-						model = createAxialCol1DFV(uoId);
-					else if (colGeometry == "RADIAL_FLOW_CYLINDER_SHELL")
-						model = createRadialCol1DFV(uoId);
-					else if (colGeometry == "AXIAL_FLOW_FRUSTUM")
-						model = createFrustumCol1DFV(uoId);
-				}
+				if (colGeometry == "AXIAL_FLOW_CYLINDER")
+					model = createAxialCol1DFV(uoId);
+				else if (colGeometry == "RADIAL_FLOW_CYLINDER_SHELL")
+					model = createRadialCol1DFV(uoId);
+				else if (colGeometry == "AXIAL_FLOW_FRUSTUM")
+					model = createFrustumCol1DFV(uoId);
 			}
 			else
 			{
@@ -374,7 +371,7 @@ namespace model
 				if(colGeometry == "AXIAL_FLOW_CYLINDER")
 				{
 					if (uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES")
-						model = arrowHeadOpt ? createAxialFVLRM(uoId) : createAxialLRMFVsparse(uoId);
+						model = createAxialLRMFVsparse(uoId);
 					else if (uoType == "LUMPED_RATE_MODEL_WITH_PORES")
 						model = arrowHeadOpt ? createAxialFVLRMP(uoId) : createAxialCol1DFV(uoId);
 					else if (uoType == "GENERAL_RATE_MODEL")
@@ -383,7 +380,7 @@ namespace model
 				else if(colGeometry == "RADIAL_FLOW_CYLINDER_SHELL")
 				{
 					if (uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES")
-						model = arrowHeadOpt ? createRadialFVLRM(uoId) : createRadialLRMFVsparse(uoId);
+						model = createRadialLRMFVsparse(uoId);
 					else if (uoType == "LUMPED_RATE_MODEL_WITH_PORES")
 						model = arrowHeadOpt ? createRadialFVLRMP(uoId) : createRadialCol1DFV(uoId);
 					else if (uoType == "GENERAL_RATE_MODEL")
@@ -392,7 +389,7 @@ namespace model
 				else if(colGeometry == "AXIAL_FLOW_FRUSTUM")
 				{
 					if (uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES")
-						model = arrowHeadOpt ? createFrustumFVLRM(uoId) : createFrustumLRMFVsparse(uoId);
+						model = createFrustumLRMFVsparse(uoId);
 					else if (uoType == "LUMPED_RATE_MODEL_WITH_PORES")
 						model = arrowHeadOpt ? createFrustumFVLRMP(uoId) : createFrustumCol1DFV(uoId);
 					else if (uoType == "GENERAL_RATE_MODEL")
@@ -435,8 +432,8 @@ namespace model
 		models[RadialCol1DCollocationFV::identifier()] = selectColumnUnitOperation;
 		models[FrustumCol1DCollocationFV::identifier()] = selectColumnUnitOperation;
 
-		typedef LumpedRateModelWithoutPoresDG<parts::VariableCrossSectionConvectionDispersionOperatorBaseDG> VarCrossSectionLRMDG;
-		typedef LumpedRateModelWithoutPoresDG<parts::AxialConvectionDispersionOperatorBaseCollocationDG> AxialLRMCOLLOCATIONDG;
+		typedef LumpedRateModelWithoutPores<parts::VariableCrossSectionConvectionDispersionOperatorBaseDG> VarCrossSectionLRMDG;
+		typedef LumpedRateModelWithoutPores<parts::AxialConvectionDispersionOperatorBaseCollocationDG> AxialLRMCOLLOCATIONDG;
 
 		models[AxialLRMCOLLOCATIONDG::identifier()] = selectColumnUnitOperation;
 		models[VarCrossSectionLRMDG::identifier()] = selectColumnUnitOperation;
@@ -454,12 +451,6 @@ namespace model
 
 		models[AxialLRMPFV::identifier()] = selectColumnUnitOperation;
 		models[RadialLRMPFV::identifier()] = selectColumnUnitOperation;
-
-		typedef LumpedRateModelWithoutPores<parts::AxialConvectionDispersionOperatorBaseFV> AxialLRMFV;
-		typedef LumpedRateModelWithoutPores<parts::RadialConvectionDispersionOperatorBaseFV> RadialLRMFV;
-
-		models[AxialLRMFV::identifier()] = selectColumnUnitOperation;
-		models[RadialLRMFV::identifier()] = selectColumnUnitOperation;
 	}
 
 }  // namespace model

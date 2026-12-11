@@ -61,7 +61,7 @@ if (ENABLE_2D_MODELS)
 	list(APPEND TEST_ADDITIONAL_SOURCES SparseFactorizableMatrix.cpp TwoDimConvectionDispersionOperatorFV.cpp)
 endif()
 
-list(APPEND TEST_ADDITIONAL_SOURCES ColumnModel1D.cpp LumpedRateModelWithoutPoresDG.cpp)
+list(APPEND TEST_ADDITIONAL_SOURCES ColumnModel1D.cpp LumpedRateModelWithoutPores.cpp)
 if (ENABLE_2D_MODELS)
 	list(APPEND TEST_ADDITIONAL_SOURCES ColumnModel2D.cpp)
 endif()
