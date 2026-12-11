@@ -13,6 +13,7 @@
 #include "model/ColumnModel1D.hpp"
 #include "model/BindingModel.hpp"
 #include "linalg/Subset.hpp"
+#include "model/reaction/ConservedMoietyInitialization.hpp"
 #include "ParamReaderHelper.hpp"
 #include "AdUtils.hpp"
 #include "model/parts/BindingCellKernel.hpp"
@@ -284,94 +285,27 @@ void ColumnModel1D<ConvDispOperator>::consistentInitialBulkLiquidEquilibrium(con
 	Indexer idxr(_disc);
 
 	const auto& cm = _reaction.conservedMoieties("liquid");
-	if (cm.isEnabled() && cm.numEquilibriumReactions() > 0)
+	if (!cm.hasRapidEquilibrium())
+		return;
+
+	const unsigned int probSize = _disc.nComp;
+
+	if (cm.numMoieties() + cm.numEquilibriumReactions() != probSize)
+		throw InvalidParameterException("ColumnModel1D consistent initialization: Invalid equilibrium initialization size");
+
+	// The nonlinear solver factorizes this matrix, so it has to own its pivot array
+	linalg::DenseMatrix jacobianMatrix;
+	jacobianMatrix.resize(probSize, probSize);
+
+	for (unsigned int point = 0; point < _disc.nPoints; ++point)
 	{
-		const auto& L = cm.conservedMoietyMatrix();
-		const unsigned int nMoieties = cm.numMoieties();
-		const unsigned int nEq = cm.numEquilibriumReactions();
-		const unsigned int probSize = _disc.nComp;
+		LinearBufferAllocator tlmAlloc = threadLocalMem.get();
+		double* const cLocal = vecStateY + idxr.offsetC() + point * idxr.strideColNode();
+		const ColumnPosition colPos{ _convDispOp.relativeCoordinate(point), 0.0, 0.0 };
 
-		if (nMoieties + nEq != probSize)
-			throw InvalidParameterException("ColumnModel1D consistent initialization: Invalid equilibrium initialization size");
-
-		linalg::DenseMatrix jacobianMatrix;
-		jacobianMatrix.resize(probSize, probSize);
-
-		for (unsigned int point = 0; point < _disc.nPoints; ++point)
-		{
-			LinearBufferAllocator tlmAlloc = threadLocalMem.get();
-			double* const cLocal = vecStateY + idxr.offsetC() + point * idxr.strideColNode();
-			const ColumnPosition colPos{ _convDispOp.relativeCoordinate(point), 0.0, 0.0 };
-
-			BufferedArray<double> solutionBuffer = tlmAlloc.array<double>(probSize);
-			double* const solution = static_cast<double*>(solutionBuffer);
-
-			std::copy_n(cLocal, probSize, solution);
-
-			BufferedArray<double> conservedBuffer = tlmAlloc.array<double>(nMoieties);
-			double* const conserved = static_cast<double*>(conservedBuffer);
-
-			cm.applyToVector(conserved, cLocal, probSize);
-
-			BufferedArray<double> baNonlinMem = tlmAlloc.array<double>(_nonlinearSolver->workspaceSize(probSize));
-			double* const nonlinMem = static_cast<double*>(baNonlinMem);
-
-			std::function<bool(double const* const, linalg::detail::DenseMatrixBase&)> jacFunc;
-			jacFunc = [&](double const* const x, linalg::detail::DenseMatrixBase& mat)
-			{
-				mat.setAll(0.0);
-				// Upper part: Conserved moieties
-				for (unsigned int m = 0; m < nMoieties; ++m)
-				{
-					for (unsigned int i = 0; i < probSize; ++i)
-						mat.native(m, i) = L(m, i);
-				}
-
-				unsigned int eqIdx = 0;
-				for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
-				{
-					if (!reaction)
-						continue;
-
-					reaction->analyticEquilibriumJacobian(simTime.t, simTime.secIdx, colPos, probSize, x, eqIdx, nMoieties,
-						mat.row(nMoieties), tlmAlloc.manageRemainingMemory());
-				}
-
-				return eqIdx == nEq;
-			};
-
-			std::function<bool(double const* const x, double* const r)> resFunc;
-			resFunc = [&](double const* const x, double* const r)
-			{
-				// Upper part: Conserved moieties
-				cm.applyToVector(r, x, probSize);
-				for (unsigned int m = 0; m < nMoieties; ++m)
-					r[m] -= conserved[m];
-
-				unsigned int eqIdx = 0;
-				for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
-				{
-					if (!reaction)
-						continue;
-					reaction->residualEquilibriumFlux(simTime.t, simTime.secIdx, colPos, probSize, x, r + nMoieties, eqIdx, tlmAlloc.manageRemainingMemory());
-				}
-				return eqIdx == nEq;
-			};
-
-			// Apply nonlinear solver
-			const bool success = _nonlinearSolver->solve(
-				resFunc, jacFunc, errorTol, solution, nonlinMem, jacobianMatrix, probSize);
-
-			// Composite solvers can report a failed intermediate method even if a
-			// subsequent method has produced a valid final iterate.
-			const bool validFinalIterate = success
-				|| (resFunc(solution, nonlinMem) && (linalg::linfNorm(nonlinMem, probSize) <= errorTol));
-
-			if (validFinalIterate)
-				std::copy_n(solution, probSize, cLocal);
-			else
-				LOG(Error) << "Consistent liquid equilibrium initialization failed at axial point " << point;
-		}
+		if (!solveLiquidRapidEquilibrium(cm, _reaction.getDynReactionVector("liquid"), *_nonlinearSolver, jacobianMatrix,
+			simTime.t, simTime.secIdx, colPos, cLocal, probSize, errorTol, tlmAlloc))
+			LOG(Error) << "Consistent liquid equilibrium initialization failed at axial point " << point;
 	}
 }
 
