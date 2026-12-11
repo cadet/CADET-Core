@@ -293,6 +293,7 @@ namespace cadet
 			template <typename RowIteratorType>
 			void addTimeDerivativeToJacobianNode(RowIteratorType& jac, const Indexer& idxr, double alpha, double invBetaP) const;
 			unsigned int conservedMoietyBandwidthExtension() const CADET_NOEXCEPT;
+			void resizeConservedMoietyJacobianBuffer();
 
 			void consistentInitialLiquidEquilibrium(const SimulationTime& simTime, double* const vecStateY, double errorTol, util::ThreadLocalStorage& threadLocalMem);
 			void consistentInitialBindingEquilibrium(const SimulationTime& simTime, double* const vecStateY, double errorTol, util::ThreadLocalStorage& threadLocalMem);

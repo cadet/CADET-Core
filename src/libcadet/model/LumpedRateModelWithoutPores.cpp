@@ -467,9 +467,6 @@ namespace cadet
 				hasReaction = true;
 			}
 
-			const auto& cm = _reaction.conservedMoieties("liquid");
-			const bool hasLiquidEquilibrium = cm.isEnabled() && (cm.numEquilibriumReactions() > 0);
-
 			_cMVectorEntries.resize(_disc.nComp);
 			useAnalyticJacobian(_analyticJac);
 
@@ -497,21 +494,37 @@ namespace cadet
 				_jacDiscBand.repartition(lb, ub);
 			}
 
-			// The buffer holds the entries of one node's liquid rows, which the storage set up above decides
-			_cMJacobianEntries.clear();
-			if (hasLiquidEquilibrium)
-			{
-				Indexer idxr(_disc);
-				std::size_t maxEntries = 0;
-				for (unsigned int point = 0; point < _disc.nPoints; ++point)
-				{
-					const int pointOffset = point * idxr.strideColNode();
-					maxEntries = std::max(maxEntries, cm.matrixBufferSize(jacobian(), _disc.nComp, pointOffset, 0, jacobian().cols()));
-				}
-				_cMJacobianEntries.resize(maxEntries);
-			}
+			resizeConservedMoietyJacobianBuffer();
 
 			return bindingConfSuccess && dynReactionConfSuccess;
+		}
+
+		/**
+		 * @brief Sizes the buffer that holds the Jacobian entries of one node's liquid rows
+		 * @details The conserved moiety transform reads a node's liquid rows into this buffer before it
+		 *          writes the mixed rows back, so the buffer has to hold the widest of these rows. How
+		 *          many entries a row has depends on the Jacobian storage and, for the sparse one, on
+		 *          the pattern, which the flow direction mirrors. It is therefore sized again whenever
+		 *          the pattern is rebuilt.
+		 */
+		template <typename ConvDispOperator>
+		void LumpedRateModelWithoutPores<ConvDispOperator>::resizeConservedMoietyJacobianBuffer()
+		{
+			const auto& cm = _reaction.conservedMoieties("liquid");
+
+			_cMJacobianEntries.clear();
+			if (!cm.hasRapidEquilibrium())
+				return;
+
+			Indexer idxr(_disc);
+			std::size_t maxEntries = 0;
+			for (unsigned int point = 0; point < _disc.nPoints; ++point)
+			{
+				const int pointOffset = point * idxr.strideColNode();
+				maxEntries = std::max(maxEntries, cm.matrixBufferSize(jacobian(), _disc.nComp, pointOffset, 0, jacobian().cols()));
+			}
+
+			_cMJacobianEntries.resize(maxEntries);
 		}
 
 		template <typename ConvDispOperator>
@@ -596,6 +609,7 @@ namespace cadet
 				setPattern(_jac, true, _reaction.hasReactions());
 				setPattern(_jacDisc, true, _reaction.hasReactions());
 				_linearSolver->analyzePattern(_jacDisc, 0, static_cast<int>(_jacDisc.rows()));
+				resizeConservedMoietyJacobianBuffer();
 			}
 
 			// The pattern has just been rebuilt, so the next Jacobian assembly is checked against it
@@ -632,6 +646,10 @@ namespace cadet
 				// the old values back at their shifted positions.
 				_jacBand.setAll(0.0);
 				_jacDiscBand.setAll(0.0);
+
+				// A row at the top or the bottom of the matrix is clipped by the lower or the upper
+				// band, so the swapped partition can leave a different number of entries behind
+				resizeConservedMoietyJacobianBuffer();
 			}
 
 			prepareADvectors(adJac);
