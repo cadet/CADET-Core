@@ -209,11 +209,12 @@ void ColumnModel2D::addBulkConservedMoietyTimeDerivative(double alpha, Eigen::Sp
 	for (unsigned int point = 0; point < _disc.nBulkPoints; ++point)
 	{
 		const int pointOffset = point * idxr.strideColRadialNode();
+		linalg::BandedEigenSparseRowIterator jac(mat, pointOffset);
 
-		for (unsigned int moiety = 0; moiety < cm.numMoieties(); ++moiety)
+		for (unsigned int moiety = 0; moiety < cm.numMoieties(); ++moiety, ++jac)
 		{
 			for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
-				mat.coeffRef(pointOffset + moiety, pointOffset + comp) += alpha * L(moiety, comp);
+				jac[static_cast<int>(comp) - static_cast<int>(moiety)] += alpha * L(moiety, comp);
 		}
 	}
 }
