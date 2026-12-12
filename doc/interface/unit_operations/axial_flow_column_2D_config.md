@@ -1,7 +1,7 @@
 (axial-flow-column-2d-config)=
 # Axial Flow Column 2D
 
-## Group /input/model/unit_XXX - UNIT_TYPE - COLUMN_MODEL_2D
+## Group /input/model/unit_XXX - UNIT_TYPE - COLUMN
 
 `UNIT_TYPE`
 
@@ -10,7 +10,31 @@
   ```{list-table}
 
   * - **Type:** string
-    - **Range:** $\texttt{COLUMN_MODEL_2D}$
+    - **Range:** $\texttt{COLUMN}$
+    - **Length:** 1
+  ```
+
+`SPATIAL_RESOLUTION_BULK`
+
+: Spatial resolution of the bulk phase. Required here, since the column defaults to
+  $\texttt{1D}$, see {ref}`axial-flow-column-1d-config`.
+
+  ```{list-table}
+
+  * - **Type:** string
+    - **Range:** $\texttt{2D}$
+    - **Length:** 1
+  ```
+
+`GEOMETRY`
+
+: Column geometry. A two dimensional bulk is resolved on a cylinder alone, but the field is
+  stated so that every column carries the same geometry description.
+
+  ```{list-table}
+
+  * - **Type:** string
+    - **Range:** $\texttt{CYLINDER}$
     - **Length:** 1
   ```
 
@@ -27,7 +51,7 @@
 
 `CROSS_SECTION_AREA`
 
-: Cross section area of the column. This parameter is only read by the FV discretization and is ignored if `COL_RADIUS` is provided.
+: Cross section area of the column, from which the column radius $R = \sqrt{A / \pi}$ and, together with the volumetric flow rate of the network connection, the interstitial velocity follow.
 
   **Unit:** $\mathrm{m}^{2}$
 
@@ -51,23 +75,15 @@
     - **Length:** 1
   ```
 
-`COL_RADIUS`
-
-: Column radius. Required for the DG discretization; for the FV discretization it is optional if `CROSS_SECTION_AREA` is provided.
-
-  **Unit:** $\mathrm{m}$
-
-  ```{list-table}
-
-  * - **Type:** double
-    - **Range:** $> 0$
-    - **Length:** 1
-  ```
-
 `COL_POROSITY`
 
 : Column porosity, either constant (length is 1) or for each radial zone (length is $\texttt{RAD_NELEM}$).
   In case of a spatially inhomogeneous setting, the $\texttt{SENS_PARTYPE}$ field is used for indexing the radial zone when specifying parameter sensitivities.
+
+  A column without particles (`NPARTYPE` $= 0$) has no packing for the bulk liquid to flow
+  around: the field may then be left out, and the only value it may take is $1.0$. A radially
+  varying porosity therefore needs a particle type, which may be an inert one whose
+  `FILM_DIFFUSION` is zero.
 
   ```{list-table}
 
@@ -116,31 +132,22 @@
     - **Length:** 1
   ```
 
-`VELOCITY`
+`FLOW_DIRECTION`
 
-: Interstitial velocity and flow direction in each radial zone (forward if value is positive, backward if value is negative), see Section {ref}`muopgrmflow2d`. Optional; if left out, the velocity is inferred from the volumetric flow rates of the network connections. In case of a spatially inhomogeneous setting, the $\texttt{SENS_PARTYPE}$ field is used for indexing the radial cell when specifying parameter sensitivities.
+: Direction the flow runs in, independently of the volumetric flow rate of the connection, which
+  is a magnitude and must not be negative. $1$ is the default direction, in which the fluid enters
+  at $x = 0$ and leaves at $x = \texttt{BED_LENGTH}$; $-1$ swaps the two ends. Radial zones may
+  run in opposite directions, see Section {ref}`muopgrmflow2d`. In case of a spatially
+  inhomogeneous setting, the $\texttt{SENS_PARTYPE}$ field is used for indexing the radial zone.
 
-  ```{list-table}
-
-  * - **Type:** double
-    - **Range:** $\mathbb{R}$
-    - **Length:** see $\texttt{VELOCITY_MULTIPLEX}$
-  ```
-
-`VELOCITY_MULTIPLEX`
-
-: Multiplexing mode of $\texttt{VELOCITY}$. Determines whether $\texttt{VELOCITY}$ is treated as radial- and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{VELOCITY}$. Valid modes are:
-
-  0. Radial-independent, section-independent; length of $\texttt{VELOCITY}$ is 1
-  1. Radial-dependent, section-independent; length of $\texttt{VELOCITY}$ is $\texttt{RAD_NELEM}$
-  2. Section-dependent; length of $\texttt{VELOCITY}$ is $\texttt{NSEC}$
-  3. Radial-dependent, section-dependent; length of $\texttt{VELOCITY}$ is $\texttt{RAD_NELEM} \cdot \texttt{NSEC}$; ordering is section-major
+  The interstitial velocity itself is not an input: it follows from the volumetric flow rate of
+  the network connection and the flow through area of the radial zone.
 
   ```{list-table}
 
   * - **Type:** int
-    - **Range:** $\{0, \dots, 3 \}$
-    - **Length:** 1
+    - **Range:** $\{-1,1\}$
+    - **Length:** 1, $\texttt{RAD_NELEM}$, or $\texttt{RAD_NELEM} \cdot \texttt{NSEC}$ (section-major)
   ```
 
 `COL_DISPERSION_AXIAL`
@@ -255,7 +262,7 @@ Each reaction is specified in another subgroup `liquid_reaction_YYY`, see {ref}`
 
 Each particle type is specified in another subgroup `particle_type_XXX`, see {ref}`particle-model-config`.
 
-## Group /input/model/unit_XXX/discretization - UNIT_TYPE - COLUMN_MODEL_2D
+## Group /input/model/unit_XXX/discretization - UNIT_TYPE - COLUMN
 
 `USE_ANALYTIC_JACOBIAN`
 
@@ -288,9 +295,11 @@ For further information on the choice of discretization methods and their parame
     - **Length:** 1
   ```
 
-`RADIAL_DISC_TYPE`
+`AXIAL_DISC_TYPE`
 
-: Specifies the radial discretization scheme.
+: Grid the bulk is discretized on axially, stated the way every discretized direction states it, see {ref}`flux-reconstruction-methods`. Optional, defaults to $\texttt{EQUIDISTANT}$.
+  Axially the column is a cylinder, whose cross section area is constant, so $\texttt{EQUIVOLUME}$ asks for that same grid.
+  $\texttt{USER_DEFINED}$ is reported as a missing feature.
 
   ```{list-table}
 
@@ -299,16 +308,28 @@ For further information on the choice of discretization methods and their parame
     - **Length:** 1
   ```
 
-`RADIAL_DISC_VECTOR`
+`RADIAL_DISC_TYPE`
 
-: Coordinates for the radial compartment boundaries (ignored if $\texttt{RADIAL_DISC_TYPE} \neq \texttt{USER_DEFINED}$). The coordinates are absolute and have to include the endpoints 0 and $\texttt{COL_RADIUS}$. The values are expected in ascending order (i.e., 0 is the first and $\texttt{COL_RADIUS}$ the last value in the array).
+: Grid the bulk is discretized on radially, stated the way every discretized direction states it, see {ref}`flux-reconstruction-methods`. Optional, defaults to $\texttt{EQUIDISTANT}$.
+  $\texttt{USER_DEFINED}$ takes the faces from `RADIAL_GRID_FACES`.
 
-  **Unit:** $\mathrm{m}$
+  ```{list-table}
+
+  * - **Type:** string
+    - **Range:** $\{\texttt{EQUIDISTANT}, \texttt{EQUIVOLUME}, \texttt{USER_DEFINED} \}$
+    - **Length:** 1
+  ```
+
+`RADIAL_GRID_FACES`
+
+: Radial compartment boundaries, required when $\texttt{RADIAL_DISC_TYPE} = \texttt{USER_DEFINED}$.
+  They are given in the normalized interval $[0, 1]$, so that they say how the radius is divided without repeating how far it reaches: $0$ is the center and $1$ the column radius $\sqrt{\texttt{CROSS_SECTION_AREA} / \pi}$.
+  The values are expected in ascending order, with $0$ the first and $1$ the last entry.
 
   ```{list-table}
 
   * - **Type:** double
-    - **Range:** $[0,\texttt{COL_RADIUS}]$
+    - **Range:** $[0, 1]$
     - **Length:** $\texttt{RAD_NELEM} + 1$
   ```
 

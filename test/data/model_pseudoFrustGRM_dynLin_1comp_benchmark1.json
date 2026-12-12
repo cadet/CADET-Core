@@ -71,9 +71,9 @@
         "NCOMP": 1,
         "NPARTYPE": 1,
         "PAR_TYPE_VOLFRAC": 1,
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
-        "GEOMETRY": "AXIAL_FLOW_FRUSTUM",
-        "FORWARD_FLOW": 1,
+        "UNIT_TYPE": "COLUMN",
+        "GEOMETRY": "CONICAL_FRUSTUM",
+        "FLOW_DIRECTION": 1,
         "discretization": {
           "GS_TYPE": 1,
           "MAX_KRYLOV": 0,
@@ -121,7 +121,7 @@
           "discretization": {
             "FV_BOUNDARY_ORDER": 2,
             "NCELLS": 4,
-            "PAR_DISC_TYPE": "EQUIDISTANT",
+            "DISC_TYPE": "EQUIDISTANT",
             "SPATIAL_METHOD": 0
           }
         }

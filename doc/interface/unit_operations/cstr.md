@@ -1,7 +1,7 @@
 (cstr-config)=
 # Continuous stirred tank reactor model
 
-## Group /input/model/unit_XXX - UNIT_TYPE = CSTR
+## Group /input/model/unit_XXX - UNIT_TYPE = STIRRED_TANK
 
 For information on model equations, refer to {ref}`cstr-model`.
 
@@ -12,7 +12,7 @@ For information on model equations, refer to {ref}`cstr-model`.
   ```{list-table}
 
   * - **Type:** string
-    - **Range:** $\texttt{CSTR}$
+    - **Range:** $\texttt{STIRRED_TANK}$
     - **Length:** 1
   ```
 
@@ -104,7 +104,7 @@ Without particles, $\texttt{NPARTYPE} = 0$, the field is $\texttt{COL_POROSITY}$
   ```
 
 `COL_POROSITY` / `TOTAL_POROSITY`
-: Ratio of the bulk liquid volume to the total volume, $\varepsilon = V^{\ell} / (V^{\ell} + V^{p})$, where $V^{p}$ is the total volume of the particles including their pore liquid. Which of the two names applies is described above. Only used together with $\texttt{LIQUID_VOLUME}$ and fixes the particle volume to $V^{p} = V^{\ell} (1 - \varepsilon) / \varepsilon$. Required if $\texttt{NPARTYPE} \geq 1$, otherwise optional and defaulting to 1.
+: Ratio of the bulk liquid volume to the total volume, $\varepsilon = V^{\ell} / (V^{\ell} + V^{p})$, where $V^{p}$ is the total volume of the particles including their pore liquid. Which of the two names applies is described above. Only used together with $\texttt{LIQUID_VOLUME}$ and fixes the particle volume to $V^{p} = V^{\ell} (1 - \varepsilon) / \varepsilon$. Required if $\texttt{NPARTYPE} \geq 1$. A vessel without particles holds no solid for the porosity to account for, so there the field is optional, defaults to 1 and may take no other value.
 
   ```{list-table}
 

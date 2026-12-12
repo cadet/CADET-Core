@@ -121,11 +121,11 @@ json createColumnWithSMAJson(const std::string& uoType)
 
 	// Geometry
 	const double pi = 3.14159265358979323846;
-	config["GEOMETRY"] = "AXIAL_FLOW_CYLINDER";
+	config["GEOMETRY"] = "CYLINDER";
 	config["BED_LENGTH"] = 0.014;
 	config["CROSS_SECTION_AREA"] = pi * 0.01 * 0.01;
 	config["COL_POROSITY"] = 0.37;
-	config["FORWARD_FLOW"] = 1;
+	config["FLOW_DIRECTION"] = 1;
 
 	// Initial conditions
 	config["INIT_C"] = {50.0, 0.0, 0.0, 0.0};
@@ -157,7 +157,7 @@ json createColumnWithSMAJson(const std::string& uoType)
 		{
 			json disc;
 			disc["NCELLS"] = 4;
-			disc["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+			disc["DISC_TYPE"] = std::string("EQUIDISTANT");
 			parType["discretization"] = disc;
 		}
 
@@ -403,11 +403,11 @@ json createStepColumnWithSMAJson(const std::string& uoType)
 
 	// Geometry
 	const double pi = 3.14159265358979323846;
-	config["GEOMETRY"] = "AXIAL_FLOW_CYLINDER";
+	config["GEOMETRY"] = "CYLINDER";
 	config["BED_LENGTH"] = 0.014;
 	config["CROSS_SECTION_AREA"] = pi * 0.01 * 0.01;
 	config["COL_POROSITY"] = 0.37;
-	config["FORWARD_FLOW"] = 1;
+	config["FLOW_DIRECTION"] = 1;
 
 	// Initial conditions
 	config["INIT_C"] = {50.0, 0.0, 0.0, 0.0};
@@ -460,7 +460,7 @@ json createStepColumnWithSMAJson(const std::string& uoType)
 		{
 			json disc;
 			disc["NCELLS"] = 2;
-			disc["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+			disc["DISC_TYPE"] = std::string("EQUIDISTANT");
 			parType["discretization"] = disc;
 		}
 

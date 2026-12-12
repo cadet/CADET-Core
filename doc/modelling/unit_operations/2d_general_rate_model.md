@@ -72,12 +72,12 @@ $$
 
 where $F_{\text{in},k}$ denotes the volumetric flow rate into zone $k$.
 
-The direction of flow inside the radial zone of the unit operation is governed by the sign of the interstitial velocity $u_k$.
-A positive sign results in (standard) forward flow, whereas a negative sign reverses the flow direction.
+The direction of flow inside the radial zone of the unit operation is stated by $\texttt{FLOW_DIRECTION}$, one value per radial zone and section.
+A value of $1$ results in (standard) forward flow, whereas $-1$ reverses the flow direction.
 Note that in case of reversed flow, the chromatogram is returned at the unit operation’s *inlet* port, which may not be returned from simulation by default.
 
 Note that, contrary to the standard general rate model as presented in Section {ref}`general-rate-model-model`, the interstitial flow rate is always given by the volumetric flow rate.
-The velocity parameter only determines the flow direction.
+The velocity is not an input of this model.
 
 This model follows the unified and composable modeling framework presented in {cite}`Breuer2026`.
 

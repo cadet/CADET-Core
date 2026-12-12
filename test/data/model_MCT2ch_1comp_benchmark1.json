@@ -112,8 +112,8 @@
         0.0
       ],
       "NCOMP": 1,
-      "UNIT_TYPE": "MULTI_CHANNEL_TRANSPORT",
-      "VELOCITY": 1
+      "UNIT_TYPE": "MULTICHANNEL",
+      "FLOW_DIRECTION": 1
     },
     "unit_002": {
       "NCOMP": 1,

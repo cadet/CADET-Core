@@ -1,7 +1,7 @@
 (multi-channel-transport-model-config)=
 # Multichannel Transport model (MCT model)
 
-## Group /input/model/unit_XXX - UNIT_TYPE = MULTI_CHANNEL_TRANSPORT
+## Group /input/model/unit_XXX - UNIT_TYPE = MULTICHANNEL
 
 For information on model equations, refer to {ref}`multi-channel-transport-model-model`.
 
@@ -12,7 +12,7 @@ For information on model equations, refer to {ref}`multi-channel-transport-model
   ```{list-table}
 
   * - **Type:** string
-    - **Range:** $\texttt{MULTI_CHANNEL_TRANSPORT}$
+    - **Range:** $\texttt{MULTICHANNEL}$
     - **Length:** 1
   ```
 
@@ -111,35 +111,23 @@ For information on model equations, refer to {ref}`multi-channel-transport-model
     - **Length:** 1
   ```
 
-`VELOCITY`
+`FLOW_DIRECTION`
 
-: Velocity
+: Direction the flow runs in, independently of the volumetric flow rate of the connection, which
+  is a magnitude and must not be negative. $1$ is the default direction, in which the fluid enters
+  at $x = 0$ and leaves at $x = \texttt{BED_LENGTH}$; $-1$ swaps the two ends. Channels may run in
+  opposite directions, which is how a counter current setting is expressed, see Section
+  {ref}`muopgrmflow2d`. In case of a spatially inhomogeneous setting, the $\texttt{SENS_PARTYPE}$
+  field is used for indexing the channel.
 
-  **Unit:** $\mathrm{m}\,\mathrm{s}^{-1}$
-
-  Optional; if left out, the velocity is inferred from the volumetric flow rates of the network connections. Indicates flow direction in each channel (forward if value is positive, backward if value is negative), see Section {ref}`muopgrmflow2d`. In case of a spatially inhomogeneous setting, the $\texttt{SENS_PARTYPE}$ field is used for indexing the channel when specifying parameter sensitivities.
-
-  ```{list-table}
-
-  * - **Type:** double
-    - **Range:** $\mathbb{R}$
-    - **Length:** see $\texttt{VELOCITY_MULTIPLEX}$
-  ```
-
-`VELOCITY_MULTIPLEX`
-
-: Multiplexing mode of $\texttt{VELOCITY}$. Determines whether $\texttt{VELOCITY}$ is treated as channel- and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{VELOCITY}$. Valid modes are:
-
-  0. Channel-independent, section-independent; length of $\texttt{VELOCITY}$ is 1
-  1. Channel-dependent, section-independent; length of $\texttt{VELOCITY}$ is $\texttt{NCHANNEL}$
-  2. Section-dependent; length of $\texttt{VELOCITY}$ is $\texttt{NSEC}$
-  3. Channel-dependent, section-dependent; length of $\texttt{VELOCITY}$ is $\texttt{NCHANNEL} \cdot \texttt{NSEC}$; ordering is section-major
+  The interstitial velocity itself is not an input: it follows from the volumetric flow rate of
+  the network connection and $\texttt{CHANNEL_CROSS_SECTION_AREAS}$.
 
   ```{list-table}
 
   * - **Type:** int
-    - **Range:** $\{0, \dots, 3 \}$
-    - **Length:** 1
+    - **Range:** $\{-1,1\}$
+    - **Length:** 1, $\texttt{NCHANNEL}$, or $\texttt{NCHANNEL} \cdot \texttt{NSEC}$ (section-major)
   ```
 
 `EXCHANGE_MODEL`
@@ -237,7 +225,7 @@ For information on model equations, refer to {ref}`multi-channel-transport-model
 
 Each reaction is specified in another subgroup `liquid_reaction_YYY`, see {ref}`ffreaction`.
 
-## Group /input/model/unit_XXX/discretization - UNIT_TYPE = MULTI_CHANNEL_TRANSPORT
+## Group /input/model/unit_XXX/discretization - UNIT_TYPE = MULTICHANNEL
 
 `USE_ANALYTIC_JACOBIAN`
 

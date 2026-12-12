@@ -1002,22 +1002,22 @@ namespace parts
 
 		GeometryType geometryTypeFromString(const std::string& str)
 		{
-			if (str == "AXIAL_FLOW_CYLINDER")
+			if (str == "CYLINDER")
 				return GeometryType::AxialFlowCylinder;
 
-			if (str == "RADIAL_FLOW_CYLINDER_SHELL")
+			if (str == "CYLINDER_ANNULUS")
 				return GeometryType::RadialFlowCylinderShell;
 
-			if (str == "RADIAL_FLOW_CYLINDER_SHELL_WEDGE")
+			if (str == "CYLINDER_ANNULUS_WEDGE")
 				return GeometryType::RadialFlowCylinderShell;
 
-			if (str == "AXIAL_FLOW_FRUSTUM")
+			if (str == "CONICAL_FRUSTUM")
 				return GeometryType::AxialFlowFrustum;
 
-			if (str == "SMOOTHLY_VARYING")
+			if (str == "USER_DEFINED")
 				return GeometryType::SmoothlyVaryingCrossSection;
 
-			throw std::invalid_argument("Unknown GeometryType: " + str + " (valid options are: AXIAL_FLOW_CYLINDER, RADIAL_FLOW_CYLINDER_SHELL, RADIAL_FLOW_CYLINDER_SHELL_WEDGE, AXIAL_FLOW_FRUSTUM, SMOOTHLY_VARYING)");
+			throw std::invalid_argument("Unknown GeometryType: " + str + " (valid options are: CYLINDER, CYLINDER_ANNULUS, CYLINDER_ANNULUS_WEDGE, CONICAL_FRUSTUM, USER_DEFINED)");
 		}
 
 		GeometryType _geometryType;				//!< column geometry type
@@ -1027,7 +1027,7 @@ namespace parts
 		active _radiusXEnd;					    //!< radius at domain end
 		std::vector<double> _crossSectionArea;	//!< geometric cross section area A(x) at each node
 		std::vector<double> _flowArea;			//!< flow through area w(x) = eps_c(x) * A(x) at each node, i.e. the weight the DG operators are built with. Equals _crossSectionArea for a constant porosity, which is then carried by _QOverEps instead
-		std::vector<double> _userCrossSectionArea;	//!< user-supplied cross section area at each node (CROSS_SECTIONAL_AREA_AT_NODES), only applicable for SMOOTHLY_VARYING geometry
+		std::vector<double> _userCrossSectionArea;	//!< user-supplied cross section area at each node (CROSS_SECTIONAL_AREA_AT_NODES), only applicable for USER_DEFINED geometry
 		double _flowFraction;					//!< through-flow cross-sectional area fraction excluding column porosity
 
 		// Bulk porosity, which may vary along the column for every geometry
@@ -1062,24 +1062,24 @@ namespace parts
 		active _flowRate;
 		active _QOverEps;	//!< flow rate divided by porosity (Q/eps)
 		double _operatorQOverEps;	//!< value of _QOverEps the operators and Jacobian blocks were last built with, see updateVelocityDependentOperators()
-		std::vector<int> _forwardFlow; // 1 for forward flow, 0 and other for backward flow, per time section
+		std::vector<double> _flowDirection; // 1 for the default flow direction, -1 for the reverse one, per time section
 		bool _curFwdFlow; // whether the flow runs towards increasing x, see internalForwardFlow()
 
 		/**
-		 * @brief Maps the FORWARD_FLOW input to the internal flow direction
+		 * @brief Maps the FLOW_DIRECTION input to the internal flow direction
 		 * @details The internal direction refers to the transport coordinate x, i.e. it is
 		 *          true if the flow runs towards increasing x (and thus increasing element
 		 *          index). For the axial cylinder and the frustum, x runs along the flow path
-		 *          and x = 0 is the inlet under forward flow. For the radial cylinder shell,
-		 *          x is the radius itself and increases from the inner to the outer radius,
-		 *          whereas the default (forward) flow direction runs from the larger to the
-		 *          smaller radius, i.e. towards decreasing x.
-		 * @param [in] fwdFlow Value of the FORWARD_FLOW field of the current section
+		 *          and x = 0 is the inlet under the default direction. For the radial cylinder
+		 *          shell, x is the radius itself and increases from the inner to the outer
+		 *          radius, whereas the default direction runs from the larger to the smaller
+		 *          radius, i.e. towards decreasing x.
+		 * @param [in] flowDirection Value of the FLOW_DIRECTION field of the current section
 		 * @return @c true if the flow runs towards increasing x
 		 */
-		inline bool internalForwardFlow(int fwdFlow) const CADET_NOEXCEPT
+		inline bool internalForwardFlow(double flowDirection) const CADET_NOEXCEPT
 		{
-			const bool fwd = static_cast<bool>(fwdFlow);
+			const bool fwd = (flowDirection > 0.0);
 			return (_geometryType == GeometryType::RadialFlowCylinderShell) ? !fwd : fwd;
 		}
 
@@ -1109,7 +1109,7 @@ namespace parts
 		 * @brief Assembles the operators from the nodal values of the weight alone
 		 * @details General fallback that only needs the flow through area at the nodes and
 		 *          evaluates the weighted mass matrices by Gauss quadrature. Used for the
-		 *          SMOOTHLY_VARYING geometry, where the area has no closed form, and for every
+		 *          USER_DEFINED geometry, where the area has no closed form, and for every
 		 *          geometry combined with an axially varying bulk porosity, where the product
 		 *          eps_c(x) A(x) is not the closed-form polynomial the analytic routines assume.
 		 */

@@ -232,33 +232,29 @@ bool GeneralRateModelFV<ConvDispOperator>::configureModelDiscretization(IParamet
 
 		_disc.nParCell[parType] = static_cast<unsigned int>(nCells);
 
-		if (paramProvider.exists("PAR_DISC_TYPE"))
+		// Read the grid the particle is discretized on, which defaults to an equidistant one
 		{
-			std::string pdt = paramProvider.getString("PAR_DISC_TYPE");
-			if (pdt == "EQUIVOLUME")
-				_parDiscType[parType] = ParticleDiscretizationMode::Equivolume;
-			else if (pdt == "USER_DEFINED")
+			const std::string whatGrid = "for particle type " + std::to_string(parType);
+
+			switch (readGridType(paramProvider, "", whatGrid))
 			{
-				_parDiscType[parType] = ParticleDiscretizationMode::UserDefined;
-				const int oldVecSize = _parDiscVector.size();
-				_parDiscVector.resize(oldVecSize + _disc.nParCell[parType] + 1);
-				std::vector<double> parDiscVec = paramProvider.getDoubleArray("PAR_DISC_VECTOR");
-
-				// The copy below reads NCELLS + 1 entries, so the field has to be that long
-				if (parDiscVec.size() < _disc.nParCell[parType] + 1)
-					throw InvalidParameterException("Field PAR_DISC_VECTOR contains too few elements (" + std::to_string(_disc.nParCell[parType] + 1) + " required)");
-
-				for (unsigned int i = 0; i < _disc.nParCell[parType] + 1; ++i)
+				case GridType::Equivolume:
+					_parDiscType[parType] = ParticleDiscretizationMode::Equivolume;
+					break;
+				case GridType::UserDefined:
 				{
-					if ((parDiscVec[i] < 0.0) || (parDiscVec[i] > 1.0))
-						throw InvalidParameterException("Field PAR_DISC_VECTOR has to be in [0.0, 1.0], but entry " + std::to_string(i) + " is " + std::to_string(parDiscVec[i]) + " for particle type " + std::to_string(parType));
-				}
+					_parDiscType[parType] = ParticleDiscretizationMode::UserDefined;
+					const std::vector<double> faces = readGridFaces(paramProvider, "", _disc.nParCell[parType] + 1, whatGrid);
 
-				std::copy_n(parDiscVec.begin(), _disc.nParCell[parType] + 1, _parDiscVector.begin() + oldVecSize);
+					// The grids of all particle types are held one after another
+					const int oldVecSize = _parDiscVector.size();
+					_parDiscVector.resize(oldVecSize + _disc.nParCell[parType] + 1);
+					std::copy_n(faces.begin(), _disc.nParCell[parType] + 1, _parDiscVector.begin() + oldVecSize);
+					break;
+				}
+				case GridType::Equidistant:
+					break;
 			}
-			else if (pdt != "EQUIDISTANT")
-				throw InvalidParameterException("Unknown PAR_DISC_TYPE \"" + pdt + "\" for particle type " + std::to_string(parType) + ", allowed values are EQUIDISTANT, EQUIVOLUME and USER_DEFINED");
-			// EQUIDISTANT is default
 		}
 
 		// Read bulk-particle interface discretization order and default to second order

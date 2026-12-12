@@ -61,12 +61,11 @@
         0.0
       ],
       "NCOMP": 1,
-      "UNIT_TYPE": "COLUMN_MODEL_1D",
-      "GEOMETRY": "AXIAL_FLOW_CYLINDER",
-      "FORWARD_FLOW": 1,
+      "UNIT_TYPE": "COLUMN",
+      "GEOMETRY": "CYLINDER",
+      "FLOW_DIRECTION": 1,
       "CROSS_SECTION_AREA": 0.003,
       "BED_LENGTH": 1.0,
-      "VELOCITY": 0.03333333333333333,
       "COL_POROSITY": 0.6,
       "NPARTYPE": 1,
       "PAR_TYPE_VOLFRAC": 1,
@@ -99,7 +98,7 @@
           ]
         },
         "discretization": {
-          "PAR_DISC_TYPE": "EQUIDISTANT"
+          "DISC_TYPE": "EQUIDISTANT"
         }
       }
     },

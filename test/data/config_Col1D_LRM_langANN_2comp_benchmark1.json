@@ -71,8 +71,8 @@
         "COL_DISPERSION": 1e-05,
         "BED_LENGTH": 1.0,
         "CROSS_SECTION_AREA": 0.5,
-        "GEOMETRY": "AXIAL_FLOW_CYLINDER",
-        "FORWARD_FLOW": 1,
+        "GEOMETRY": "CYLINDER",
+        "FLOW_DIRECTION": 1,
         "INIT_C": [
           0.0,
           0.0
@@ -80,7 +80,7 @@
         "NCOMP": 2,
         "NPARTYPE": 1,
         "TOTAL_POROSITY": 0.4,
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
+        "UNIT_TYPE": "COLUMN",
         "discretization": {
           "GS_TYPE": 1,
           "MAX_KRYLOV": 0,

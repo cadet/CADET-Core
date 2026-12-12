@@ -219,7 +219,7 @@ bool ColumnModel1D<ConvDispOperator>::configureModelDiscretization(IParameterPro
 			throw InvalidParameterException("Unit type was specified as " + unitName + ", but group " + parGroup + " is missing");
 		paramProvider.pushScope(parGroup);
 
-		if (unitName == "COLUMN_MODEL_1D" || unitName == "RADIAL_COLUMN_MODEL_1D" || unitName == "FRUSTUM_COLUMN_MODEL_1D")
+		if (unitName == "COLUMN")
 		{
 			const bool filmDiffusion = paramProvider.getBool("HAS_FILM_DIFFUSION");
 			const bool poreDiffusion = paramProvider.exists("HAS_PORE_DIFFUSION") ? paramProvider.getBool("HAS_PORE_DIFFUSION") : false;
@@ -242,7 +242,7 @@ bool ColumnModel1D<ConvDispOperator>::configureModelDiscretization(IParameterPro
 				particleType = ParticleModel(filmDiffusion, poreDiffusion, surfaceDiffusion).getParticleTransportType();
 			}
 
-			if (unitName == "GENERAL_RATE_MODEL" || unitName == "RADIAL_GENERAL_RATE_MODEL" || unitName == "FRUSTUM_GENERAL_RATE_MODEL")
+			if (unitName == "GENERAL_RATE_MODEL")
 			{
 				particleType = particleType == "NONE" ? "GENERAL_RATE_PARTICLE" : particleType;
 
@@ -251,7 +251,7 @@ bool ColumnModel1D<ConvDispOperator>::configureModelDiscretization(IParameterPro
 				else
 					throw InvalidParameterException("Unit type was specified as " + unitName + ", which is inconsistent with specified particle model " + particleType);
 			}
-			else if (unitName == "LUMPED_RATE_MODEL_WITH_PORES" || unitName == "RADIAL_LUMPED_RATE_MODEL_WITH_PORES" || unitName == "FRUSTUM_LUMPED_RATE_MODEL_WITH_PORES")
+			else if (unitName == "LUMPED_RATE_MODEL_WITH_PORES")
 			{
 				particleType = particleType == "NONE" ? "HOMOGENEOUS_PARTICLE" : particleType;
 
@@ -433,7 +433,14 @@ bool ColumnModel1D<ConvDispOperator>::configure(IParameterProvider& paramProvide
 	//
 	// This has to happen before the transport operator is configured, since configure() assembles
 	// the geometry dependent operators, which a profile is baked into.
-	readScalarParameterOrArray(_colPorosity, paramProvider, "COL_POROSITY", 1);
+	// A column without particles has nothing for the bulk liquid to flow around, so its porosity
+	// is one. Stating it is optional there, but stating anything else contradicts NPARTYPE.
+	const bool withoutParticles = (_disc.nParType == 0);
+
+	if (withoutParticles && !paramProvider.exists("COL_POROSITY"))
+		_colPorosity = std::vector<active>(1, active(1.0));
+	else
+		readScalarParameterOrArray(_colPorosity, paramProvider, "COL_POROSITY", 1);
 
 	_axiallyConstantColPorosity = (_colPorosity.size() == 1);
 	_unitPorosity = 1.0;
@@ -455,6 +462,12 @@ bool ColumnModel1D<ConvDispOperator>::configure(IParameterProvider& paramProvide
 		const double eps = static_cast<double>(_colPorosity[i]);
 		if (!(eps > 0.0) || (eps > 1.0))
 			throw InvalidParameterException("Field COL_POROSITY must be in (0.0, 1.0], but entry " + std::to_string(i) + " is " + std::to_string(eps));
+
+		// The porosity describes the packing the bulk liquid flows around, of which there is none
+		// without particles. A shape along the flow path is then a statement about the geometry
+		// and belongs into GEOMETRY = USER_DEFINED, see CROSS_SECTIONAL_AREA_AT_NODES.
+		if (withoutParticles && (eps != 1.0))
+			throw InvalidParameterException("Field COL_POROSITY must be 1.0 for a column without particles (NPARTYPE = 0), but entry " + std::to_string(i) + " of unit " + std::to_string(_unitOpIdx) + " is " + std::to_string(eps));
 	}
 
 	// The profile is handed over as a pointer into _colPorosity, so that a parameter update is

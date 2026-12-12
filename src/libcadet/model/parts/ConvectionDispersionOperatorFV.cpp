@@ -118,20 +118,21 @@ bool AxialConvectionDispersionOperatorBaseFV::configureModelDiscretization(IPara
 
 	const std::string recType = paramProvider.exists("RECONSTRUCTION") ? paramProvider.getString("RECONSTRUCTION") : "WENO";
 
-	if (paramProvider.exists("GRID_FACES"))
+	// The cross section area of a cylinder is constant, so cells of equal volume are cells of
+	// equal extent and EQUIVOLUME asks for the equidistant grid
+	const GridType gridType = readGridType(paramProvider, "", "for the column bulk");
+
+	if (gridType == GridType::UserDefined)
 	{
-		readScalarParameterOrArray(_cellFaces, paramProvider, "GRID_FACES", 1);
-		if (_cellFaces.size() < 5)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be at least 5");    // We need at least 5 faces to be able to apply the WENO35 reconstruction at the first and last cell
+		const std::vector<double> faces = readGridFaces(paramProvider, "", _nCol + 1, "for the column bulk");
 
-		if (_cellFaces.size() != _nCol + 1)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be NCOL + 1");
+		if (faces.size() < 5)
+			throw InvalidParameterException("Field GRID_FACES must have at least 5 entries, which is what the WENO35 reconstruction needs at the first and last cell");
 
-		const double lastFace = static_cast<double>(_cellFaces.back());
-		if (std::abs(lastFace - static_cast<double>(_bedLength)) > 1e-12)
-			throw InvalidParameterException("Last entry of GRID_FACES must match BED_LENGTH");
-		if (_cellFaces[0] > 1e-15)
-			throw InvalidParameterException("First entry of GRID_FACES must be zero");
+		// The faces say how the column is divided; the bed length says how far it reaches
+		_cellFaces.resize(_nCol + 1);
+		for (unsigned int i = 0; i <= _nCol; ++i)
+			_cellFaces[i] = faces[i] * _bedLength;
 
 		// --- Grid diagnostics ---
 		double dxMin = std::numeric_limits<double>::max();
@@ -248,9 +249,7 @@ bool AxialConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, IPa
 
 	// Read section dependent parameters (transport)
 	_dir.clear();
-	const std::vector<double> fwdFlow = paramProvider.getDoubleArray("FORWARD_FLOW");
-	for (std::size_t i = 0; i < fwdFlow.size(); ++i)
-		_dir.push_back(fwdFlow[i] ? 1.0 : -1.0);
+	_dir = readFlowDirection(paramProvider, unitOpIdx);
 
 	readScalarParameterOrArray(_colDispersion, paramProvider, "COL_DISPERSION", 1);
 	checkColDispersion(_colDispersion);
@@ -881,14 +880,14 @@ bool RadialConvectionDispersionOperatorBaseFV::configureModelDiscretization(IPar
 	_nCol = nCol;
 	_strideCell = strideCell;
 
-	if (paramProvider.getString("GEOMETRY") == "RADIAL_FLOW_CYLINDER_SHELL_WEDGE")
+	if (paramProvider.getString("GEOMETRY") == "CYLINDER_ANNULUS_WEDGE")
 	{
-		_circleFraction = paramProvider.getDouble("CIRCLE_FRACTION");
-		if (!(_circleFraction > 0.0) || (_circleFraction > 1.0))
-			throw InvalidParameterException("Field CIRCLE_FRACTION has to be in (0.0, 1.0], but is " + std::to_string(static_cast<double>(_circleFraction)));
+		_wedgeFraction = paramProvider.getDouble("WEDGE_FRACTION");
+		if (!(_wedgeFraction > 0.0) || (_wedgeFraction > 1.0))
+			throw InvalidParameterException("Field WEDGE_FRACTION has to be in (0.0, 1.0], but is " + std::to_string(static_cast<double>(_wedgeFraction)));
 	}
 	else
-		_circleFraction = 1.0;
+		_wedgeFraction = 1.0;
 
 	const double areaOuter = paramProvider.getDouble("CROSS_SECTION_AREA_OUTER");
 	_colHeight = paramProvider.getDouble("CYLINDER_HEIGHT");
@@ -907,7 +906,7 @@ bool RadialConvectionDispersionOperatorBaseFV::configureModelDiscretization(IPar
 	}
 
 	if (!(static_cast<double>(_innerRadius) > 0.0 && static_cast<double>(_outerRadius) >= static_cast<double>(_innerRadius) && static_cast<double>(_colHeight) > 0.0))
-		throw InvalidParameterException("Geometry parameters for RADIAL_FLOW_CYLINDER_SHELL must satisfy CROSS_SECTION_AREA_OUTER > 0.0, CYLINDER_HEIGHT > 0.0, 0 < BED_LENGTH < outer radius, i.e. a positive inner radius");
+		throw InvalidParameterException("Geometry parameters for CYLINDER_ANNULUS must satisfy CROSS_SECTION_AREA_OUTER > 0.0, CYLINDER_HEIGHT > 0.0, 0 < BED_LENGTH < outer radius, i.e. a positive inner radius");
 
 
 	if (paramProvider.exists("COL_DISPERSION_DEP"))
@@ -926,20 +925,24 @@ bool RadialConvectionDispersionOperatorBaseFV::configureModelDiscretization(IPar
 
 	const std::string recType = paramProvider.exists("RECONSTRUCTION") ? paramProvider.getString("RECONSTRUCTION") : "WENO";
 
-	if (paramProvider.exists("GRID_FACES"))
+	const GridType gridType = readGridType(paramProvider, "", "for the column bulk");
+
+	// The cross section area of an annulus grows with the radius, so cells of equal volume are not
+	// cells of equal extent
+	if (gridType == GridType::Equivolume)
+		rejectUnimplementedGrid(gridType, "", "for the bulk of a cylinder annulus");
+
+	if (gridType == GridType::UserDefined)
 	{
-		readScalarParameterOrArray(_cellFaces, paramProvider, "GRID_FACES", 1);
-		if (_cellFaces.size() < 5)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be at least 5");    // We need at least 5 faces to be able to apply the WENO35 reconstruction at the first and last cell
+		const std::vector<double> faces = readGridFaces(paramProvider, "", _nCol + 1, "for the column bulk");
 
-		if (_cellFaces.size() != _nCol + 1)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be NCOL + 1");
+		if (faces.size() < 5)
+			throw InvalidParameterException("Field GRID_FACES must have at least 5 entries, which is what the WENO35 reconstruction needs at the first and last cell");
 
-		// Check if first and last coordinate of cell faces match the inner and outer radius, respectively
-		if (std::abs(static_cast<double>(_cellFaces.back()) - static_cast<double>(_outerRadius)) > 1e-14)
-			throw InvalidParameterException("Last entry of GRID_FACES must be the outer column radius");
-		if (std::abs(static_cast<double>(_cellFaces.front()) - static_cast<double>(_innerRadius)) > 1e-14)
-			throw InvalidParameterException("First entry of GRID_FACES must be the inner column radius");
+		// The faces say how the shell is divided; 0 is the inner and 1 the outer radius
+		_cellFaces.resize(_nCol + 1);
+		for (unsigned int i = 0; i <= _nCol; ++i)
+			_cellFaces[i] = _innerRadius + faces[i] * (_outerRadius - _innerRadius);
 
 		// --- Grid diagnostics ---
 		double dxMin = std::numeric_limits<double>::max();
@@ -1058,14 +1061,13 @@ bool RadialConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, IP
 {
 	// Read section dependent parameters (transport)
 	_dir.clear();
-	const std::vector<double> fwdFlow = paramProvider.getDoubleArray("FORWARD_FLOW");
 	// In contrast to the axial and frustum operators, whose transport coordinate runs
 	// along the flow path, the transport coordinate of the radial operator is the radius
-	// itself and increases with the cell index. The default (forward) flow direction runs
-	// from the larger to the smaller radius, i.e. from the last cell towards the first
-	// one, which is represented internally by a negative velocity coefficient.
-	for (std::size_t i = 0; i < fwdFlow.size(); ++i)
-		_dir.push_back(fwdFlow[i] ? -1.0 : 1.0);
+	// itself and increases with the cell index. The default flow direction runs from the
+	// larger to the smaller radius, i.e. from the last cell towards the first one, which
+	// is represented internally by a negative velocity coefficient.
+	for (const double dir : readFlowDirection(paramProvider, unitOpIdx))
+		_dir.push_back(-dir);
 
 	readScalarParameterOrArray(_colDispersion, paramProvider, "COL_DISPERSION", 1);
 	checkColDispersion(_colDispersion);
@@ -1180,7 +1182,7 @@ void RadialConvectionDispersionOperatorBaseFV::setFlowRates(const active& in, co
 	// Dynamic flow rates call this within a time section, so the flow direction of the current
 	// section has to be applied here. It is set by notifyDiscontinuousSectionTransition().
 	const double pi = 3.1415926535897932384626434;
-	_curVelCoeff = _curDir * in / (2.0 * pi * _colHeight * colPorosity * _circleFraction); // this coefficient is later divided by r
+	_curVelCoeff = _curDir * in / (2.0 * pi * _colHeight * colPorosity * _wedgeFraction); // this coefficient is later divided by r
 }
 
 active RadialConvectionDispersionOperatorBaseFV::currentVelocity(double pos) const CADET_NOEXCEPT
@@ -1625,7 +1627,7 @@ bool RadialConvectionDispersionOperatorBaseFV::setSensitiveParameter(std::unorde
 	if (isBedLengthParameter(pId))
 	{
 		if (!_gridEquidistant)
-			throw InvalidParameterException("Sensitivities for BED_LENGTH are not available for a radial flow column whose grid is given through GRID_FACES, because those faces are absolute radii and cannot follow the shell thickness. Use an equidistant grid, or approximate this sensitivity with finite differences.");
+			throw InvalidParameterException("Sensitivities for BED_LENGTH are not available for a radial flow column whose grid is given through GRID_FACES, because that grid is laid out once and is not rebuilt when the shell thickness changes. Use an equidistant grid, or approximate this sensitivity with finite differences.");
 
 		sensParams.insert(&_bedLength);
 		_bedLength.setADValue(adDirection, adValue);
@@ -1696,8 +1698,9 @@ void RadialConvectionDispersionOperatorBaseFV::equidistantCells()
 
 bool RadialConvectionDispersionOperatorBaseFV::updateBedLengthGeometry()
 {
-	// A grid given through GRID_FACES is a list of absolute radii. It cannot follow the shell
-	// thickness, so the caller has to refuse the sensitivity rather than report a partial one.
+	// A grid given through GRID_FACES is laid out once, in configureModelDiscretization, and is
+	// not rebuilt here, so the caller has to refuse the sensitivity rather than report a partial
+	// one. The faces are relative, so following the shell thickness is a matter of rebuilding.
 	if (!_gridEquidistant)
 		return false;
 
@@ -1781,17 +1784,24 @@ bool FrustumConvectionDispersionOperatorBaseFV::configureModelDiscretization(IPa
 
 	const std::string recType = paramProvider.exists("RECONSTRUCTION") ? paramProvider.getString("RECONSTRUCTION") : "WENO";
 
-	if (paramProvider.exists("GRID_FACES"))
+	const GridType gridType = readGridType(paramProvider, "", "for the column bulk");
+
+	// The cross section area of a frustum changes along the flow path, so cells of equal volume
+	// are not cells of equal extent
+	if (gridType == GridType::Equivolume)
+		rejectUnimplementedGrid(gridType, "", "for the bulk of a conical frustum");
+
+	if (gridType == GridType::UserDefined)
 	{
-		readScalarParameterOrArray(_cellFaces, paramProvider, "GRID_FACES", 1);
-		if (_cellFaces.size() < 5)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be at least 5");
-		if (_cellFaces.size() != _nCol + 1)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be NCOL + 1");
-		if (std::abs(static_cast<double>(_cellFaces.front())) > 1e-14)
-			throw InvalidParameterException("First entry of GRID_FACES must be zero");
-		if (std::abs(static_cast<double>(_cellFaces.back()) - static_cast<double>(_bedLength)) > 1e-14)
-			throw InvalidParameterException("Last entry of GRID_FACES must match BED_LENGTH");
+		const std::vector<double> faces = readGridFaces(paramProvider, "", _nCol + 1, "for the column bulk");
+
+		if (faces.size() < 5)
+			throw InvalidParameterException("Field GRID_FACES must have at least 5 entries, which is what the WENO35 reconstruction needs at the first and last cell");
+
+		// The faces say how the column is divided; the bed length says how far it reaches
+		_cellFaces.resize(_nCol + 1);
+		for (unsigned int i = 0; i <= _nCol; ++i)
+			_cellFaces[i] = faces[i] * _bedLength;
 
 		double dxMin = std::numeric_limits<double>::max();
 		double dxMax = 0.0;
@@ -1894,9 +1904,7 @@ bool FrustumConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, I
 
 	// Read section dependent parameters (transport)
 	_dir.clear();
-	const std::vector<double> fwdFlow = paramProvider.getDoubleArray("FORWARD_FLOW");
-	for (std::size_t i = 0; i < fwdFlow.size(); ++i)
-		_dir.push_back(fwdFlow[i] ? 1.0 : -1.0);
+	_dir = readFlowDirection(paramProvider, unitOpIdx);
 
 	readScalarParameterOrArray(_colDispersion, paramProvider, "COL_DISPERSION", 1);
 	checkColDispersion(_colDispersion);

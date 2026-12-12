@@ -160,10 +160,9 @@ protected:
 	MultiplexMode _axialDispersionMode; //!< Multiplex mode of the axial dispersion
 	std::vector<active> _radialDispersion; //!< Radial dispersion coefficient \f$ D_{\rho} \f$
 	MultiplexMode _radialDispersionMode; //!< Multiplex mode of the radial dispersion
-	std::vector<active> _velocity; //!< Interstitial velocity parameter
-	std::vector<active> _curVelocity; //!< Current interstitial velocity \f$ u \f$
+	std::vector<active> _curVelocity; //!< Current interstitial velocity \f$ u \f$, inferred from the flow rate and the channel cross section area
+	std::vector<double> _flowDirection; //!< FLOW_DIRECTION, one entry per channel and section
 	std::vector<int> _dir; //!< Current flow direction 
-	bool _singleVelocity; //!< Determines whether only one velocity for all compartments is given
 
     std::vector<active> _exchangeMatrix; //!< Matrix of exchange coeffs for the inter-channel transport
 	IExchangeModel* _exchangeModel; //!< Phase transition model

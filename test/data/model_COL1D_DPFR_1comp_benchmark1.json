@@ -9,12 +9,12 @@
           1.0,
           -1.0,
           -1.0,
-          6e-05,
+          0.0001,
           1.0,
           2.0,
           -1.0,
           -1.0,
-          6e-05
+          0.0001
         ],
         "SECTION": 0
       }
@@ -57,12 +57,11 @@
       "COL_DISPERSION": [
         0.0001
       ],
-      "UNIT_TYPE": "COLUMN_MODEL_1D",
-      "GEOMETRY": "AXIAL_FLOW_CYLINDER",
+      "UNIT_TYPE": "COLUMN",
+      "GEOMETRY": "CYLINDER",
       "CROSS_SECTION_AREA": 0.003,
       "BED_LENGTH": 1.0,
-      "COL_POROSITY": 0.6,
-      "FORWARD_FLOW": 1,
+      "FLOW_DIRECTION": 1,
       "INIT_C": [
         0.0
       ],

@@ -1,11 +1,11 @@
 (smoothly-varying-column-1d-config)=
 # Smoothly Varying Cross Section Column 1D
 
-## Group /input/model/unit_XXX - UNIT_TYPE - COLUMN_MODEL_1D
+## Group /input/model/unit_XXX - UNIT_TYPE - COLUMN
 
 This geometry describes an axial flow column whose cross section area varies smoothly along
 the flow path and is prescribed by the user, see {ref}`muopgrmsmoothlyvarying`.
-It is selected by `GEOMETRY` $= \texttt{SMOOTHLY_VARYING}$ and is only available for the
+It is selected by `GEOMETRY` $= \texttt{USER_DEFINED}$ and is only available for the
 DG spatial discretization, since the area is given at the DG nodes.
 
 Only the geometry fields differ from the axial flow cylinder; all remaining fields of the unit
@@ -17,12 +17,29 @@ geometry, see {ref}`muopgrmvaryingporosity`.
 
 `UNIT_TYPE`
 
-: Specifies the type of unit operation model
+: Specifies the type of unit operation model. The three model names are shorthands for a one
+  dimensional $\texttt{COLUMN}$ that additionally check that every particle type matches the
+  particle model the name stands for, see {ref}`particle-model-config`.
 
   ```{list-table}
 
   * - **Type:** string
-    - **Range:** $\texttt{COLUMN_MODEL_1D}$
+    - **Range:** $\texttt{COLUMN}$, $\texttt{GENERAL_RATE_MODEL}$, $\texttt{LUMPED_RATE_MODEL_WITH_PORES}$, $\texttt{LUMPED_RATE_MODEL_WITHOUT_PORES}$
+    - **Length:** 1
+  ```
+
+`SPATIAL_RESOLUTION_BULK`
+
+: Spatial resolution of the bulk phase. Optional, defaults to $\texttt{1D}$, and only read for
+  $\texttt{UNIT_TYPE} = \texttt{COLUMN}$: the three model names are one dimensional.
+  $\texttt{0D}$ selects a well mixed vessel of constant volume, see {ref}`cstr-config`, and
+  $\texttt{2D}$ a column that is also resolved in the radial direction, see
+  {ref}`axial-flow-column-2d-config`. $\texttt{3D}$ is not implemented.
+
+  ```{list-table}
+
+  * - **Type:** string
+    - **Range:** $\texttt{0D}$, $\texttt{1D}$, $\texttt{2D}$
     - **Length:** 1
   ```
 
@@ -33,7 +50,7 @@ geometry, see {ref}`muopgrmvaryingporosity`.
   ```{list-table}
 
   * - **Type:** string
-    - **Range:** $\texttt{SMOOTHLY_VARYING}$
+    - **Range:** $\texttt{USER_DEFINED}$
     - **Length:** 1
   ```
 
@@ -76,20 +93,21 @@ geometry, see {ref}`muopgrmvaryingporosity`.
     - **Length:** 1
   ```
 
-`FORWARD_FLOW`
+`FLOW_DIRECTION`
 
-: Flow direction of the column. If set to 1, the flow runs from $x = 0$ towards
-  $x = \texttt{BED_LENGTH}$, i.e. the inlet is the end whose area is the first entry of
-  `CROSS_SECTIONAL_AREA_AT_NODES`.
+: Direction the flow runs in, independently of the volumetric flow rate of the connection, which
+  is a magnitude and must not be negative. $1$ is the default direction, in which the flow runs
+  from $x = 0$ towards $x = \texttt{BED_LENGTH}$, i.e. the inlet is the end whose area is the
+  first entry of `CROSS_SECTIONAL_AREA_AT_NODES`; $-1$ swaps the two ends.
 
   ```{list-table}
 
-  * - **Type:** bool
-    - **Range:** $\{0,1\}$
+  * - **Type:** int
+    - **Range:** $\{-1,1\}$
     - **Length:** 1 or NSEC
   ```
 
-## Group /input/model/unit_XXX/discretization - UNIT_TYPE - COLUMN_MODEL_1D
+## Group /input/model/unit_XXX/discretization - UNIT_TYPE - COLUMN
 
 The discretization group is the one of {ref}`axial-flow-column-1d-config`, with two restrictions:
 

@@ -1003,6 +1003,12 @@ void ModelSystem::checkConnectionList(const std::vector<double>& conn, std::vect
 		double frQuad = conn[10*i + 8];
 		double frCub = conn[10*i + 9];
 
+		// The volumetric flow rate is a magnitude: which way a unit operation lets it run is its
+		// own FLOW_DIRECTION, not the sign of the rate. A rate of zero is a connection that
+		// carries nothing, which is how a batch vessel is expressed, and stays allowed.
+		if (fr < 0.0)
+			throw InvalidParameterException("In CONNECTIONS matrix (switch " + std::to_string(idxSwitch) + " row " + std::to_string(i) + "): Volumetric flow rate must not be negative, but is " + std::to_string(fr) + "; use FLOW_DIRECTION of the unit operation to reverse the flow");
+
 		if (uoSource < 0)
 			throw InvalidParameterException("In CONNECTIONS matrix (switch " + std::to_string(idxSwitch) + " row " + std::to_string(i) + "): Source unit operation id has to be at least 0 in connection");
 		if (uoDest < 0)

@@ -643,6 +643,7 @@
       }
     },
     "unit_001": {
+      "FLOW_DIRECTION": 1,
       "CHANNEL_CROSS_SECTION_AREAS": [
         1,
         1
@@ -671,7 +672,7 @@
       ],
       "NCOMP": 1,
       "NREAC_LIQUID": 1,
-      "UNIT_TYPE": "MULTI_CHANNEL_TRANSPORT",
+      "UNIT_TYPE": "MULTICHANNEL",
       "liquid_reaction_000": {
         "TYPE": "MASS_ACTION_LAW",
         "MAL_KBWD": [

@@ -335,7 +335,7 @@ protected:
 	active _curVelCoeff; //!< Current interstitial velocity coefficient \f$ u \f$ in this time section
 	std::vector<double> _dir; //!< Flow direction for all time sections (1.0 for forward, -1.0 for backward)
 	double _curDir; //!< Flow direction of the current time section, applied by setFlowRates()
-	double _circleFraction; //!< Specifies whether the radial model is a full circle or wedge and in that case the fraction of a full circle
+	double _wedgeFraction; //!< Specifies whether the radial model is a full circle or wedge and in that case the fraction of a full circle
 	double _colHeight; //!< Specifies the height of the cylindrical column
 
 	ArrayPool _stencilMemory; //!< Provides memory for the stencil

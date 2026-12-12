@@ -327,11 +327,12 @@ namespace column
 	}
 
 	/**
-	 * @brief Translates particle discretization types read from a reference file to valid PAR_DISC_TYPE values
+	 * @brief Translates particle discretization types read from a reference file to valid DISC_TYPE values
 	 * @details Older reference files store EQUIDISTANT_PAR, which CADET-Core never recognized and which was hence
-	 *          simulated with the default EQUIDISTANT discretization. Unknown values are rejected by now.
+	 *          simulated with the default EQUIDISTANT discretization. Unknown values are rejected by now. The
+	 *          field was called PAR_DISC_TYPE when those files were written.
 	 * @param [in] parDiscTypes PAR_DISC_TYPE values of the reference file
-	 * @return Valid PAR_DISC_TYPE values
+	 * @return Valid DISC_TYPE values
 	 */
 	std::vector<std::string> validParDiscTypes(std::vector<std::string> parDiscTypes)
 	{
@@ -360,8 +361,13 @@ namespace column
 
 		if (pp.getString("UNIT_TYPE") != "OUTLET")
 		{
-			// new interface for generalized 1D unit but reference file is with old unit
-			if (setupJson["model"]["unit_" + unitID]["UNIT_TYPE"] == "COLUMN_MODEL_1D" && pp.getString("UNIT_TYPE") != "COLUMN_MODEL_1D")
+			// new interface for generalized 1D unit but reference file is with old unit.
+			// A two dimensional bulk is a COLUMN as well, so the resolution decides, not the name.
+			const nlohmann::json& setupUnitJson = setupJson["model"]["unit_" + unitID];
+			const bool setupIsOneDimensionalColumn = (setupUnitJson["UNIT_TYPE"] == "COLUMN")
+				&& ((setupUnitJson.find("SPATIAL_RESOLUTION_BULK") == setupUnitJson.end()) || (setupUnitJson["SPATIAL_RESOLUTION_BULK"] == "1D"));
+
+			if (setupIsOneDimensionalColumn && pp.getString("UNIT_TYPE") != "COLUMN")
 			{
 				// The number of particle types is the one the setup prescribes, not the one of the
 				// reference file. Writing a particle group back creates it, so a column without
@@ -380,7 +386,7 @@ namespace column
 					nlohmann::json discPar = setupJson["model"]["unit_" + unitID]["particle_type_" + parTypeIdxString.str()]["discretization"];
 
 					if (pp.exists("PAR_DISC_TYPE"))
-						discPar["PAR_DISC_TYPE"] = validParDiscTypes(pp.getStringArray("PAR_DISC_TYPE"))[pp.getStringArray("PAR_DISC_TYPE").size() == 1 ? 0 : parType];
+						discPar["DISC_TYPE"] = validParDiscTypes(pp.getStringArray("PAR_DISC_TYPE"))[pp.getStringArray("PAR_DISC_TYPE").size() == 1 ? 0 : parType];
 
 					setupJson["model"]["unit_" + unitID]["particle_type_" + parTypeIdxString.str()]["discretization"] = discPar;
 				}
@@ -398,8 +404,6 @@ namespace column
 					discretization["MAX_RESTARTS"] = pp.getInt("MAX_RESTARTS");
 				if (pp.exists("SCHUR_SAFETY"))
 					discretization["SCHUR_SAFETY"] = pp.getDouble("SCHUR_SAFETY");
-				if (pp.exists("PAR_DISC_TYPE"))
-					discretization["PAR_DISC_TYPE"] = validParDiscTypes(pp.getStringArray("PAR_DISC_TYPE"));
 				if (pp.exists("weno"))
 				{
 					pp.pushScope("weno");
@@ -415,7 +419,11 @@ namespace column
 			}
 			else
 			{
-				if (pp.getString("UNIT_TYPE") != "CSTR") // check for units that dont have a spatial discretization
+				// Check for units that dont have a spatial discretization. The reference files
+				// predate the interface update, so the stirred tank is recognized under the name
+				// it carried then as well.
+				const std::string refUnitType = pp.getString("UNIT_TYPE");
+				if ((refUnitType != "STIRRED_TANK") && (refUnitType != "CSTR"))
 				{
 					pp.pushScope("discretization");
 					nlohmann::json discretization = setupJson["model"]["unit_" + unitID]["discretization"];
@@ -433,8 +441,6 @@ namespace column
 						discretization["MAX_RESTARTS"] = pp.getInt("MAX_RESTARTS");
 					if (pp.exists("SCHUR_SAFETY"))
 						discretization["SCHUR_SAFETY"] = pp.getDouble("SCHUR_SAFETY");
-					if (pp.exists("PAR_DISC_TYPE"))
-						discretization["PAR_DISC_TYPE"] = validParDiscTypes(pp.getStringArray("PAR_DISC_TYPE"));
 					if (pp.exists("PAR_GEOM")) // note: in the future this might be included somewhere else in the setup as its part of the model
 						discretization["PAR_GEOM"] = pp.getStringArray("PAR_GEOM");
 					if (pp.exists("weno"))
@@ -621,7 +627,7 @@ namespace column
 			++level;
 		}
 
-		jpp.set("FORWARD_FLOW", static_cast<int>(!jpp.getBool("FORWARD_FLOW")));
+		jpp.set("FLOW_DIRECTION", -jpp.getDouble("FLOW_DIRECTION"));
 
 		for (int l = 0; l < level; ++l)
 			jpp.popScope();
@@ -642,7 +648,11 @@ namespace column
 			++level;
 		}
 
-		const double vel = jpp.getDouble("VELOCITY");
+		// The interstitial velocity is not an input any more: it follows from the volumetric flow
+		// rate and the area, which is what this helper sets. The value below is the one the
+		// benchmarks were built around, so the area it yields is the historical one.
+		const double velocity = 5.75e-4;
+
 		double por = 0.0;
 		if (useTotalPorosity && (jpp.exists("TOTAL_POROSITY")))
 			por = jpp.getDouble("TOTAL_POROSITY");
@@ -650,12 +660,9 @@ namespace column
 			por = jpp.getDouble("COL_POROSITY");
 
 		// Assume a volumetric flow rate of 1.0 m^3/s
-		jpp.set("CROSS_SECTION_AREA", 1.0 / (vel * por));
+		jpp.set("CROSS_SECTION_AREA", 1.0 / (velocity * por));
 
-		if (dir > 0)
-			jpp.set("FORWARD_FLOW", 1);
-		else
-			jpp.set("FORWARD_FLOW", 0);
+		jpp.set("FLOW_DIRECTION", (dir > 0) ? 1.0 : -1.0);
 
 		for (int l = 0; l < level; ++l)
 			jpp.popScope();

@@ -64,11 +64,12 @@
             }
         },
         "unit_001": {
-            "UNIT_TYPE": "GENERAL_RATE_MODEL_2D",
+            "UNIT_TYPE": "COLUMN",
+            "SPATIAL_RESOLUTION_BULK": "2D",
+            "GEOMETRY": "CYLINDER",
             "NCOMP": 1,
             "NPARTYPE": 1,
             "BED_LENGTH": 1.0,
-            "COL_RADIUS": 0.01,
             "CROSS_SECTION_AREA": 0.000314159265358979,
             "COL_DISPERSION_AXIAL": [
                 0.0001
@@ -80,7 +81,7 @@
             "INIT_C": [
                 0.0
             ],
-            "VELOCITY": 0.01,
+            "FLOW_DIRECTION": 1,
             "discretization": {
                 "NCOL": 128,
                 "NRAD": 3,
@@ -99,14 +100,11 @@
                 "GS_TYPE": 1,
                 "MAX_KRYLOV": 0,
                 "MAX_RESTARTS": 10,
-                "SCHUR_SAFETY": 1e-08,
-                "PAR_DISC_TYPE": [
-                    "EQUIDISTANT"
-                ]
+                "SCHUR_SAFETY": 1e-08
             },
             "particle_type_000": {
                 "HAS_FILM_DIFFUSION": 1,
-                "HAS_PORE_DIFFUSION": 0,
+                "HAS_PORE_DIFFUSION": 1,
                 "HAS_SURFACE_DIFFUSION": 0,
                 "FILM_DIFFUSION": 0.0001,
                 "PAR_POROSITY": 0.5,

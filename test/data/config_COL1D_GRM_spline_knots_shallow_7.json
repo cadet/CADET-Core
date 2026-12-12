@@ -63,14 +63,14 @@
         "BED_LENGTH": 0.1,
         "COL_POROSITY": 0.25,
         "CROSS_SECTION_AREA": 9.503317777109126e-05,
-        "GEOMETRY": "AXIAL_FLOW_CYLINDER",
-        "FORWARD_FLOW": 1,
+        "GEOMETRY": "CYLINDER",
+        "FLOW_DIRECTION": 1,
         "INIT_C": [
           0.0
         ],
         "NCOMP": 1,
         "NPARTYPE": 1,
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
+        "UNIT_TYPE": "COLUMN",
         "discretization": {
           "GS_TYPE": 1,
           "MAX_KRYLOV": 0,
@@ -133,7 +133,7 @@
           },
           "discretization": {
             "NCELLS": 15,
-            "PAR_DISC_TYPE": "EQUIDISTANT",
+            "DISC_TYPE": "EQUIDISTANT",
             "SPATIAL_METHOD": "FV"
           }
         }

@@ -431,7 +431,7 @@ namespace
 	 * @param [in,out] jpp Parameter provider scoped to the unit operation
 	 * @param [in] geom Value of PAR_GEOM
 	 * @param [in] relCoreRadius Ratio of PAR_CORERADIUS and PAR_RADIUS
-	 * @param [in] discType Value of PAR_DISC_TYPE
+	 * @param [in] discType Value of DISC_TYPE
 	 * @param [in] relInterfaces Relative cell interfaces (only used for USER_DEFINED)
 	 */
 	void setParticleGrid(cadet::JsonParameterProvider& jpp, const std::string& geom, double relCoreRadius, const std::string& discType, const std::vector<double>& relInterfaces)
@@ -440,9 +440,9 @@ namespace
 		jpp.set("PAR_GEOM", geom);
 		jpp.set("PAR_CORERADIUS", relCoreRadius * jpp.getDouble("PAR_RADIUS"));
 		jpp.pushScope("discretization");
-		jpp.set("PAR_DISC_TYPE", discType);
+		jpp.set("DISC_TYPE", discType);
 		if (discType == "USER_DEFINED")
-			jpp.set("PAR_DISC_VECTOR", relInterfaces);
+			jpp.set("GRID_FACES", relInterfaces);
 		jpp.popScope();
 		jpp.popScope();
 	}
@@ -513,7 +513,7 @@ namespace
 TEST_CASE("Column units with FV particles map USER_DEFINED particle cells to the particle radius", "[GRM],[FV],[DGFV],[GRM2D],[UnitOp],[Residual],[Jacobian],[AD],[CI]")
 {
 	// A user defined grid with the interfaces of the equidistant (equivolume) grid has to reproduce the
-	// EQUIDISTANT (EQUIVOLUME) discretization, which requires the relative interfaces in PAR_DISC_VECTOR to be
+	// EQUIDISTANT (EQUIVOLUME) discretization, which requires the relative interfaces in GRID_FACES to be
 	// mapped onto [PAR_CORERADIUS, PAR_RADIUS]. This is checked for the arrow head FV GRM, the 1D column model
 	// with FV particles and the 2D FV GRM. Additionally, the analytic Jacobian of a non-uniform user defined grid
 	// has to match AD (not available for the 2D FV GRM).
@@ -568,7 +568,7 @@ TEST_CASE("Column units with FV particles map USER_DEFINED particle cells to the
 	}
 }
 
-TEST_CASE("Unknown PAR_DISC_TYPE is rejected", "[GRM],[FV],[DG],[DGFV],[GRM2D],[UnitOp],[CI]")
+TEST_CASE("Unknown DISC_TYPE is rejected", "[GRM],[FV],[DG],[DGFV],[GRM2D],[UnitOp],[CI]")
 {
 	// Unknown values used to fall back to EQUIDISTANT silently, e.g. the legacy EQUIVOLUME_PAR
 	const std::vector<std::pair<std::string, std::string>> units = { { "GENERAL_RATE_MODEL", "FV" }, { "COLUMN_MODEL_1D_GRM", "DGFV" }, { "COLUMN_MODEL_1D_GRM", "DG" }, { "COLUMN_MODEL_2D_GRM", "FV" }, { "COLUMN_MODEL_2D_GRM", "DG" } };
@@ -576,12 +576,12 @@ TEST_CASE("Unknown PAR_DISC_TYPE is rejected", "[GRM],[FV],[DG],[DGFV],[GRM2D],[
 	{
 		for (const std::string discType : { "EQUIDISTANT_PAR", "EQUIVOLUME_PAR", "USER_DEFINED_PAR", "equivolume" })
 		{
-			INFO("Unit " << unitType.first << " (" << unitType.second << "), PAR_DISC_TYPE " << discType);
+			INFO("Unit " << unitType.first << " (" << unitType.second << "), DISC_TYPE " << discType);
 
 			cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding(unitType.first, unitType.second);
 			jpp.pushScope("particle_type_000");
 			jpp.pushScope("discretization");
-			jpp.set("PAR_DISC_TYPE", discType);
+			jpp.set("DISC_TYPE", discType);
 			jpp.popScope();
 			jpp.popScope();
 
@@ -599,7 +599,7 @@ TEST_CASE("Unknown PAR_DISC_TYPE is rejected", "[GRM],[FV],[DG],[DGFV],[GRM2D],[
 						unit->configure(jpp);
 					}
 				}(),
-				Catch::Matchers::Contains("Unknown PAR_DISC_TYPE \"" + discType + "\"") && Catch::Matchers::Contains("allowed values are EQUIDISTANT, EQUIVOLUME and USER_DEFINED"));
+				Catch::Matchers::Contains("Unknown DISC_TYPE \"" + discType + "\"") && Catch::Matchers::Contains("allowed values are EQUIDISTANT, EQUIVOLUME and USER_DEFINED"));
 
 			if (unit)
 				mb->destroyUnitOperation(unit);
