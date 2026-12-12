@@ -421,8 +421,10 @@ TEST_CASE("1D column liquid equilibrium MAL consistent initialization", "[Column
 			cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_1D_LRMP", "DG");
 			if (!withParticles)
 			{
-				// Keep the initialization tests focused on the liquid bulk phase
+				// Keep the initialization tests focused on the liquid bulk phase. A column
+				// without particles has a porosity of one.
 				jpp.set("NPARTYPE", 0);
+				jpp.set("COL_POROSITY", 1.0);
 				jpp.remove("particle_type_000");
 			}
 			jpp.set("INIT_C", std::vector<double>{2.7, 0.3});
@@ -975,8 +977,10 @@ TEST_CASE("1D liquid equilibrium MAL Jacobian vs AD", "[Column_1D],[MassActionLa
 		cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_1D_LRMP", "DG");
 		if (!withParticles)
 		{
-			// Keep the initialization tests focused on the liquid bulk phase
+			// Keep the initialization tests focused on the liquid bulk phase. A column
+			// without particles has a porosity of one.
 			jpp.set("NPARTYPE", 0);
+			jpp.set("COL_POROSITY", 1.0);
 			jpp.remove("particle_type_000");
 		}
 		jpp.set("INIT_C", std::vector<double>{2.7, 0.3});
@@ -1002,8 +1006,10 @@ TEST_CASE("1D liquid equilibrium MAL Jacobian vs AD", "[Column_1D],[MassActionLa
 		cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_1D_LRMP", "DG");
 		if (!withParticles)
 		{
-			// Keep the initialization tests focused on the liquid bulk phase
+			// Keep the initialization tests focused on the liquid bulk phase. A column
+			// without particles has a porosity of one.
 			jpp.set("NPARTYPE", 0);
+			jpp.set("COL_POROSITY", 1.0);
 			jpp.remove("particle_type_000");
 		}
 		jpp.set("INIT_C", std::vector<double>{2.7, 0.3});
@@ -1033,8 +1039,10 @@ TEST_CASE("1D kinetic and equilibrium MAL share liquid equilibrium", "[Column_1D
 	cadet::JsonParameterProvider eqJpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_1D_LRMP", "DG");
 	if (!withParticles)
 	{
-		// Keep the initialization tests focused on the liquid bulk phase
+		// Keep the initialization tests focused on the liquid bulk phase. A column
+		// without particles has a porosity of one.
 		eqJpp.set("NPARTYPE", 0);
+		eqJpp.set("COL_POROSITY", 1.0);
 		eqJpp.remove("particle_type_000");
 	}
 	eqJpp.set("INIT_C", std::vector<double>{2.7, 0.3});
@@ -1071,8 +1079,10 @@ TEST_CASE("1D kinetic and equilibrium MAL share liquid equilibrium", "[Column_1D
 	cadet::JsonParameterProvider kinJpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_1D_LRMP", "DG");
 	if (!withParticles)
 	{
-		// Keep the initialization tests focused on the liquid bulk phase
+		// Keep the initialization tests focused on the liquid bulk phase. A column
+		// without particles has a porosity of one.
 		kinJpp.set("NPARTYPE", 0);
+		kinJpp.set("COL_POROSITY", 1.0);
 		kinJpp.remove("particle_type_000");
 	}
 	kinJpp.set("INIT_C", std::vector<double>{2.7, 0.3});

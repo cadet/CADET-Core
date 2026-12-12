@@ -254,7 +254,7 @@ $$
 where $F_{\text{in}}$ denotes the volumetric flow rate and $A$ the cross section area.
 Note that without the bulk porosity $\varepsilon_c$, the superficial velocity would be obtained.
 
-The direction of flow inside the unit operation is governed by the field `FORWARD_FLOW`, where the value $1$ means flow from the larger towards the smaller radius for the radial flow and frustum geometries.
+The direction of flow inside the unit operation is governed by the field `FLOW_DIRECTION`, where the value $1$ means flow from the larger towards the smaller radius for the radial flow and frustum geometries, and $-1$ reverses it. The volumetric flow rate of the connection is a magnitude and must not be negative.
 Note that in case of reversed flow, the chromatogram is returned at the unit operation’s `INLET`, which may not be returned from simulation by default.
 
 For information on model parameters see {ref}`axial-flow-column-1d-config` and {ref}`particle-model-config`.
@@ -318,7 +318,7 @@ $$
 \end{aligned}
 $$ (BCOutletRadial)
 
-Under the default flow direction (`FORWARD_FLOW` $= 1$) the fluid enters at the outer radius $\mathrm{P}$ and leaves at the inner radius $\mathrm{P}_c$, so the inlet condition Eq. {eq}`BCInletRadial` is imposed at $\mathrm{P}$ and the outlet condition Eq. {eq}`BCOutletRadial` at $\mathrm{P}_c$; setting `FORWARD_FLOW` $= 0$ swaps the two boundaries.
+Under the default flow direction (`FLOW_DIRECTION` $= 1$) the fluid enters at the outer radius $\mathrm{P}$ and leaves at the inner radius $\mathrm{P}_c$, so the inlet condition Eq. {eq}`BCInletRadial` is imposed at $\mathrm{P}$ and the outlet condition Eq. {eq}`BCOutletRadial` at $\mathrm{P}_c$; setting `FLOW_DIRECTION` $= -1$ swaps the two boundaries.
 Note that the radial coordinate $\rho$, and with it the ordering of the bulk solution, always runs from the inner to the outer radius, i.e. it is oriented against the default flow direction.
 Note further that the outlet boundary condition Eq. {eq}`BCOutletRadial` is also known as “do nothing” or natural outflow condition.
 
@@ -384,7 +384,7 @@ $$
 \end{aligned}
 $$ (BCOutletFrustum)
 
-Under the default flow direction (`FORWARD_FLOW` $= 1$) the fluid enters at the large end $x = 0$ and leaves at the small end $x = H$; setting `FORWARD_FLOW` $= 0$ swaps the two boundaries.
+Under the default flow direction (`FLOW_DIRECTION` $= 1$) the fluid enters at the large end $x = 0$ and leaves at the small end $x = H$; setting `FLOW_DIRECTION` $= -1$ swaps the two boundaries.
 Note that the outlet boundary condition Eq. {eq}`BCOutletFrustum` is also known as “do nothing” or natural outflow condition.
 
 The complementing mass transport and binding equations for the liquid and solid phases of the porous beads are described by the same equations as for the axial GRM.
@@ -411,7 +411,7 @@ $$
 $$ (ModelSmoothlyVaryingColumnGRM)
 
 Danckwerts boundary conditions are applied as before, with $A(0)$ in place of $r(0)^2$ in Eq. {eq}`BCInletFrustum`.
-Under the default flow direction (`FORWARD_FLOW` $= 1$) the fluid enters at $x = 0$ and leaves at $x = H$.
+Under the default flow direction (`FLOW_DIRECTION` $= 1$) the fluid enters at $x = 0$ and leaves at $x = H$.
 
 The area is supplied as the field `CROSS_SECTIONAL_AREA_AT_NODES`, i.e. by its values at the nodes of the DG discretization, and is represented within the scheme by the nodal Lagrange interpolant of those values on each element.
 The area therefore lives in the same polynomial space as the solution, and the integrals weighted by $A$ (and by $A D$) that the discretization requires are evaluated by Gauss quadrature that is exact for the resulting integrands.
@@ -425,6 +425,7 @@ For information on model parameters see {ref}`smoothly-varying-column-1d-config`
 
 A packing whose density varies along the flow path, $\varepsilon_c = \varepsilon_c(x)$, is independent of the column geometry: a cylinder, a cylinder shell, a frustum and a user prescribed cross section may each be packed non-uniformly.
 The structure of the mass balance is preserved in either case.
+A varying porosity describes a packing and therefore requires particles: a column with $\texttt{NPARTYPE} = 0$ has a porosity of one, and a shape along its flow path belongs into the cross section area instead, see {ref}`smoothly-varying-column-1d-config`.
 Convection and dispersion both act on the pore space rather than on the geometric cross section, so both fluxes carry the weight $\varepsilon_c A$ in place of $A$.
 Introducing the *flow through area*
 

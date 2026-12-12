@@ -136,6 +136,16 @@ bool AxialConvectionDispersionOperatorBaseCollocationDG::configureModelDiscretiz
 	else
 		_dispersionDep = helper.createParameterParameterDependence("CONSTANT_ONE");
 
+	// The elements of a DG discretization are of equal extent. The cross section area of a
+	// cylinder is constant, so elements of equal volume are elements of equal extent and
+	// EQUIVOLUME asks for that same grid; anything else would have to be built.
+	paramProvider.pushScope("discretization");
+	const GridType gridType = readGridType(paramProvider, "", "for the column bulk");
+	paramProvider.popScope();
+
+	if (gridType == GridType::UserDefined)
+		rejectUnimplementedGrid(gridType, "", "for a DG discretized column bulk");
+
 	return true;
 }
 
@@ -173,9 +183,7 @@ bool AxialConvectionDispersionOperatorBaseCollocationDG::configure(UnitOpIdx uni
 
 	// Read section dependent parameters (transport)
 	_dir.clear();
-	const std::vector<double> fwdFlow = paramProvider.getDoubleArray("FORWARD_FLOW");
-	for (std::size_t i = 0; i < fwdFlow.size(); ++i)
-		_dir.push_back(fwdFlow[i] ? 1.0 : -1.0);
+	_dir = readFlowDirection(paramProvider, unitOpIdx);
 
 	readScalarParameterOrArray(_colDispersion, paramProvider, "COL_DISPERSION", 1);
 	checkColDispersion(_colDispersion);
@@ -713,17 +721,17 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configureModelDiscr
 		_colHeight = _bedLength;
 
 		if (!(crossSection > 0.0 && static_cast<double>(_bedLength) > 0.0))
-			throw InvalidParameterException("Geometry parameters for AXIAL_FLOW_CYLINDER must satisfy CROSS_SECTION_AREA > 0.0, BED_LENGTH > 0.0");
+			throw InvalidParameterException("Geometry parameters for CYLINDER must satisfy CROSS_SECTION_AREA > 0.0, BED_LENGTH > 0.0");
 
 		break;
 	}
 	case GeometryType::RadialFlowCylinderShell:
 	{
-		if (paramProvider.getString("GEOMETRY") == "RADIAL_FLOW_CYLINDER_SHELL_WEDGE")
+		if (paramProvider.getString("GEOMETRY") == "CYLINDER_ANNULUS_WEDGE")
 		{
-			_flowFraction = paramProvider.getDouble("CIRCLE_FRACTION");
+			_flowFraction = paramProvider.getDouble("WEDGE_FRACTION");
 			if (!(_flowFraction > 0.0) || (_flowFraction > 1.0))
-				throw InvalidParameterException("Field CIRCLE_FRACTION has to be in (0.0, 1.0], but is " + std::to_string(_flowFraction));
+				throw InvalidParameterException("Field WEDGE_FRACTION has to be in (0.0, 1.0], but is " + std::to_string(_flowFraction));
 		}
 
 		const double areaOuter = paramProvider.getDouble("CROSS_SECTION_AREA_OUTER");
@@ -743,7 +751,7 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configureModelDiscr
 		}
 
 		if (!(static_cast<double>(_radiusXStart) > 0.0 && static_cast<double>(_radiusXEnd) >= static_cast<double>(_radiusXStart) && static_cast<double>(_colHeight) > 0.0))
-			throw InvalidParameterException("Geometry parameters for RADIAL_FLOW_CYLINDER_SHELL must satisfy CROSS_SECTION_AREA_OUTER > 0.0, CYLINDER_HEIGHT > 0.0, 0 < BED_LENGTH < outer radius, i.e. a positive inner radius");
+			throw InvalidParameterException("Geometry parameters for CYLINDER_ANNULUS must satisfy CROSS_SECTION_AREA_OUTER > 0.0, CYLINDER_HEIGHT > 0.0, 0 < BED_LENGTH < outer radius, i.e. a positive inner radius");
 
 		break;
 	}
@@ -761,7 +769,7 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configureModelDiscr
 		if (!(static_cast<double>(_radiusXStart) > 0.0 &&
 			static_cast<double>(_radiusXStart) >= static_cast<double>(_radiusXEnd) &&
 			static_cast<double>(_bedLength) > 0.0))
-			throw InvalidParameterException("Geometry parameters for AXIAL_FLOW_FRUSTUM must satisfy 0 < CROSS_SECTION_AREA_SMALL_END <= CROSS_SECTION_AREA_LARGE_END, BED_LENGTH > 0.0");
+			throw InvalidParameterException("Geometry parameters for CONICAL_FRUSTUM must satisfy 0 < CROSS_SECTION_AREA_SMALL_END <= CROSS_SECTION_AREA_LARGE_END, BED_LENGTH > 0.0");
 
 		break;
 	}
@@ -771,7 +779,7 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configureModelDiscr
 		_colHeight = _bedLength;
 
 		if (!(static_cast<double>(_bedLength) > 0.0))
-			throw InvalidParameterException("Geometry parameters for SMOOTHLY_VARYING must satisfy BED_LENGTH > 0.0");
+			throw InvalidParameterException("Geometry parameters for USER_DEFINED must satisfy BED_LENGTH > 0.0");
 
 		_userCrossSectionArea = paramProvider.getDoubleArray("CROSS_SECTIONAL_AREA_AT_NODES");
 
@@ -807,7 +815,7 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configureModelDiscr
 		break;
 	}
 	default:
-		throw InvalidParameterException("Unsupported geometry type " + paramProvider.getString("COL_GEOMETRY"));
+		throw InvalidParameterException("Unsupported geometry type " + paramProvider.getString("GEOMETRY"));
 		break;
 	}
 
@@ -887,6 +895,16 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configureModelDiscr
 		_flowAreaQuadDeg = static_cast<unsigned int>(quadDeg);
 	}
 
+	// The elements of a DG discretization are of equal extent. The cross section area of a
+	// cylinder is constant, so elements of equal volume are elements of equal extent and
+	// EQUIVOLUME asks for that same grid; anything else would have to be built.
+	paramProvider.pushScope("discretization");
+	const GridType gridType = readGridType(paramProvider, "", "for the column bulk");
+	paramProvider.popScope();
+
+	if ((gridType == GridType::UserDefined) || ((gridType == GridType::Equivolume) && (_geometryType != GeometryType::AxialFlowCylinder)))
+		rejectUnimplementedGrid(gridType, "", "for a DG discretized column bulk");
+
 	// Allocate per-cell Jacobian blocks
 	_DGjacDispBlocks.resize(_nComp);
 	for (auto& comps : _DGjacDispBlocks)
@@ -901,8 +919,8 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configure(UnitOpIdx
 	readScalarParameterOrArray(_colDispersion, paramProvider, "COL_DISPERSION", 1);
 	checkColDispersion(_colDispersion);
 
-	readScalarParameterOrArray(_forwardFlow, paramProvider, "FORWARD_FLOW", 1);
-	_curFwdFlow = internalForwardFlow(_forwardFlow[0]);
+	_flowDirection = readFlowDirection(paramProvider, unitOpIdx);
+	_curFwdFlow = internalForwardFlow(_flowDirection[0]);
 
 	if (paramProvider.exists("COL_DISPERSION_MULTIPLEX"))
 	{
@@ -983,8 +1001,8 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::notifyDiscontinuous
 	_newStaticJac = true;
 
 	const bool prevFwdFlow = _curFwdFlow;
-	_curFwdFlow = internalForwardFlow(getSectionDependentScalar(_forwardFlow, secIdx));
-	const bool changedDirection = secIdx > 0 ? (internalForwardFlow(getSectionDependentScalar(_forwardFlow, secIdx - 1)) != _curFwdFlow) : false;
+	_curFwdFlow = internalForwardFlow(getSectionDependentScalar(_flowDirection, secIdx));
+	const bool changedDirection = secIdx > 0 ? (internalForwardFlow(getSectionDependentScalar(_flowDirection, secIdx - 1)) != _curFwdFlow) : false;
 
 	// setFlowRates() is called before this and signed _QOverEps with the flow direction of the
 	// previous section, so the sign has to be corrected if the new section flows the other way.

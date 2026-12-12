@@ -56,7 +56,7 @@
             ],
             "INIT_LIQUID_VOLUME": 1.0,
             "NCOMP": 2,
-            "UNIT_TYPE": "CSTR",
+            "UNIT_TYPE": "STIRRED_TANK",
           "USE_ANALYTIC_JACOBIAN": 0,
             "NREAC_LIQUID": 1,
             "liquid_reaction_000": {

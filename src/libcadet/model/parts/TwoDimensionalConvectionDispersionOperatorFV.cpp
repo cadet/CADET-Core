@@ -848,24 +848,24 @@ bool TwoDimensionalConvectionDispersionOperatorFV::configureModelDiscretization(
  */
 bool TwoDimensionalConvectionDispersionOperatorFV::configure(UnitOpIdx unitOpIdx, IParameterProvider& paramProvider, std::unordered_map<ParameterId, active*>& parameters)
 {
-	// Read geometry parameters
-	if (paramProvider.exists("COL_RADIUS"))
-    {
-        _colRadius = paramProvider.getDouble("COL_RADIUS");
-    }
-    else if(paramProvider.exists("CROSS_SECTION_AREA"))
-    {
-        const double cross_section_area = paramProvider.getDouble("CROSS_SECTION_AREA");
-        const double pi = 3.1415926535897932384626434;
-        _colRadius = std::sqrt(cross_section_area / pi);
-    }
+	// Read geometry parameters. The column is described by its cross section area, as every other
+	// column unit is. The radius is what the radial discretization is laid out on, so it is
+	// derived here once: A = pi r^2.
+	const double crossSection = paramProvider.getDouble("CROSS_SECTION_AREA");
+	if (!(crossSection > 0.0))
+		throw InvalidParameterException("Field CROSS_SECTION_AREA has to be positive, but is " + std::to_string(crossSection));
+
+	const double pi = 3.1415926535897932384626434;
+	_colRadius = std::sqrt(crossSection / pi);
+
+	// A column without particles has nothing for the bulk liquid to flow around, so its porosity
+	// is one. Stating it is optional there, but stating anything else contradicts NPARTYPE.
+	const bool withoutParticles = !paramProvider.exists("NPARTYPE") || (paramProvider.getInt("NPARTYPE") == 0);
+
+	if (withoutParticles && !paramProvider.exists("COL_POROSITY"))
+		_colPorosities = std::vector<active>(1, active(1.0));
 	else
-		throw InvalidParameterException("Either COL_RADIUS or CROSS_SECTION_AREA must be provided");
-
-	if (!(_colRadius > 0.0))
-		throw InvalidParameterException("Field COL_RADIUS has to be positive, but is " + std::to_string(static_cast<double>(_colRadius)));
-
-	readScalarParameterOrArray(_colPorosities, paramProvider, "COL_POROSITY", 1);
+		readScalarParameterOrArray(_colPorosities, paramProvider, "COL_POROSITY", 1);
 
 	if ((_colPorosities.size() != 1) && (_colPorosities.size() != _nRad))
 		throw InvalidParameterException("Number of elements in field COL_POROSITY is neither 1 nor NRAD (" + std::to_string(_nRad) + ")");
@@ -875,116 +875,68 @@ bool TwoDimensionalConvectionDispersionOperatorFV::configure(UnitOpIdx unitOpIdx
 		const double eps = static_cast<double>(_colPorosities[i]);
 		if (!(eps > 0.0) || (eps > 1.0))
 			throw InvalidParameterException("Field COL_POROSITY must be in (0.0, 1.0], but entry " + std::to_string(i) + " is " + std::to_string(eps));
+
+		if (withoutParticles && (eps != 1.0))
+			throw InvalidParameterException("Field COL_POROSITY must be 1.0 for a column without particles (NPARTYPE = 0), but entry " + std::to_string(i) + " is " + std::to_string(eps));
 	}
 
 	_singlePorosity = (_colPorosities.size() == 1);
 	if (_singlePorosity)
 		_colPorosities = std::vector<active>(_nRad, _colPorosities[0]);
 
-	// Read radial discretization mode and default to "EQUIDISTANT"
+	// Both directions of the bulk state their grid the same way, with the direction as a prefix.
+	// Axially the column is a cylinder, so elements of equal volume are elements of equal extent
+	// and EQUIVOLUME asks for the equidistant grid; a grid of its own would have to be built.
 	paramProvider.pushScope("discretization");
-	const std::string rdt = paramProvider.getString("RADIAL_DISC_TYPE");
-	if (rdt == "EQUIVOLUME")
-		_radialDiscretizationMode = RadialDiscretizationMode::Equivolume;
-	else if (rdt == "USER_DEFINED")
+
+	if (readGridType(paramProvider, "AXIAL_", "for the column bulk") == GridType::UserDefined)
+		rejectUnimplementedGrid(GridType::UserDefined, "AXIAL_", "for the column bulk");
+
+	switch (readGridType(paramProvider, "RADIAL_", "for the column bulk"))
 	{
-		_radialDiscretizationMode = RadialDiscretizationMode::UserDefined;
-		readScalarParameterOrArray(_radialEdges, paramProvider, "RADIAL_DISC_VECTOR", 1);
-
-		if (_radialEdges.size() < _nRad + 1)
-			throw InvalidParameterException("Number of elements in field RADIAL_DISC_VECTOR is less than NRAD + 1 (" + std::to_string(_nRad + 1) + ")");
-
-		for (unsigned int i = 0; i < _nRad + 1; ++i)
+		case GridType::Equivolume:
+			_radialDiscretizationMode = RadialDiscretizationMode::Equivolume;
+			break;
+		case GridType::UserDefined:
 		{
-			const double edge = static_cast<double>(_radialEdges[i]);
-			if ((edge < 0.0) || (edge > static_cast<double>(_colRadius)))
-				throw InvalidParameterException("Field RADIAL_DISC_VECTOR has to be in [0, COL_RADIUS], but entry " + std::to_string(i) + " is " + std::to_string(edge));
-		}
+			_radialDiscretizationMode = RadialDiscretizationMode::UserDefined;
 
-		registerParam1DArray(parameters, _radialEdges, [=](bool multi, unsigned int i) { return makeParamId(hashString("RADIAL_DISC_VECTOR"), unitOpIdx, CompIndep, i, BoundStateIndep, ReactionIndep, SectionIndep); });
+			// The faces say how the radius is divided; 0 is the center and 1 the column radius
+			const std::vector<double> faces = readGridFaces(paramProvider, "RADIAL_", _nRad + 1, "for the column bulk");
+
+			_radialEdges.resize(_nRad + 1);
+			for (unsigned int i = 0; i < _nRad + 1; ++i)
+				_radialEdges[i] = faces[i] * _colRadius;
+
+			registerParam1DArray(parameters, _radialEdges, [=](bool multi, unsigned int i) { return makeParamId(hashString("RADIAL_GRID_FACES"), unitOpIdx, CompIndep, i, BoundStateIndep, ReactionIndep, SectionIndep); });
+			break;
+		}
+		case GridType::Equidistant:
+			_radialDiscretizationMode = RadialDiscretizationMode::Equidistant;
+			break;
 	}
-	else
-		_radialDiscretizationMode = RadialDiscretizationMode::Equidistant;
+
 	paramProvider.popScope();
 
 	updateRadialDisc();
 
 	// Read section dependent parameters (transport)
 
-	// Read VELOCITY
-	_velocity.clear();
-	if (paramProvider.exists("VELOCITY"))
-	{
-		readScalarParameterOrArray(_velocity, paramProvider, "VELOCITY", 1);
+	// The interstitial velocity follows from the volumetric flow rate the network delivers and the
+	// flow through area of the radial zone, see setFlowRates(). What does not follow from a flow
+	// rate, which is a magnitude, is the direction, which FLOW_DIRECTION states: one value for the
+	// whole unit, one per radial zone, or one per radial zone and section.
+	_flowDirection = readFlowDirection(paramProvider, unitOpIdx);
 
-		if (paramProvider.exists("VELOCITY_MULTIPLEX"))
-		{
-			const int mode = paramProvider.getInt("VELOCITY_MULTIPLEX");
-			if ((mode < 0) || (mode > 3))
-				throw InvalidParameterException("Field VELOCITY_MULTIPLEX has to be in {0, 1, 2, 3}, but is " + std::to_string(mode));
+	if ((_flowDirection.size() != 1) && (_flowDirection.size() % _nRad != 0))
+		throw InvalidParameterException("Number of elements in field FLOW_DIRECTION is neither 1 nor a positive multiple of NRAD (" + std::to_string(_nRad) + ")");
 
-			if (mode == 0)
-				// Rad-indep, sec-indep
-				_singleVelocity = true;
-			else if (mode == 1)
-				// Rad-dep, sec-indep
-				_singleVelocity = false;
-			else if (mode == 2)
-				// Rad-indep, sec-dep
-				_singleVelocity = true;
-			else if (mode == 3)
-				// Rad-dep, sec-dep
-				_singleVelocity = false;
-
-			if (!_singleVelocity && (_velocity.size() % _nRad != 0))
-				throw InvalidParameterException("Number of elements in field VELOCITY is not a positive multiple of NRAD (" + std::to_string(_nRad) + ")");
-			if ((mode == 0) && (_velocity.size() != 1))
-				throw InvalidParameterException("Number of elements in field VELOCITY inconsistent with VELOCITY_MULTIPLEX (should be 1)");
-			if ((mode == 1) && (_velocity.size() != _nRad))
-				throw InvalidParameterException("Number of elements in field VELOCITY inconsistent with VELOCITY_MULTIPLEX (should be " + std::to_string(_nRad) + ")");
-		}
-		else
-		{
-			// Infer radial dependence of VELOCITY:
-			//   size not divisible by NRAD -> radial independent
-			_singleVelocity = ((_velocity.size() % _nRad) != 0);
-		}
-
-		// Expand _velocity to make it component dependent
-		if (_singleVelocity)
-		{
-			std::vector<active> expanded(_velocity.size() * _nRad);
-			for (std::size_t i = 0; i < _velocity.size(); ++i)
-				std::fill(expanded.begin() + i * _nRad, expanded.begin() + (i + 1) * _nRad, _velocity[i]);
-
-			_velocity = std::move(expanded);
-		}
-	}
-	else
-	{
-		_singleVelocity = false;
-		_velocity.resize(_nRad, 1.0);
-	}
-
-	// Register VELOCITY
-	if (_singleVelocity)
-	{
-		if (_velocity.size() > _nRad)
-		{
-			// Register only the first item in each section
-			for (std::size_t i = 0; i < _velocity.size() / _nRad; ++i)
-				parameters[makeParamId(hashString("VELOCITY"), unitOpIdx, CompIndep, ParTypeIndep, BoundStateIndep, ReactionIndep, i)] = &_velocity[i * _nRad];
-		}
-		else
-		{
-			// We have only one parameter
-			parameters[makeParamId(hashString("VELOCITY"), unitOpIdx, CompIndep, ParTypeIndep, BoundStateIndep, ReactionIndep, SectionIndep)] = &_velocity[0];
-		}
-	}
-	else
-		registerParam2DArray(parameters, _velocity, [=](bool multi, unsigned int sec, unsigned int compartment) { return makeParamId(hashString("VELOCITY"), unitOpIdx, CompIndep, compartment, BoundStateIndep, ReactionIndep, multi ? sec : SectionIndep); }, _nRad);
+	if (_flowDirection.size() == 1)
+		_flowDirection = std::vector<double>(_nRad, _flowDirection[0]);
 
 	_dir = std::vector<int>(_nRad, 1);
+	for (unsigned int i = 0; i < _nRad; ++i)
+		_dir[i] = (_flowDirection[i] > 0.0) ? 1 : -1;
 
 	_axialDispersionMode = readAndRegisterMultiplexParam(paramProvider, parameters, _axialDispersion, "COL_DISPERSION_AXIAL", _nComp, _nRad, unitOpIdx);
 	_radialDispersionMode = readAndRegisterMultiplexParam(paramProvider, parameters, _radialDispersion, "COL_DISPERSION_RADIAL", _nComp, _nRad, unitOpIdx);
@@ -1004,7 +956,6 @@ bool TwoDimensionalConvectionDispersionOperatorFV::configure(UnitOpIdx unitOpIdx
 
 	// Add parameters to map
 	parameters[makeParamId(hashString("BED_LENGTH"), unitOpIdx, CompIndep, ParTypeIndep, BoundStateIndep, ReactionIndep, SectionIndep)] = &_colLength;
-	parameters[makeParamId(hashString("COL_RADIUS"), unitOpIdx, CompIndep, ParTypeIndep, BoundStateIndep, ReactionIndep, SectionIndep)] = &_colRadius;
 	registerParam1DArray(parameters, _colPorosities, [=](bool multi, unsigned int i) { return makeParamId(hashString("COL_POROSITY"), unitOpIdx, CompIndep, multi ? i : ParTypeIndep, BoundStateIndep, ReactionIndep, SectionIndep); });
 
 	return true;
@@ -1022,15 +973,14 @@ bool TwoDimensionalConvectionDispersionOperatorFV::notifyDiscontinuousSectionTra
 {
 	bool hasChanged = false;
 
-	if (!_velocity.empty())
 	{
-		// _curVelocity has already been set to the network flow rate in setFlowRates()
-		// the direction of the flow (i.e., sign of _curVelocity) is given by _velocity
-		active const* const dirNew = getSectionDependentSlice(_velocity, _nRad, secIdx);
+		// _curVelocity has already been set to the network flow rate in setFlowRates(), which is a
+		// magnitude; the direction of the flow is given by FLOW_DIRECTION
+		double const* const dirNew = getSectionDependentSlice(_flowDirection, _nRad, secIdx);
 
 		for (unsigned int i = 0; i < _nRad; ++i)
 		{
-			const int newDir = (dirNew[i] >= 0) ? 1 : -1;
+			const int newDir = (dirNew[i] > 0.0) ? 1 : -1;
 			if (_dir[i] * newDir < 0)
 			{
 				hasChanged = true;
@@ -1507,28 +1457,6 @@ bool TwoDimensionalConvectionDispersionOperatorFV::setParameter(const ParameterI
 		return true;
 	}
 
-	if (_singleVelocity && (pId.name == hashString("VELOCITY")) && (pId.component == CompIndep) && (pId.boundState == BoundStateIndep) && (pId.reaction == ReactionIndep))
-	{
-		if (_velocity.size() > _nRad)
-		{
-			// Section dependent
-			if (pId.section == SectionIndep)
-				return false;
-
-			for (unsigned int i = 0; i < _nRad; ++i)
-				_velocity[pId.section * _nRad + i].setValue(value);
-		}
-		else
-		{
-			// Section independent
-			if (pId.section != SectionIndep)
-				return false;
-
-			for (unsigned int i = 0; i < _nRad; ++i)
-				_velocity[i].setValue(value);
-		}
-	}
-
 	const bool ad = multiplexParameterValue(pId, hashString("COL_DISPERSION_AXIAL"), _axialDispersionMode, _axialDispersion, _nComp, _nRad, value, nullptr);
 	if (ad)
 		return true;
@@ -1553,28 +1481,6 @@ bool TwoDimensionalConvectionDispersionOperatorFV::setSensitiveParameterValue(co
 		}
 	}
 
-	if (_singleVelocity && (pId.name == hashString("VELOCITY")) && (pId.component == CompIndep) && (pId.boundState == BoundStateIndep) && (pId.reaction == ReactionIndep))
-	{
-		if (_velocity.size() > _nRad)
-		{
-			// Section dependent
-			if ((pId.section == SectionIndep) || !contains(sensParams, &_velocity[pId.section * _nRad]))
-				return false;
-
-			for (unsigned int i = 0; i < _nRad; ++i)
-				_velocity[pId.section * _nRad + i].setValue(value);
-		}
-		else
-		{
-			// Section independent
-			if ((pId.section != SectionIndep) || !contains(sensParams, &_velocity[0]))
-				return false;
-
-			for (unsigned int i = 0; i < _nRad; ++i)
-				_velocity[i].setValue(value);
-		}
-	}
-
 	const bool ad = multiplexParameterValue(pId, hashString("COL_DISPERSION_AXIAL"), _axialDispersionMode, _axialDispersion, _nComp, _nRad, value, &sensParams);
 	if (ad)
 		return true;
@@ -1596,30 +1502,6 @@ bool TwoDimensionalConvectionDispersionOperatorFV::setSensitiveParameter(std::un
 			_colPorosities[i].setADValue(adDirection, adValue);
 
 		return true;
-	}
-
-	if (_singleVelocity && (pId.name == hashString("VELOCITY")) && (pId.component == CompIndep) && (pId.boundState == BoundStateIndep) && (pId.reaction == ReactionIndep))
-	{
-		if (_velocity.size() > _nRad)
-		{
-			// Section dependent
-			if (pId.section == SectionIndep)
-				return false;
-
-			sensParams.insert(&_velocity[pId.section * _nRad]);
-			for (unsigned int i = 0; i < _nRad; ++i)
-				_velocity[pId.section * _nRad + i].setADValue(adDirection, adValue);
-		}
-		else
-		{
-			// Section independent
-			if (pId.section != SectionIndep)
-				return false;
-
-			sensParams.insert(&_velocity[0]);
-			for (unsigned int i = 0; i < _nRad; ++i)
-				_velocity[i].setADValue(adDirection, adValue);
-		}
 	}
 
 	const bool ad = multiplexParameterAD(pId, hashString("COL_DISPERSION_AXIAL"), _axialDispersionMode, _axialDispersion, _nComp, _nRad, adDirection, adValue, sensParams);

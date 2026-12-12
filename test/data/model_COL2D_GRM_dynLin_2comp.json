@@ -119,7 +119,6 @@
       "COL_DISPERSION_RADIAL": [ 5e-08, 1e-7 ],
       "BED_LENGTH": 0.014,
       "COL_POROSITY": 0.37,
-      "COL_RADIUS": 0.0035,
       "CROSS_SECTION_AREA": 3.848451000647497e-05,
       "INIT_C": [
         0.0,
@@ -129,8 +128,10 @@
       "NPARTYPE": 1,
       "PAR_TYPE_VOLFRAC": 1.0,
       "PORTS": 14,
-      "UNIT_TYPE": "COLUMN_MODEL_2D",
-      "VELOCITY": 0.000575,
+      "UNIT_TYPE": "COLUMN",
+      "SPATIAL_RESOLUTION_BULK": "2D",
+      "GEOMETRY": "CYLINDER",
+      "FLOW_DIRECTION": 1,
       "discretization": {
         "AX_NELEM": 7,
         "AX_POLYDEG": 2,
@@ -156,7 +157,7 @@
         },
         "discretization": {
           "SPATIAL_METHOD": "DG",
-          "PAR_DISC_TYPE": [
+          "DISC_TYPE": [
             "EQUIDISTANT"
           ],
           "PAR_POLYDEG": 1,

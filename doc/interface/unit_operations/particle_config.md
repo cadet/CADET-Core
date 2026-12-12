@@ -296,9 +296,9 @@ Each reaction is specified in another subgroup `phase_reaction_YYY`, see {ref}`f
 
 ## Group /input/model/unit_XXX/particle_type_XXX/discretization
 
-`PAR_DISC_TYPE`
+`DISC_TYPE`
 
-: Specifies the discretization scheme inside the particles for all or each particle type. Optional, defaults to $\texttt{EQUIDISTANT}$.
+: Grid the particle is discretized on, stated the way every discretized direction states it, see {ref}`flux-reconstruction-methods`. Optional, defaults to $\texttt{EQUIDISTANT}$.
   Any other value is rejected with an error.
 
   ```{list-table}
@@ -308,12 +308,12 @@ Each reaction is specified in another subgroup `phase_reaction_YYY`, see {ref}`f
     - **Length:** 1
   ```
 
-`PAR_DISC_VECTOR`
+`GRID_FACES`
 
-: Node coordinates for the DG element (or FV cell) boundaries (ignored if $\texttt{PAR_DISC_TYPE} \neq \texttt{USER_DEFINED}$).
-  The coordinates are relative and have to include the endpoints $0$ and $1$.
+: Node coordinates for the DG element (or FV cell) boundaries, required when $\texttt{DISC_TYPE} = \texttt{USER_DEFINED}$.
+  They are given in the normalized interval $[0, 1]$ and have to include the endpoints $0$ and $1$, in ascending order.
   They are later linearly mapped to the true radial range $[r_{c,j}, r_{p,j}]$.
-  The coordinates for each particle type are appended to one long vector in particle type major ordering.
+  Each particle type states the grid of its own group.
 
   ```{list-table}
 

@@ -557,7 +557,7 @@
         "NCOMP": 102,
         "CONST_SOLID_VOLUME": 0.0,
         "NREAC_LIQUID": 1,
-        "UNIT_TYPE": "CSTR",
+        "UNIT_TYPE": "STIRRED_TANK",
         "USE_ANALYTIC_JACOBIAN": 1,
         "liquid_reaction_000": {
           "TYPE": "CRYSTALLIZATION",

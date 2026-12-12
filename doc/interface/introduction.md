@@ -120,13 +120,13 @@ Note that all components of component dependent datasets have to be section depe
 * - FILM_DIFFUSION
   - ✓
   - ✓
+* - FLOW_DIRECTION
+  -
+  - ✓
 * - PORE_DIFFUSION
   - ✓
   - ✓
 * - SURFACE_DIFFUSION
   - ✓
-  - ✓
-* - VELOCITY
-  -
   - ✓
 :::

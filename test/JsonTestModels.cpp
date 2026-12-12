@@ -46,21 +46,41 @@ void getSpatialMethods(const std::string& spatialMethod, std::string& bulkMethod
 		throw std::invalid_argument("Invalid spatial method length: " + spatialMethod);
 }
 
-// Derives the UNIT_TYPE string from a test uoType tag such as
+// Whether a test uoType tag such as COLUMN_MODEL_2D_GRM asks for a two dimensional bulk
+bool isTwoDimensionalBulk(const std::string& uoType)
+{
+	return (uoType.find("_2D") != std::string::npos) || (uoType.find("2D_") != std::string::npos);
+}
+
+// Derives the UNIT_TYPE string from a test uoType tag such as RADIAL_COLUMN_MODEL_1D_GRM.
+// The tags carry the geometry and the particle model, which the interface states through
+// GEOMETRY and the particle group, so most of them map onto the generic column.
 std::string columnUnitType(const std::string& uoType)
 {
-	std::string type = uoType;
-	if (type.size() >= 4 && type.compare(type.size() - 4, 4, "_GRM") == 0)
-		type = type.substr(0, type.size() - 4);
-	else if (type.size() >= 5 && type.compare(type.size() - 5, 5, "_LRMP") == 0)
-		type = type.substr(0, type.size() - 5);
+	if (uoType == "MULTI_CHANNEL_TRANSPORT")
+		return "MULTICHANNEL";
 
+	// The model names are shorthands for a one dimensional column, so a two dimensional bulk is
+	// always the generic column
+	if ((uoType.find("COLUMN_MODEL_") != std::string::npos) || isTwoDimensionalBulk(uoType))
+		return "COLUMN";
+
+	std::string type = uoType;
 	if (type.compare(0, 7, "RADIAL_") == 0)
 		type = type.substr(7);
 	else if (type.compare(0, 8, "FRUSTUM_") == 0)
 		type = type.substr(8);
 
 	return type;
+}
+
+// Writes the unit type and, for a two dimensional bulk, the spatial resolution that goes with it
+void setColumnUnitType(json& config, const std::string& uoType)
+{
+	config["UNIT_TYPE"] = columnUnitType(uoType);
+
+	if (isTwoDimensionalBulk(uoType))
+		config["SPATIAL_RESOLUTION_BULK"] = "2D";
 }
 
 json createColumnWithSMAJson(const std::string& uoType, const std::string& spatialMethod)
@@ -72,7 +92,7 @@ json createColumnWithSMAJson(const std::string& uoType, const std::string& spati
 	json config;
 	json particle;
 
-	config["UNIT_TYPE"] = columnUnitType(uoType);
+	setColumnUnitType(config, uoType);
 	config["NCOMP"] = 4;
 	config["NPARTYPE"] = 1;
 	if (uoType.find("_2D") != std::string::npos || uoType.find("2D_") != std::string::npos)
@@ -99,25 +119,24 @@ json createColumnWithSMAJson(const std::string& uoType, const std::string& spati
 	if (uoType.substr(0, 6) == "RADIAL")
 	{
 		const double height = inletA / 2.0 / pi / 0.024; // assuming an outer radius of 0.024m, we get H = A / 2 / pi / r ~ 0.00208333
-		config["GEOMETRY"] = "RADIAL_FLOW_CYLINDER_SHELL";
+		config["GEOMETRY"] = "CYLINDER_ANNULUS";
 		config["CYLINDER_HEIGHT"] = height;
 		config["CROSS_SECTION_AREA_OUTER"] = inletA;
 		config["CROSS_SECTION_AREA_INNER"] = height * 2.0 * pi * (0.024 - 0.014); // optional and only used to double-check the geometry
 	}
 	else if (uoType.substr(0, 7) == "FRUSTUM")
 	{
-		config["GEOMETRY"] = "AXIAL_FLOW_FRUSTUM";
+		config["GEOMETRY"] = "CONICAL_FRUSTUM";
 		config["CROSS_SECTION_AREA_LARGE_END"] = inletA;
 		config["CROSS_SECTION_AREA_SMALL_END"] = inletA * 0.75;
 	}
 	else
 	{
-		config["GEOMETRY"] = "AXIAL_FLOW_CYLINDER";
-		config["COL_RADIUS"] = 0.01;
+		config["GEOMETRY"] = "CYLINDER";
 		config["CROSS_SECTION_AREA"] = inletA;
 	}
 	config["BED_LENGTH"] = 0.014;
-	config["FORWARD_FLOW"] = 1;
+	config["FLOW_DIRECTION"] = 1;
 	config["COL_POROSITY"] = 0.37;
 	config["TOTAL_POROSITY"] = 0.37 + (1.0 - 0.37) * 0.75;
 
@@ -212,7 +231,7 @@ json createColumnWithSMAJson(const std::string& uoType, const std::string& spati
 			disc["NCOL"] = 16;
 		}
 
-		discPar["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+		discPar["DISC_TYPE"] = std::string("EQUIDISTANT");
 
 		disc["USE_ANALYTIC_JACOBIAN"] = true;
 
@@ -267,7 +286,7 @@ json createColumnWithSMAJson(const std::string& uoType, const std::string& spati
 	{
 		"NCOL": 16,
 		"NCELLS": 4,
-		"PAR_DISC_TYPE": "EQUIDISTANT",
+		"DISC_TYPE": "EQUIDISTANT",
 		"USE_ANALYTIC_JACOBIAN": true,
 		"MAX_KRYLOV": 0,
 		"GS_TYPE": 1,
@@ -296,7 +315,7 @@ json createColumn2ParType1GeneralRate1HomoParticleBothWithTwoCompLinearJson(cons
 	getSpatialMethods(spatialMethod, bulkMethod, parMethod);
 
 	json config;
-	config["UNIT_TYPE"] = columnUnitType(uoType);
+	setColumnUnitType(config, uoType);
 	config["NCOMP"] = 2;
 	config["NPARTYPE"] = 2;
 	config["PAR_TYPE_VOLFRAC"] = { 0.6, 0.4 };
@@ -315,7 +334,7 @@ json createColumn2ParType1GeneralRate1HomoParticleBothWithTwoCompLinearJson(cons
 	const double pi = 3.14159265358979323846;
 	if (uoType.substr(0, 6) == "RADIAL")
 	{
-		config["GEOMETRY"] = "RADIAL_FLOW_CYLINDER_SHELL";
+		config["GEOMETRY"] = "CYLINDER_ANNULUS";
 		const double flowRate = 5.75e-4 * (pi * 0.01 * 0.01) * 0.37;
 		// A = 2.0 * pi * H * r_outer = flowRate / (v*eps) -> H = flowRate / (v*eps) / (2 pi r_outer)
 		const double radCylinderHeight = flowRate / (5.75e-4 * 0.37) / (2.0 * pi * 0.024);
@@ -325,18 +344,17 @@ json createColumn2ParType1GeneralRate1HomoParticleBothWithTwoCompLinearJson(cons
 	}
 	else if (uoType.substr(0, 7) == "FRUSTUM")
 	{
-		config["GEOMETRY"] = "AXIAL_FLOW_FRUSTUM";
+		config["GEOMETRY"] = "CONICAL_FRUSTUM";
 		config["CROSS_SECTION_AREA_LARGE_END"] = pi * 0.01 * 0.01;
 		config["CROSS_SECTION_AREA_SMALL_END"] = pi * 0.005 * 0.005;
 	}
 	else
 	{
-		config["GEOMETRY"] = "AXIAL_FLOW_CYLINDER";
-		config["COL_RADIUS"] = 0.01;
+		config["GEOMETRY"] = "CYLINDER";
 		config["CROSS_SECTION_AREA"] = pi * 0.01 * 0.01;
 	}
 	config["BED_LENGTH"] = 0.014;
-	config["FORWARD_FLOW"] = 1;
+	config["FLOW_DIRECTION"] = 1;
 	config["COL_POROSITY"] = 0.37;
 	config["TOTAL_POROSITY"] = 0.37 + (1.0 - 0.37) * (0.6 * 0.75 + 0.4 * 0.5);
 
@@ -411,7 +429,7 @@ json createColumn2ParType1GeneralRate1HomoParticleBothWithTwoCompLinearJson(cons
 
 		json parDisc;
 		parDisc["SPATIAL_METHOD"] = parMethod;
-		parDisc["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+		parDisc["DISC_TYPE"] = std::string("EQUIDISTANT");
 		if (bulkMethod == "DG")
 		{
 			parDisc["PAR_POLYDEG"] = 3;
@@ -449,7 +467,7 @@ json createColumnWithTwoCompLinearJson(const std::string& uoType, const std::str
 
 	json config;
 	json particle;
-	config["UNIT_TYPE"] = columnUnitType(uoType);
+	setColumnUnitType(config, uoType);
 	config["NCOMP"] = 2;
 	config["NPARTYPE"] = 1;
 	if (uoType.find("_2D") != std::string::npos || uoType.find("2D_") != std::string::npos)
@@ -470,7 +488,7 @@ json createColumnWithTwoCompLinearJson(const std::string& uoType, const std::str
 	const double pi = 3.14159265358979323846;
 	if (uoType.substr(0, 6) == "RADIAL")
 	{
-		config["GEOMETRY"] = "RADIAL_FLOW_CYLINDER_SHELL";
+		config["GEOMETRY"] = "CYLINDER_ANNULUS";
 		const double flowRate = 5.75e-4 * (pi * 0.01 * 0.01) * 0.37;
 		// A = 2.0 * pi * H * r_outer = flowRate / (v*eps) -> H = flowRate / (v*eps) / (2 pi r_outer)
 		const double radCylinderHeight = flowRate / (5.75e-4 * 0.37) / (2.0 * pi * 0.024);
@@ -480,19 +498,17 @@ json createColumnWithTwoCompLinearJson(const std::string& uoType, const std::str
 	}
 	else if (uoType.substr(0, 7) == "FRUSTUM")
 	{
-		config["GEOMETRY"] = "AXIAL_FLOW_FRUSTUM";
+		config["GEOMETRY"] = "CONICAL_FRUSTUM";
 		config["CROSS_SECTION_AREA_LARGE_END"] = pi * 0.01 * 0.01;
 		config["CROSS_SECTION_AREA_SMALL_END"] = pi * 0.005 * 0.005;
 	}
 	else
 	{
-		config["GEOMETRY"] = "AXIAL_FLOW_CYLINDER";
-		// needed in 2D models
-		config["COL_RADIUS"] = 0.01;
+		config["GEOMETRY"] = "CYLINDER";
 		config["CROSS_SECTION_AREA"] = pi * 0.01 * 0.01;
 	}
 	config["BED_LENGTH"] = 0.014;
-	config["FORWARD_FLOW"] = 1;
+	config["FLOW_DIRECTION"] = 1;
 	particle["PAR_RADIUS"] = 4.5e-5;
 	config["COL_POROSITY"] = 0.37;
 	particle["PAR_POROSITY"] = 0.75;
@@ -581,7 +597,7 @@ json createColumnWithTwoCompLinearJson(const std::string& uoType, const std::str
 		if (uoType == "MULTI_CHANNEL_TRANSPORT")
 			disc["NCOL"] = 8;
 
-		parDisc["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+		parDisc["DISC_TYPE"] = std::string("EQUIDISTANT");
 
 		disc["USE_ANALYTIC_JACOBIAN"] = true;
 
@@ -872,7 +888,7 @@ cadet::JsonParameterProvider createPulseInjectionColumn(const std::string& uoTyp
 		{
 			json grm;
 			json particle;
-			grm["UNIT_TYPE"] = columnUnitType(uoType);
+			setColumnUnitType(grm, uoType);
 			grm["NCOMP"] = 1;
 			grm["NPARTYPE"] = 1;
 			if (uoType.find("_2D") != std::string::npos || uoType.find("2D_") != std::string::npos)
@@ -893,7 +909,7 @@ cadet::JsonParameterProvider createPulseInjectionColumn(const std::string& uoTyp
 			const double pi = 3.14159265358979323846;
 			if (uoType.substr(0, 6) == "RADIAL")
 			{
-				grm["GEOMETRY"] = "RADIAL_FLOW_CYLINDER_SHELL";
+				grm["GEOMETRY"] = "CYLINDER_ANNULUS";
 				// Historically v(r) = VELOCITY_COEFF / r, i.e. Q / (2*pi*H*eps) = VELOCITY_COEFF, so
 				// H = Q / (2*pi*eps*VELOCITY_COEFF); A(r) = 2*pi*r*H for r_inner = 0.001, r_outer = 0.004.
 				const double radCylinderHeight = 1.0 / (2.0 * pi * 0.37 * 5.75e-4);
@@ -904,22 +920,20 @@ cadet::JsonParameterProvider createPulseInjectionColumn(const std::string& uoTyp
 			}
 			else if (uoType.substr(0, 7) == "FRUSTUM")
 			{
-				grm["GEOMETRY"] = "AXIAL_FLOW_FRUSTUM";
+				grm["GEOMETRY"] = "CONICAL_FRUSTUM";
 				grm["BED_LENGTH"] = 0.01;
 				grm["CROSS_SECTION_AREA_SMALL_END"] = pi * 0.001 * 0.001;
 				grm["CROSS_SECTION_AREA_LARGE_END"] = pi * 0.004 * 0.004;
 			}
 			else
 			{
-				grm["GEOMETRY"] = "AXIAL_FLOW_CYLINDER";
+				grm["GEOMETRY"] = "CYLINDER";
 				grm["BED_LENGTH"] = 0.014;
 				// A = Q / (v*eps) = 1.0 / (5.75e-4 * 0.37) = 4700.3525264395
 				const double crossSectionArea = 1.0 / (5.75e-4 * 0.37);
 				grm["CROSS_SECTION_AREA"] = crossSectionArea;
-				// needed in 2D models
-				grm["COL_RADIUS"] = std::sqrt(crossSectionArea / pi);
 			}
-			grm["FORWARD_FLOW"] = 1;
+			grm["FLOW_DIRECTION"] = 1;
 			particle["PAR_RADIUS"] = 4.5e-5;
 			particle["PAR_CORERADIUS"] = 0.0;
 			grm["COL_POROSITY"] = 0.37;
@@ -999,7 +1013,7 @@ cadet::JsonParameterProvider createPulseInjectionColumn(const std::string& uoTyp
 					parDisc["PAR_NELEM"] = 1;
 				}
 
-				parDisc["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+				parDisc["DISC_TYPE"] = std::string("EQUIDISTANT");
 				disc["USE_ANALYTIC_JACOBIAN"] = true;
 				particle["discretization"] = parDisc;
 				grm["discretization"] = disc;
@@ -1197,7 +1211,7 @@ json createLinearBenchmarkColumnJson(bool dynamicBinding, bool nonBinding, const
 
 	json grm;
 	json particle;
-	grm["UNIT_TYPE"] = columnUnitType(uoType);
+	setColumnUnitType(grm, uoType);
 	grm["NCOMP"] = 1;
 	grm["NPARTYPE"] = 1;
 	if (uoType.find("_2D") != std::string::npos || uoType.find("2D_") != std::string::npos)
@@ -1217,7 +1231,7 @@ json createLinearBenchmarkColumnJson(bool dynamicBinding, bool nonBinding, const
 	const double pi = 3.141592653589793235923;
 	if (uoType.substr(0, 6) == "RADIAL")
 	{
-		grm["GEOMETRY"] = "RADIAL_FLOW_CYLINDER_SHELL";
+		grm["GEOMETRY"] = "CYLINDER_ANNULUS";
 		// Historically v(r) = VELOCITY_COEFF / r, i.e. Q / (2*pi*H*eps) = VELOCITY_COEFF, so
 		// H = Q / (2*pi*eps*VELOCITY_COEFF); A(r) = 2*pi*r*H for r_inner = 0.001, r_outer = 0.004.
 		const double radCylinderHeight = 1.0 / (2.0 * pi * 0.4 * 5.75e-4);
@@ -1228,14 +1242,14 @@ json createLinearBenchmarkColumnJson(bool dynamicBinding, bool nonBinding, const
 	}
 	else if (uoType.substr(0, 7) == "FRUSTUM")
 	{
-		grm["GEOMETRY"] = "AXIAL_FLOW_FRUSTUM";
+		grm["GEOMETRY"] = "CONICAL_FRUSTUM";
 		grm["BED_LENGTH"] = 0.017;
 		grm["CROSS_SECTION_AREA_LARGE_END"] = 4347.826086956522;
 		grm["CROSS_SECTION_AREA_SMALL_END"] = 0.75 * 4347.826086956522;
 	}
 	else
 	{
-		grm["GEOMETRY"] = "AXIAL_FLOW_CYLINDER";
+		grm["GEOMETRY"] = "CYLINDER";
 		grm["BED_LENGTH"] = 0.017;
 		// LumpedRateModelWithoutPores uses TOTAL_POROSITY (not COL_POROSITY) as the
 		// porosity for interstitial velocity whenever NPARTYPE > 0 (which it is here),
@@ -1248,7 +1262,7 @@ json createLinearBenchmarkColumnJson(bool dynamicBinding, bool nonBinding, const
 			// A = Q / (v*eps) = 1.0 / ((0.5 / (100.0 * 60.0)) * 0.4) = 30000.0
 			grm["CROSS_SECTION_AREA"] = 30000.0;
 	}
-	grm["FORWARD_FLOW"] = { 1 };
+	grm["FLOW_DIRECTION"] = { 1 };
 	particle["PAR_RADIUS"] = 4e-5;
 	grm["COL_POROSITY"] = 0.4;
 	particle["PAR_POROSITY"] = 0.333;
@@ -1330,7 +1344,7 @@ json createLinearBenchmarkColumnJson(bool dynamicBinding, bool nonBinding, const
 			parDisc["NCELLS"] = 4;
 		}
 
-		parDisc["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+		parDisc["DISC_TYPE"] = std::string("EQUIDISTANT");
 
 		disc["USE_ANALYTIC_JACOBIAN"] = true;
 
@@ -1557,7 +1571,7 @@ cadet::JsonParameterProvider createLinearBenchmark(bool dynamicBinding, bool non
 json createCSTRJson(unsigned int nComp)
 {
 	json config;
-	config["UNIT_TYPE"] = std::string("CSTR");
+	config["UNIT_TYPE"] = std::string("STIRRED_TANK");
 	config["NCOMP"] = static_cast<int>(nComp);
 	config["INIT_LIQUID_VOLUME"] = 1.0;
 	config["INIT_C"] = std::vector<double>(nComp, 0.0);
@@ -1752,7 +1766,7 @@ cadet::JsonParameterProvider createCSTRBenchmark(unsigned int nSec, double endTi
 json createFiniteBathJson(const std::string& particleType, const std::string& parMethod, bool binding)
 {
 	json config;
-	config["UNIT_TYPE"] = std::string("CSTR");
+	config["UNIT_TYPE"] = std::string("STIRRED_TANK");
 	config["NCOMP"] = 2;
 	config["NPARTYPE"] = 1;
 
@@ -1780,7 +1794,7 @@ json createFiniteBathJson(const std::string& particleType, const std::string& pa
 
 			json parDisc;
 			parDisc["SPATIAL_METHOD"] = parMethod;
-			parDisc["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+			parDisc["DISC_TYPE"] = std::string("EQUIDISTANT");
 
 			if (parMethod == "FV")
 				parDisc["NCELLS"] = 4;

@@ -70,9 +70,9 @@
         "COL_DISPERSION": [
           5.75e-08
         ],
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
-        "GEOMETRY": "AXIAL_FLOW_CYLINDER",
-        "FORWARD_FLOW": 1,
+        "UNIT_TYPE": "COLUMN",
+        "GEOMETRY": "CYLINDER",
+        "FLOW_DIRECTION": 1,
         "CROSS_SECTION_AREA": 0.13386507515966199,
         "BED_LENGTH": 0.014,
         "COL_POROSITY": 0.7795,
@@ -153,7 +153,7 @@
             ]
           },
           "discretization": {
-            "PAR_DISC_TYPE": [
+            "DISC_TYPE": [
               "EQUIDISTANT"
             ],
             "PAR_NELEM": 1,

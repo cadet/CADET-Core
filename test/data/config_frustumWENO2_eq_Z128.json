@@ -9,12 +9,12 @@
                     1.0,
                     -1.0,
                     -1.0,
-                    6e-05,
+                    0.00016216216216216218,
                     1.0,
                     2.0,
                     -1.0,
                     -1.0,
-                    6e-05
+                    0.00016216216216216218
                 ],
                 "SECTION": 0
             }
@@ -63,18 +63,16 @@
           5e-07
         ],
         "BED_LENGTH": 0.2,
-        "COL_POROSITY": 0.37,
         "CROSS_SECTION_AREA_SMALL_END": 0.104405459718619,
         "CROSS_SECTION_AREA_LARGE_END": 0.156929621630281,
-        "GEOMETRY": "AXIAL_FLOW_FRUSTUM",
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
-        "FORWARD_FLOW": 1,
+        "GEOMETRY": "CONICAL_FRUSTUM",
+        "UNIT_TYPE": "COLUMN",
+        "FLOW_DIRECTION": 1,
         "INIT_C": [
           0.0
         ],
         "NCOMP": 1,
         "NPARTYPE": 0,
-        "TOTAL_POROSITY": 0.37,
         "discretization": {
           "GS_TYPE": 0,
           "MAX_KRYLOV": 10,

@@ -32,6 +32,8 @@
 #include "model/parts/DGToolbox.hpp"
 #include <cmath>
 #include <functional>
+#include <iomanip>
+#include <sstream>
 #include <vector>
 #include "linalg/Norms.hpp"
 
@@ -73,7 +75,7 @@ namespace
 	}
 
 	/**
-	 * @brief Replaces the geometry of a column unit by the SMOOTHLY_VARYING geometry
+	 * @brief Replaces the geometry of a column unit by the USER_DEFINED geometry
 	 * @details The parameter provider has to be scoped to the column unit group.
 	 * @param [in,out] jpp parameter provider, scoped to the column unit
 	 * @param [in] area cross section area as a function of the normalized axial coordinate x / H in [0, 1]
@@ -85,12 +87,12 @@ namespace
 		const int nElem = jpp.getInt("NELEM");
 		jpp.popScope();
 
-		jpp.set("GEOMETRY", std::string("SMOOTHLY_VARYING"));
+		jpp.set("GEOMETRY", std::string("USER_DEFINED"));
 		jpp.set("CROSS_SECTIONAL_AREA_AT_NODES", crossSectionAreaAtNodes(polyDeg, nElem, area));
 	}
 
 	/**
-	 * @brief Replaces the geometry of a column unit of a full model system by the SMOOTHLY_VARYING geometry
+	 * @brief Replaces the geometry of a column unit of a full model system by the USER_DEFINED geometry
 	 * @param [in,out] jpp parameter provider, scoped to the root of the model system
 	 * @param [in] unitId unit group name, e.g. "unit_000"
 	 * @param [in] area cross section area as a function of the normalized axial coordinate x / H in [0, 1]
@@ -107,7 +109,7 @@ namespace
 	}
 
 	/**
-	 * @brief Replaces the geometry of a column unit by a SMOOTHLY_VARYING geometry with an axially varying bulk porosity
+	 * @brief Replaces the geometry of a column unit by a USER_DEFINED geometry with an axially varying bulk porosity
 	 * @details Both the geometric cross section area and the porosity are supplied at every DG node. CADET-Core
 	 *          multiplies the two into the flow through area w = eps * A that the transport operator is weighted
 	 *          with, and evaluates the film diffusion prefactor (1 - eps) / eps, which does not follow from w.
@@ -122,7 +124,7 @@ namespace
 		const int nElem = jpp.getInt("NELEM");
 		jpp.popScope();
 
-		jpp.set("GEOMETRY", std::string("SMOOTHLY_VARYING"));
+		jpp.set("GEOMETRY", std::string("USER_DEFINED"));
 		jpp.set("CROSS_SECTIONAL_AREA_AT_NODES", crossSectionAreaAtNodes(polyDeg, nElem, area));
 		jpp.set("COL_POROSITY", crossSectionAreaAtNodes(polyDeg, nElem, porosity));
 	}
@@ -157,7 +159,7 @@ namespace
 	}
 
 	/**
-	 * @brief Replaces the geometry of a column unit of a full model system by a SMOOTHLY_VARYING geometry with an axially varying bulk porosity
+	 * @brief Replaces the geometry of a column unit of a full model system by a USER_DEFINED geometry with an axially varying bulk porosity
 	 * @param [in,out] jpp parameter provider, scoped to the root of the model system
 	 * @param [in] unitId unit group name, e.g. "unit_000"
 	 * @param [in] area geometric cross section area as a function of the normalized axial coordinate x / H in [0, 1]
@@ -2367,7 +2369,7 @@ TEST_CASE("Smoothly varying Column_1D rejects an invalid axially varying COL_POR
 
 		jpp.pushScope("model");
 		jpp.pushScope("unit_000");
-		jpp.set("GEOMETRY", std::string("AXIAL_FLOW_CYLINDER"));
+		jpp.set("GEOMETRY", std::string("CYLINDER"));
 		jpp.set("CROSS_SECTION_AREA", areaLargeEnd); // the cylinder reads its own geometry fields
 		jpp.pushScope("discretization");
 		jpp.set("USE_COLLOCATION_DG", true);
@@ -2386,7 +2388,7 @@ TEST_CASE("Smoothly varying Column_1D rejects an invalid axially varying COL_POR
 
 		jpp.pushScope("model");
 		jpp.pushScope("unit_000");
-		jpp.set("GEOMETRY", std::string("AXIAL_FLOW_CYLINDER"));
+		jpp.set("GEOMETRY", std::string("CYLINDER"));
 		jpp.set("CROSS_SECTION_AREA", areaLargeEnd); // the cylinder reads its own geometry fields
 		jpp.pushScope("discretization");
 		jpp.set("SPATIAL_METHOD", std::string("FV"));
@@ -2536,7 +2538,7 @@ TEST_CASE("Column_1D equivalence of a varying geometry and a varying bulk porosi
 		// interpolant of a quadratic is exact, so the two must still agree.
 		cadet::JsonParameterProvider jpp1 = setting([](cadet::JsonParameterProvider& jpp, double area, double porosity)
 			{
-				jpp.set("GEOMETRY", std::string("AXIAL_FLOW_FRUSTUM"));
+				jpp.set("GEOMETRY", std::string("CONICAL_FRUSTUM"));
 				jpp.set("CROSS_SECTION_AREA_LARGE_END", area);
 				jpp.set("CROSS_SECTION_AREA_SMALL_END", 0.75 * area);
 			});
@@ -2573,36 +2575,36 @@ TEST_CASE("Column_1D equivalence of a varying geometry and a varying bulk porosi
 	}
 }
 
-TEST_CASE("Column_1D without particles equivalence of a frustum and an axially varying COL_POROSITY", "[AxialColumn1D],[FrustumColumn1D],[DG],[DG1D],[Simulation],[CI]")
+TEST_CASE("Column_1D without particles equivalence of a frustum and a prescribed cross section area", "[AxialColumn1D],[FrustumColumn1D],[SmoothlyVaryingColumn1D],[DG],[DG1D],[Simulation],[CI]")
 {
-	// Sanity check of an axially varying COL_POROSITY against a geometry whose cross section area
-	// CADET-Core knows analytically, in the pure transport setting of the EOC studies of
-	// CADET-Verification, which run the varying COL_POROSITY on a column without particles.
+	// Sanity check of a prescribed cross section area against a geometry whose area CADET-Core
+	// knows analytically, in the pure transport setting of the EOC studies of CADET-Verification,
+	// which run this shape on a column without particles.
 	//
-	// Without particles the bulk porosity enters the transport equations only through the flow
-	// through area w(x) = eps(x) A(x). There is no second place that sees eps on its own: the film
-	// transfer prefactor (1 - eps) / eps, which does not follow from w and which would tell the two
-	// settings apart, needs a particle phase that is absent here. A frustum packed at a constant
-	// porosity and a cylinder of its large end area whose porosity falls off like the frustum area
-	// are therefore the same column, and the two simulations have to return the same result.
+	// Without particles the geometry enters the transport equations only through the flow through
+	// area w(x) = A(x), so a frustum and a USER_DEFINED column whose nodal areas follow the
+	// frustum are the same column and the two simulations have to return the same result. The
+	// shape belongs into the area rather than into COL_POROSITY, which describes the packing the
+	// bulk liquid flows around and is therefore one here, see configure() of ColumnModel1D.
 	//
 	// The small end of the frustum is three quarters of its large end, as it is in the EOC studies.
 	const double areaRatioSmallEnd = 0.75;
 
-	const auto setting = [=](const std::function<void(cadet::JsonParameterProvider&, double, double)>& modify)
+	const auto setting = [=](const std::function<void(cadet::JsonParameterProvider&, double)>& modify)
 		{
 			cadet::JsonParameterProvider jpp = createLinearBenchmark(false, true, "COLUMN_MODEL_1D_LRMP", "DG");
 
 			jpp.pushScope("model");
 			jpp.pushScope("unit_000");
 
-			// Strip the particle phase, leaving the bulk transport the setting is about
+			// Strip the particle phase, leaving the bulk transport the setting is about. A column
+			// without particles has a porosity of one, so the area carries the whole shape.
 			jpp.set("NPARTYPE", 0);
+			jpp.set("COL_POROSITY", 1.0);
 			jpp.remove("particle_type_000");
 
 			const double area = jpp.getDouble("CROSS_SECTION_AREA");
-			const double porosity = jpp.getDouble("COL_POROSITY");
-			modify(jpp, area, porosity);
+			modify(jpp, area);
 
 			jpp.popScope();
 			jpp.popScope();
@@ -2619,24 +2621,22 @@ TEST_CASE("Column_1D without particles equivalence of a frustum and an axially v
 			return jpp;
 		};
 
-	// The frustum evaluates its quadratic area analytically, whereas the porosity profile is
+	// The frustum evaluates its quadratic area analytically, whereas the prescribed area is
 	// represented by its nodal interpolant and assembled by quadrature. The interpolant of a
 	// quadratic is exact for the POLYDEG of this setting, so the two must still agree.
-	cadet::JsonParameterProvider jppFrustum = setting([=](cadet::JsonParameterProvider& jpp, double area, double porosity)
+	cadet::JsonParameterProvider jppFrustum = setting([=](cadet::JsonParameterProvider& jpp, double area)
 		{
-			jpp.set("GEOMETRY", std::string("AXIAL_FLOW_FRUSTUM"));
+			jpp.set("GEOMETRY", std::string("CONICAL_FRUSTUM"));
 			jpp.set("CROSS_SECTION_AREA_LARGE_END", area);
 			jpp.set("CROSS_SECTION_AREA_SMALL_END", areaRatioSmallEnd * area);
 		});
 
-	cadet::JsonParameterProvider jppPorosity = setting([=](cadet::JsonParameterProvider& jpp, double area, double porosity)
+	cadet::JsonParameterProvider jppPrescribedArea = setting([=](cadet::JsonParameterProvider& jpp, double area)
 		{
-			// The cylinder keeps the large end area of the frustum, so the porosity has to carry the shape
-			const std::function<double(double)> shape = frustumArea(1.0, areaRatioSmallEnd);
-			setAxiallyVaryingPorosity(jpp, [=](double normalizedPos) { return porosity * shape(normalizedPos); });
+			setSmoothlyVaryingGeometry(jpp, frustumArea(area, areaRatioSmallEnd * area));
 		});
 
-	cadet::test::column::testEqualResults(jppFrustum, jppPorosity, 1e-10, 1e-8, 0);
+	cadet::test::column::testEqualResults(jppFrustum, jppPrescribedArea, 1e-10, 1e-8, 0);
 }
 
 TEST_CASE("Column_1D LRMP and GRM keep bound states without adsorption model", "[AxialColumn1D],[LRMP],[GRM],[FV],[DG],[UnitOp],[CI]")
@@ -2702,4 +2702,72 @@ TEST_CASE("Column_1D LRMP and GRM keep bound states without adsorption model", "
 
 		cadet::test::unitoperation::testJacobianAD(jpp);
 	}
+}
+
+/**
+ * @brief Multiplies every volumetric flow rate of a connection list by a factor
+ * @details Assumes the seven column layout of CONNECTIONS_INCLUDE_PORTS, which the
+ *          Load-Wash-Elution setting of createLWE() uses.
+ */
+void scaleConnectionFlowRates(cadet::JsonParameterProvider& jpp, double factor)
+{
+	jpp.pushScope("model");
+	jpp.pushScope("connections");
+
+	const int nSwitches = jpp.getInt("NSWITCHES");
+
+	for (int i = 0; i < nSwitches; ++i)
+	{
+		std::ostringstream ss;
+		ss << "switch_" << std::setfill('0') << std::setw(3) << i;
+		jpp.pushScope(ss.str());
+
+		std::vector<double> con = jpp.getDoubleArray("CONNECTIONS");
+		REQUIRE(con.size() % 7 == 0);
+
+		for (std::size_t entry = 6; entry < con.size(); entry += 7)
+			con[entry] *= factor;
+
+		jpp.set("CONNECTIONS", con);
+		jpp.popScope();
+	}
+
+	jpp.popScope();
+	jpp.popScope();
+}
+
+TEST_CASE("Radial Column_1D wedge matches the full cylinder annulus at the same velocity", "[RadialColumn1D],[FV],[DG],[Simulation],[CI]")
+{
+	const std::string spatialMethod = GENERATE(std::string("FV"), std::string("DG"));
+	CAPTURE(spatialMethod);
+
+	// The wedge spans this fraction of the full circle, so its flow through area is smaller by
+	// the same factor. A wedge that carries the same fraction of the volumetric flow rate thus
+	// runs at the interstitial velocity u = Q / (2 pi r H eps f) of the full annulus and must
+	// reproduce its chromatogram.
+	const double wedgeFraction = 0.25;
+
+	cadet::JsonParameterProvider full = createLWE("RADIAL_COLUMN_MODEL_1D_LRMP", spatialMethod);
+	cadet::JsonParameterProvider wedge = createLWE("RADIAL_COLUMN_MODEL_1D_LRMP", spatialMethod);
+
+	wedge.pushScope("model");
+	wedge.pushScope("unit_000");
+	wedge.set("GEOMETRY", std::string("CYLINDER_ANNULUS_WEDGE"));
+	wedge.set("WEDGE_FRACTION", wedgeFraction);
+	wedge.popScope();
+	wedge.popScope();
+
+	scaleConnectionFlowRates(wedge, wedgeFraction);
+
+	for (cadet::JsonParameterProvider* jpp : { &full, &wedge })
+	{
+		jpp->pushScope("solver");
+		jpp->pushScope("time_integrator");
+		jpp->set("ABSTOL", 1e-12);
+		jpp->set("RELTOL", 1e-10);
+		jpp->popScope();
+		jpp->popScope();
+	}
+
+	cadet::test::column::testEqualResults(full, wedge, 1e-10, 1e-8, 0);
 }

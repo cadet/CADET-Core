@@ -31,10 +31,9 @@ namespace
 		// Obtain parameters from some test case
 		cadet::JsonParameterProvider jpp(R"json({
 				"BED_LENGTH": 10,
-				"COL_RADIUS": 1,
 				"COL_RADIUS_INNER": 0.001,
 				"COL_RADIUS_OUTER": 0.004,
-				"CROSS_SECTION_AREA": 0.0003141592653589793,
+				"CROSS_SECTION_AREA": 3.141592653589793,
 				"COL_POROSITY": 0.37,
 				"COL_DISPERSION": 1e-6,
 				"COL_DISPERSION_RADIAL": [1e-4, 1e-4, 1e-4, 1e-4, 1e-4],
@@ -58,10 +57,11 @@ namespace
 		std::vector<double> cdr(nRad * nComp, 1e-4);
 		jpp.set("COL_DISPERSION_RADIAL", cdr);
 
-		std::vector<double> v(2*nRad, 1.0);
+		// The second section runs the other way, one direction per radial zone and section
+		std::vector<double> flowDirection(2*nRad, 1.0);
 		for (int i = nRad; i < 2*nRad; ++i)
-			v[i] = -1.0;
-		jpp.set("VELOCITY", v);
+			flowDirection[i] = -1.0;
+		jpp.set("FLOW_DIRECTION", flowDirection);
 
 		// Configure the operator
 		typedef std::unordered_map<cadet::ParameterId, cadet::active*> ParameterMap;

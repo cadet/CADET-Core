@@ -53,13 +53,12 @@
       }
     },
     "unit_001": {
-      "UNIT_TYPE": "COLUMN_MODEL_1D",
-      "GEOMETRY": "AXIAL_FLOW_CYLINDER",
+      "UNIT_TYPE": "COLUMN",
+      "GEOMETRY": "CYLINDER",
       "CROSS_SECTION_AREA": 0.28202115158636897,
       "BED_LENGTH": 0.014,
-      "VELOCITY": 0.000575,
       "COL_POROSITY": 0.37,
-      "FORWARD_FLOW": 1,
+      "FLOW_DIRECTION": 1,
       "COL_DISPERSION": 5.75e-08,
       "INIT_C": [
         0.0
@@ -97,7 +96,7 @@
         },
         "discretization": {
           "SPATIAL_METHOD": "DG",
-          "PAR_DISC_TYPE": "EQUIDISTANT"
+          "DISC_TYPE": "EQUIDISTANT"
         }
       }
     },

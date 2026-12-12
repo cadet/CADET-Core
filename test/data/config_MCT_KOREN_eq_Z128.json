@@ -67,7 +67,7 @@
                 0.0
             ],
             "NCOMP": 1,
-            "UNIT_TYPE": "MULTI_CHANNEL_TRANSPORT",
+            "UNIT_TYPE": "MULTICHANNEL",
             "discretization": {
                 "NCOL": 128,
                 "RECONSTRUCTION": "KOREN",
@@ -87,9 +87,7 @@
                 1.0
             ],
             "EXCHANGE_MATRIX": [],
-            "VELOCITY": [
-                0.01
-            ]
+            "FLOW_DIRECTION": 1
         },
         "unit_002": {
             "NCOMP": 1,

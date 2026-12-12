@@ -38,10 +38,10 @@ namespace
 {
 	using json = nlohmann::json;
 
-	json createMCTModelJson(const std::vector<double>& crossSectionAreas, const std::vector<double>& velocity, const std::vector<double>& exchangeMatrix, const double colDisp = 5.75e-8, const double colLength = 200, const int nCol = 16)
+	json createMCTModelJson(const std::vector<double>& crossSectionAreas, const std::vector<double>& flowDirection, const std::vector<double>& exchangeMatrix, const double colDisp = 5.75e-8, const double colLength = 200, const int nCol = 16)
 	{
 		json config;
-		config["UNIT_TYPE"] = "MULTI_CHANNEL_TRANSPORT";
+		config["UNIT_TYPE"] = "MULTICHANNEL";
 		config["NCOMP"] = 1;
 		config["COL_DISPERSION"] = colDisp;
 		config["EXCHANGE_MATRIX"] = exchangeMatrix;
@@ -50,7 +50,7 @@ namespace
 		// Geometry
 		config["BED_LENGTH"] = colLength;
 		config["CHANNEL_CROSS_SECTION_AREAS"] = crossSectionAreas;
-		config["VELOCITY"] = velocity;
+		config["FLOW_DIRECTION"] = flowDirection;
 
 		// Initial conditions
 		config["INIT_C"] = {0.0};
@@ -78,14 +78,14 @@ namespace
 		return config;
 	}
 
-	json createMCTJson(const std::vector<double>& volFlowRate, const std::vector<double>& velocity, const std::vector<double>& concentrationIn, const std::vector<double>& crossSectionAreas, const std::vector<double>& exchangeMatrix, const double colDisp = 5.75e-8)
+	json createMCTJson(const std::vector<double>& volFlowRate, const std::vector<double>& flowDirection, const std::vector<double>& concentrationIn, const std::vector<double>& crossSectionAreas, const std::vector<double>& exchangeMatrix, const double colDisp = 5.75e-8)
 	{
 		json config;
 		// Model
 		{
 			json model;
 			model["NUNITS"] = 2;
-			model["unit_000"] = createMCTModelJson(crossSectionAreas, velocity, exchangeMatrix, colDisp);
+			model["unit_000"] = createMCTModelJson(crossSectionAreas, flowDirection, exchangeMatrix, colDisp);
 
 			// Inlet - unit 001 ... unitXXX
 			for (unsigned int i = 0; i < volFlowRate.size(); ++i)
@@ -245,9 +245,9 @@ namespace
 		return config;
 	}
 
-	cadet::JsonParameterProvider createMCT(const std::vector<double>& volFlowRate, const std::vector<double>& velocity, const std::vector<double>& concentrationIn, const std::vector<double>& crossSectionAreas, const std::vector<double>& exchangeMatrix, const double colDisp = 5.75e-8)
+	cadet::JsonParameterProvider createMCT(const std::vector<double>& volFlowRate, const std::vector<double>& flowDirection, const std::vector<double>& concentrationIn, const std::vector<double>& crossSectionAreas, const std::vector<double>& exchangeMatrix, const double colDisp = 5.75e-8)
 	{
-		return cadet::JsonParameterProvider(createMCTJson(volFlowRate, velocity, concentrationIn, crossSectionAreas, exchangeMatrix, colDisp));
+		return cadet::JsonParameterProvider(createMCTJson(volFlowRate, flowDirection, concentrationIn, crossSectionAreas, exchangeMatrix, colDisp));
 	}
 
 	/**

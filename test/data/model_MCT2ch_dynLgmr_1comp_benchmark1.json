@@ -34,10 +34,10 @@
         0.0
       ],
       "NCOMP": 1,
-      "UNIT_TYPE": "MULTI_CHANNEL_TRANSPORT",
+      "UNIT_TYPE": "MULTICHANNEL",
       "EXCHANGE_MODEL": "LANGMUIR_EX",
       "SATURATION_MATRIX": [ 0, 1.0 ],
-      "VELOCITY": 1
+      "FLOW_DIRECTION": 1
     }
   },
   "solver": {

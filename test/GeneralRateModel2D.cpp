@@ -318,12 +318,10 @@ TEST_CASE("GRM2D with 1 radial zone matches GRM", "[GRM],[GRM2D],[FV],[UnitOp],[
 	// is only used below to synthesize a matching flow rate for both units via setFlowRates(), so
 	// the historical literal value (what used to be set directly as VELOCITY) is used here.
 	const double velocity = 5.75e-4;
-	const double colRadius = jpp.getDouble("COL_RADIUS");
 	const double colPorosity = jpp.getDouble("COL_POROSITY");
-	const double crossSectionArea = 3.1415926535897932384626434 * (colRadius * colRadius - 0.0 * 0.0);
+	const double crossSectionArea = jpp.getDouble("CROSS_SECTION_AREA");
 
 	jpp.set("COL_DISPERSION_RADIAL", 0.0);
-	jpp.set("CROSS_SECTION_AREA", crossSectionArea);
 
 	jpp.pushScope("discretization");
 	jpp.set("SPATIAL_SCHEME", "FV");
@@ -334,7 +332,8 @@ TEST_CASE("GRM2D with 1 radial zone matches GRM", "[GRM],[GRM2D],[FV],[UnitOp],[
 
 	jpp.set("UNIT_TYPE", "GENERAL_RATE_MODEL");
 	cadet::IModel* const iUnitGrm = mb->createUnitOperation(jpp, 0);
-	jpp.set("UNIT_TYPE", "COLUMN_MODEL_2D");
+	jpp.set("UNIT_TYPE", "COLUMN");
+	jpp.set("SPATIAL_RESOLUTION_BULK", "2D");
 	const double colDispAx = jpp.getDouble("COL_DISPERSION");
 	jpp.set("COL_DISPERSION_AXIAL", colDispAx);
 	cadet::IModel* const iUnitGrm2d = mb->createUnitOperation(jpp, 0);
@@ -426,9 +425,9 @@ namespace
 		jpp.set("PAR_GEOM", geom);
 		jpp.set("PAR_CORERADIUS", relCoreRadius * jpp.getDouble("PAR_RADIUS"));
 		jpp.pushScope("discretization");
-		jpp.set("PAR_DISC_TYPE", discType);
+		jpp.set("DISC_TYPE", discType);
 		if (discType == "USER_DEFINED")
-			jpp.set("PAR_DISC_VECTOR", relInterfaces);
+			jpp.set("GRID_FACES", relInterfaces);
 		jpp.popScope();
 		jpp.popScope();
 	}
@@ -506,7 +505,7 @@ TEST_CASE("2D column units apply the particle geometry", "[GRM2D],[FV],[DG2D],[U
 		{
 			for (const std::string discType : { "EQUIDISTANT", "EQUIVOLUME", "USER_DEFINED" })
 			{
-				INFO("Geometry " << geometries[g] << ", PAR_CORERADIUS / PAR_RADIUS " << relCoreRadius << ", PAR_DISC_TYPE " << discType);
+				INFO("Geometry " << geometries[g] << ", PAR_CORERADIUS / PAR_RADIUS " << relCoreRadius << ", DISC_TYPE " << discType);
 
 				cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_2D_GRM", "FV");
 				jpp.pushScope("discretization");

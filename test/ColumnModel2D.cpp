@@ -331,7 +331,9 @@ TEST_CASE("Column_2D as DPF for pure bulk transport Jacobian with radially varia
 
 	// Required AD directions:
 	// inletDof + (axPolyDeg + 1) * axNElem * (radPolyDeg + 1) * radNElem * (nComp + nParType * (nComp + nBound))
-	// req. AD dirs: 156 = 12radPoints + 144 pure dofs (12axPoints*12radPoints) * (1 + 0)
+	// req. AD dirs: 300 = 12radPoints + 288 dofs (12axPoints*12radPoints) * (1 + 1 * (1 + 0))
+	// The radially varying porosity requires a particle type, which is inert here: its film
+	// diffusion is zero, so it is decoupled from the bulk transport this test looks at.
 	test2DColumnJacobian(relModelFilePath, 6, 6, 1, 1, 6, 6);
 }
 

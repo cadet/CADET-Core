@@ -185,12 +185,13 @@
             "SCHUR_SAFETY": 1e-08
         },
       "unit_000": {
-        "UNIT_TYPE": "GENERAL_RATE_MODEL_2D",
+        "UNIT_TYPE": "COLUMN",
+        "SPATIAL_RESOLUTION_BULK": "2D",
+        "GEOMETRY": "CYLINDER",
         "COL_DISPERSION_AXIAL": 5.75e-08,
         "COL_DISPERSION_RADIAL": 5e-08,
         "BED_LENGTH": 0.014,
         "COL_POROSITY": 0.37,
-        "COL_RADIUS": 0.0035,
         "CROSS_SECTION_AREA": 3.848451000647497e-05,
         "INIT_C": [
           0
@@ -199,16 +200,13 @@
         "NPARTYPE": 1,
         "PAR_TYPE_VOLFRAC": 1.0,
         "PORTS": 12,
-        "VELOCITY": 0.000575,
+        "FLOW_DIRECTION": 1,
         "discretization": {
           "GS_TYPE": 1,
           "MAX_KRYLOV": 0,
           "MAX_RESTARTS": 10,
           "NCOL": 16,
           "NRAD": 12,
-          "PAR_DISC_TYPE": [
-            "EQUIDISTANT"
-          ],
           "RADIAL_DISC_TYPE": "EQUIDISTANT",
           "SCHUR_SAFETY": 1e-08,
           "SPATIAL_METHOD": "FV",

@@ -33,7 +33,7 @@
       "INIT_LIQUID_VOLUME": 10,
       "NCOMP": 13,
       "NREAC_LIQUID": 1,
-      "UNIT_TYPE": "CSTR",
+      "UNIT_TYPE": "STIRRED_TANK",
       "liquid_reaction_000": {
         "TYPE": "ACTIVATED_SLUDGE_MODEL3",
         "ASM3_FISS_BM_PROD": 1.0,

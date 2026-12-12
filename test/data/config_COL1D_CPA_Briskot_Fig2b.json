@@ -139,8 +139,8 @@
             "COL_DISPERSION": 1e-07,
             "COL_POROSITY": 0.34,
             "CROSS_SECTION_AREA": 0.00010372093023255814,
-            "FORWARD_FLOW": 1,
-            "GEOMETRY": "AXIAL_FLOW_CYLINDER",
+            "FLOW_DIRECTION": 1,
+            "GEOMETRY": "CYLINDER",
             "INIT_C": [
                 0.01,
                 69.97,
@@ -149,7 +149,7 @@
             ],
             "NCOMP": 4,
             "NPARTYPE": 1,
-            "UNIT_TYPE": "COLUMN_MODEL_1D",
+            "UNIT_TYPE": "COLUMN",
             "USE_ANALYTIC_JACOBIAN": 1,
             "discretization": {
                 "GS_TYPE": 1,

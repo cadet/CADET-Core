@@ -694,20 +694,22 @@ bool MultiChannelConvectionDispersionOperator::configureModelDiscretization(IPar
 
 	const std::string recType = paramProvider.exists("RECONSTRUCTION") ? paramProvider.getString("RECONSTRUCTION") : "WENO";
 
-	if (paramProvider.exists("GRID_FACES"))
+	// The cross section area of a channel is constant, so cells of equal volume are cells of
+	// equal extent and EQUIVOLUME asks for the equidistant grid
+	const GridType gridType = readGridType(paramProvider, "", "for the channels");
+
+	if (gridType == GridType::UserDefined)
 	{
-		readScalarParameterOrArray(_cellFaces, paramProvider, "GRID_FACES", 1);
-		if (_cellFaces.size() < 5)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be at least 5");
+		const std::vector<double> faces = readGridFaces(paramProvider, "", _nCol + 1, "for the channels");
 
-		if (_cellFaces.size() != _nCol + 1)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be NCOL + 1");
+		if (faces.size() < 5)
+			throw InvalidParameterException("Field GRID_FACES must have at least 5 entries, which is what the WENO35 reconstruction needs at the first and last cell");
 
-		const double lastFace = static_cast<double>(_cellFaces.back());
-		if (std::abs(lastFace - static_cast<double>(_colLength)) > 1e-12)
-			throw InvalidParameterException("Last entry of GRID_FACES must match BED_LENGTH");
-		if (_cellFaces[0] > 1e-15)
-			throw InvalidParameterException("First entry of GRID_FACES must be zero");
+		// The faces say how the channels are divided; the bed length says how far they reach.
+		// Every channel is divided the same way.
+		_cellFaces.resize(_nCol + 1);
+		for (unsigned int i = 0; i <= _nCol; ++i)
+			_cellFaces[i] = faces[i] * _colLength;
 
 		// Check if grid is equidistant
 		const double firstWidth = static_cast<double>(_cellFaces[1] - _cellFaces[0]);
@@ -868,80 +870,22 @@ bool MultiChannelConvectionDispersionOperator::configure(UnitOpIdx unitOpIdx, IP
 	}
 	// Read section dependent parameters (transport)
 
-	// Read VELOCITY
-	_velocity.clear();
-	if (paramProvider.exists("VELOCITY"))
-	{
-		readScalarParameterOrArray(_velocity, paramProvider, "VELOCITY", 1);
+	// The interstitial velocity follows from the volumetric flow rate the network delivers and the
+	// cross section area of the channel, see setFlowRates(). What does not follow from a flow
+	// rate, which is a magnitude, is the direction, which FLOW_DIRECTION states: one value for the
+	// whole unit, one per channel, or one per channel and section. Channels may run in opposite
+	// directions, which is what a counter current setting is.
+	_flowDirection = readFlowDirection(paramProvider, unitOpIdx);
 
-		if (paramProvider.exists("VELOCITY_MULTIPLEX"))
-		{
-			const int mode = paramProvider.getInt("VELOCITY_MULTIPLEX");
-			if ((mode < 0) || (mode > 3))
-				throw InvalidParameterException("Field VELOCITY_MULTIPLEX has to be in {0, 1, 2, 3}, but is " + std::to_string(mode));
+	if ((_flowDirection.size() != 1) && (_flowDirection.size() % _nChannel != 0))
+		throw InvalidParameterException("Number of elements in field FLOW_DIRECTION is neither 1 nor a positive multiple of NCHANNEL (" + std::to_string(_nChannel) + ")");
 
-			if (mode == 0)
-				// Rad-indep, sec-indep
-				_singleVelocity = true;
-			else if (mode == 1)
-				// Rad-dep, sec-indep
-				_singleVelocity = false;
-			else if (mode == 2)
-				// Rad-indep, sec-dep
-				_singleVelocity = true;
-			else if (mode == 3)
-				// Rad-dep, sec-dep
-				_singleVelocity = false;
-
-			if (!_singleVelocity && (_velocity.size() % _nChannel != 0))
-				throw InvalidParameterException("Number of elements in field VELOCITY is not a positive multiple of NCHANNEL (" + std::to_string(_nChannel) + ")");
-			if ((mode == 0) && (_velocity.size() != 1))
-				throw InvalidParameterException("Number of elements in field VELOCITY inconsistent with VELOCITY_MULTIPLEX (should be 1)");
-			if ((mode == 1) && (_velocity.size() != _nChannel))
-				throw InvalidParameterException("Number of elements in field VELOCITY inconsistent with VELOCITY_MULTIPLEX (should be " + std::to_string(_nChannel) + ")");
-		}
-		else
-		{
-			// Infer radial dependence of VELOCITY:
-			//   size not divisible by NCHANNEL -> radial independent
-			_singleVelocity = ((_velocity.size() % _nChannel) != 0);
-		}
-
-		// Expand _velocity to make it component dependent
-		if (_singleVelocity)
-		{
-			std::vector<active> expanded(_velocity.size() * _nChannel);
-			for (std::size_t i = 0; i < _velocity.size(); ++i)
-				std::fill(expanded.begin() + i * _nChannel, expanded.begin() + (i + 1) * _nChannel, _velocity[i]);
-
-			_velocity = std::move(expanded);
-		}
-	}
-	else
-	{
-		_singleVelocity = false;
-		_velocity.resize(_nChannel, 1.0);
-	}
-
-	// Register VELOCITY
-	if (_singleVelocity)
-	{
-		if (_velocity.size() > _nChannel)
-		{
-			// Register only the first item in each section
-			for (std::size_t i = 0; i < _velocity.size() / _nChannel; ++i)
-				parameters[makeParamId(hashString("VELOCITY"), unitOpIdx, CompIndep, ParTypeIndep, BoundStateIndep, ReactionIndep, i)] = &_velocity[i * _nChannel];
-		}
-		else
-		{
-			// We have only one parameter
-			parameters[makeParamId(hashString("VELOCITY"), unitOpIdx, CompIndep, ParTypeIndep, BoundStateIndep, ReactionIndep, SectionIndep)] = &_velocity[0];
-		}
-	}
-	else
-		registerParam2DArray(parameters, _velocity, [=](bool multi, unsigned int sec, unsigned int compartment) { return makeParamId(hashString("VELOCITY"), unitOpIdx, CompIndep, compartment, BoundStateIndep, ReactionIndep, multi ? sec : SectionIndep); }, _nChannel);
+	if (_flowDirection.size() == 1)
+		_flowDirection = std::vector<double>(_nChannel, _flowDirection[0]);
 
 	_dir = std::vector<int>(_nChannel, 1);
+	for (unsigned int i = 0; i < _nChannel; ++i)
+		_dir[i] = (_flowDirection[i] > 0.0) ? 1 : -1;
 
 	_axialDispersionMode = readAndRegisterMultiplexParam(paramProvider, parameters, _axialDispersion, "COL_DISPERSION", _nComp, _nChannel, unitOpIdx);
 
@@ -978,15 +922,14 @@ bool MultiChannelConvectionDispersionOperator::notifyDiscontinuousSectionTransit
 {
 	bool hasChanged = false;
 
-	if (!_velocity.empty())
 	{
-		// _curVelocity has already been set to the network flow rate in setFlowRates()
-		// the direction of the flow (i.e., sign of _curVelocity) is given by _velocity
-		active const* const dirNew = getSectionDependentSlice(_velocity, _nChannel, secIdx);
+		// _curVelocity has already been set to the network flow rate in setFlowRates(), which is a
+		// magnitude; the direction of the flow is given by FLOW_DIRECTION
+		double const* const dirNew = getSectionDependentSlice(_flowDirection, _nChannel, secIdx);
 
 		for (unsigned int i = 0; i < _nChannel; ++i)
 		{
-			const int newDir = (dirNew[i] >= 0) ? 1 : -1;
+			const int newDir = (dirNew[i] > 0.0) ? 1 : -1;
 			if (_dir[i] * newDir < 0)
 			{
 				hasChanged = true;
@@ -1359,28 +1302,6 @@ bool MultiChannelConvectionDispersionOperator::solveTimeDerivativeSystem(const S
 bool MultiChannelConvectionDispersionOperator::setParameter(const ParameterId& pId, double value)
 {
 
-	if (_singleVelocity && (pId.name == hashString("VELOCITY")) && (pId.component == CompIndep) && (pId.boundState == BoundStateIndep) && (pId.reaction == ReactionIndep))
-	{
-		if (_velocity.size() > _nChannel)
-		{
-			// Section dependent
-			if (pId.section == SectionIndep)
-				return false;
-
-			for (unsigned int i = 0; i < _nChannel; ++i)
-				_velocity[pId.section * _nChannel + i].setValue(value);
-		}
-		else
-		{
-			// Section independent
-			if (pId.section != SectionIndep)
-				return false;
-
-			for (unsigned int i = 0; i < _nChannel; ++i)
-				_velocity[i].setValue(value);
-		}
-	}
-
 	if ((pId.name == hashString("CHANNEL_CROSS_SECTION_AREAS")) && (pId.component == CompIndep) && (pId.boundState == BoundStateIndep) && (pId.reaction == ReactionIndep) && (pId.section == SectionIndep))
 	{
 		const unsigned int channel = static_cast<unsigned int>(pId.particleType);
@@ -1398,28 +1319,6 @@ bool MultiChannelConvectionDispersionOperator::setParameter(const ParameterId& p
 bool MultiChannelConvectionDispersionOperator::setSensitiveParameterValue(const std::unordered_set<active*>& sensParams, const ParameterId& pId, double value)
 {
 
-	if (_singleVelocity && (pId.name == hashString("VELOCITY")) && (pId.component == CompIndep) && (pId.boundState == BoundStateIndep) && (pId.reaction == ReactionIndep))
-	{
-		if (_velocity.size() > _nChannel)
-		{
-			// Section dependent
-			if ((pId.section == SectionIndep) || !contains(sensParams, &_velocity[pId.section * _nChannel]))
-				return false;
-
-			for (unsigned int i = 0; i < _nChannel; ++i)
-				_velocity[pId.section * _nChannel + i].setValue(value);
-		}
-		else
-		{
-			// Section independent
-			if ((pId.section != SectionIndep) || !contains(sensParams, &_velocity[0]))
-				return false;
-
-			for (unsigned int i = 0; i < _nChannel; ++i)
-				_velocity[i].setValue(value);
-		}
-	}
-
 	if ((pId.name == hashString("CHANNEL_CROSS_SECTION_AREAS")) && (pId.component == CompIndep) && (pId.boundState == BoundStateIndep) && (pId.reaction == ReactionIndep) && (pId.section == SectionIndep))
 	{
 		const unsigned int channel = static_cast<unsigned int>(pId.particleType);
@@ -1436,30 +1335,6 @@ bool MultiChannelConvectionDispersionOperator::setSensitiveParameterValue(const 
 
 bool MultiChannelConvectionDispersionOperator::setSensitiveParameter(std::unordered_set<active*>& sensParams, const ParameterId& pId, unsigned int adDirection, double adValue)
 {
-
-	if (_singleVelocity && (pId.name == hashString("VELOCITY")) && (pId.component == CompIndep) && (pId.boundState == BoundStateIndep) && (pId.reaction == ReactionIndep))
-	{
-		if (_velocity.size() > _nChannel)
-		{
-			// Section dependent
-			if (pId.section == SectionIndep)
-				return false;
-
-			sensParams.insert(&_velocity[pId.section * _nChannel]);
-			for (unsigned int i = 0; i < _nChannel; ++i)
-				_velocity[pId.section * _nChannel + i].setADValue(adDirection, adValue);
-		}
-		else
-		{
-			// Section independent
-			if (pId.section != SectionIndep)
-				return false;
-
-			sensParams.insert(&_velocity[0]);
-			for (unsigned int i = 0; i < _nChannel; ++i)
-				_velocity[i].setADValue(adDirection, adValue);
-		}
-	}
 
 	if ((pId.name == hashString("CHANNEL_CROSS_SECTION_AREAS")) && (pId.component == CompIndep) && (pId.boundState == BoundStateIndep) && (pId.reaction == ReactionIndep) && (pId.section == SectionIndep))
 	{
