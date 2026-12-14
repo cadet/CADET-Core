@@ -92,7 +92,8 @@ Without particles, $\texttt{NPARTYPE} = 0$, the field is $\texttt{COL_POROSITY}$
 
 `LIQUID_VOLUME`
 
-: Prescribed volume of the bulk liquid. Requires the flow rates to cancel in every section, that is $F_{\text{in}} = F_{\text{out}} + F_{\text{filter}}$.
+: Prescribed volume of the bulk liquid. Requires the flow rates to cancel at every time of every section, that is $F_{\text{in}}(t) = F_{\text{out}}(t) + F_{\text{filter}}$.
+  Flow rates that vary within a section, see $\texttt{CONNECTIONS_INCLUDE_DYNAMIC_FLOW}$, therefore have to cancel in each of their coefficients; the filter flow rate is constant within a section and enters the constant one.
 
   **Unit:** $\mathrm{m}^{3}$
 

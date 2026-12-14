@@ -106,6 +106,8 @@ public:
 	virtual unsigned int numOutletPorts() const CADET_NOEXCEPT { return 1; }
 	//! @brief The liquid volume is a state, so the flow rates of this unit operation need not cancel
 	virtual bool canAccumulate() const CADET_NOEXCEPT { return true; }
+	//! @brief A prescribed liquid volume is held by what flows through, so there the flow rates do cancel
+	virtual bool requiresVanishingNetFlowRate() const CADET_NOEXCEPT { return _constantVolume; }
 
 	inline const std::vector<active>& flowRateFilter() const { return _flowRateFilter; }
 	inline std::vector<active>& flowRateFilter() { return _flowRateFilter; }

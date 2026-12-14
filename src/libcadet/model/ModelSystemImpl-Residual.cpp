@@ -152,6 +152,12 @@ void ModelSystem::notifyDiscontinuousSectionTransition(double t, unsigned int se
 
 		updateModelFlowRates(t, i);
 		_models[i]->setFlowRates(_flowRateIn[i], _flowRateOut[i]);
+
+		// The unit operation sees the flow rates where the section begins and checks those. What
+		// it cannot see is how they run on from there, which is this one's to check
+		if (cadet_unlikely(_hasDynamicFlowRates) && _models[i]->requiresVanishingNetFlowRate())
+			checkVanishingNetFlowRate(i, secIdx);
+
 		_models[i]->notifyDiscontinuousSectionTransition(t, secIdx, simState, applyOffset(adJac, offset));
 	}
 
@@ -256,6 +262,54 @@ void ModelSystem::updateDynamicModelFlowRates(double t, unsigned int idxUnit)
 	{
 		out[i] = cubicPoly<active>(out0, out1, out2, out3, i, secT);
 		LOG(Debug) << "Flow out unit " << idxUnit << " port " << i << ": " << static_cast<double>(out[i]);
+	}
+}
+
+/**
+ * @brief Checks that the net flow rate of a unit operation vanishes throughout the current section
+ * @details A unit operation that holds a prescribed liquid volume requires its inlet and outlet
+ *          flow rates to cancel, which it checks itself for the values it is given. Those are the
+ *          values where the section begins, so a flow rate that varies within the section can
+ *          balance there and run apart afterwards, filling or draining the volume the unit
+ *          operation reports as constant. The time dependence lives in the coefficients this
+ *          class owns, so the parts of inflow and outflow that vary have to cancel here.
+ * @param [in] idxUnit Unit operation index
+ * @param [in] secIdx Index of the section that is about to be integrated
+ */
+void ModelSystem::checkVanishingNetFlowRate(unsigned int idxUnit, unsigned int secIdx)
+{
+	const unsigned int nIn = _models[idxUnit]->numInletPorts();
+	const unsigned int nOut = _models[idxUnit]->numOutletPorts();
+
+	// The ports of one unit operation share its volume, so the balance is the one over all of them
+	const char* const name[3] = { "linear", "quadratic", "cubic" };
+	util::SlicedVector<active>* const inflow[3] = { &_totalInletFlowLin, &_totalInletFlowQuad, &_totalInletFlowCub };
+	util::SlicedVector<active>* const outflow[3] = { &_totalOutletFlowLin, &_totalOutletFlowQuad, &_totalOutletFlowCub };
+
+	for (unsigned int coeff = 0; coeff < 3; ++coeff)
+	{
+		double net = 0.0;
+
+		// Each coefficient carries its own unit, so what counts as small is measured against the
+		// terms of that degree alone. All of them vanishing leaves a net of zero, which passes
+		double scale = 0.0;
+
+		for (unsigned int i = 0; i < nIn; ++i)
+		{
+			const double term = static_cast<double>((*inflow[coeff])[idxUnit][i]);
+			net += term;
+			scale = std::max(scale, std::abs(term));
+		}
+
+		for (unsigned int i = 0; i < nOut; ++i)
+		{
+			const double term = static_cast<double>((*outflow[coeff])[idxUnit][i]);
+			net -= term;
+			scale = std::max(scale, std::abs(term));
+		}
+
+		if (std::abs(net) > 1e-12 * scale)
+			throw InvalidParameterException("The " + std::string(name[coeff]) + " coefficients of the inlet and outlet flow rate of unit " + std::to_string(idxUnit) + " do not cancel in section " + std::to_string(secIdx) + ", so the net flow rate does not vanish throughout it, which is required for the constant liquid volume given by LIQUID_VOLUME");
 	}
 }
 
