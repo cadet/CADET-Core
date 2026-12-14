@@ -136,6 +136,16 @@ bool AxialConvectionDispersionOperatorBaseCollocationDG::configureModelDiscretiz
 	else
 		_dispersionDep = helper.createParameterParameterDependence("CONSTANT_ONE");
 
+	// The elements of a DG discretization are of equal extent. The cross section area of a
+	// cylinder is constant, so elements of equal volume are elements of equal extent and
+	// EQUIVOLUME asks for that same grid; anything else would have to be built.
+	paramProvider.pushScope("discretization");
+	const GridType gridType = readGridType(paramProvider, "", "for the column bulk");
+	paramProvider.popScope();
+
+	if (gridType == GridType::UserDefined)
+		rejectUnimplementedGrid(gridType, "", "for a DG discretized column bulk");
+
 	return true;
 }
 
@@ -894,6 +904,16 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configureModelDiscr
 
 		_flowAreaQuadDeg = static_cast<unsigned int>(quadDeg);
 	}
+
+	// The elements of a DG discretization are of equal extent. The cross section area of a
+	// cylinder is constant, so elements of equal volume are elements of equal extent and
+	// EQUIVOLUME asks for that same grid; anything else would have to be built.
+	paramProvider.pushScope("discretization");
+	const GridType gridType = readGridType(paramProvider, "", "for the column bulk");
+	paramProvider.popScope();
+
+	if ((gridType == GridType::UserDefined) || ((gridType == GridType::Equivolume) && (_geometryType != GeometryType::AxialFlowCylinder)))
+		rejectUnimplementedGrid(gridType, "", "for a DG discretized column bulk");
 
 	// Allocate per-cell Jacobian blocks
 	_DGjacDispBlocks.resize(_nComp);

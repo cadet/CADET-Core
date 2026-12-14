@@ -118,20 +118,21 @@ bool AxialConvectionDispersionOperatorBaseFV::configureModelDiscretization(IPara
 
 	const std::string recType = paramProvider.exists("RECONSTRUCTION") ? paramProvider.getString("RECONSTRUCTION") : "WENO";
 
-	if (paramProvider.exists("GRID_FACES"))
+	// The cross section area of a cylinder is constant, so cells of equal volume are cells of
+	// equal extent and EQUIVOLUME asks for the equidistant grid
+	const GridType gridType = readGridType(paramProvider, "", "for the column bulk");
+
+	if (gridType == GridType::UserDefined)
 	{
-		readScalarParameterOrArray(_cellFaces, paramProvider, "GRID_FACES", 1);
-		if (_cellFaces.size() < 5)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be at least 5");    // We need at least 5 faces to be able to apply the WENO35 reconstruction at the first and last cell
+		const std::vector<double> faces = readGridFaces(paramProvider, "", _nCol + 1, "for the column bulk");
 
-		if (_cellFaces.size() != _nCol + 1)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be NCOL + 1");
+		if (faces.size() < 5)
+			throw InvalidParameterException("Field GRID_FACES must have at least 5 entries, which is what the WENO35 reconstruction needs at the first and last cell");
 
-		const double lastFace = static_cast<double>(_cellFaces.back());
-		if (std::abs(lastFace - static_cast<double>(_bedLength)) > 1e-12)
-			throw InvalidParameterException("Last entry of GRID_FACES must match BED_LENGTH");
-		if (_cellFaces[0] > 1e-15)
-			throw InvalidParameterException("First entry of GRID_FACES must be zero");
+		// The faces say how the column is divided; the bed length says how far it reaches
+		_cellFaces.resize(_nCol + 1);
+		for (unsigned int i = 0; i <= _nCol; ++i)
+			_cellFaces[i] = faces[i] * _bedLength;
 
 		// --- Grid diagnostics ---
 		double dxMin = std::numeric_limits<double>::max();
@@ -934,20 +935,24 @@ bool RadialConvectionDispersionOperatorBaseFV::configureModelDiscretization(IPar
 
 	const std::string recType = paramProvider.exists("RECONSTRUCTION") ? paramProvider.getString("RECONSTRUCTION") : "WENO";
 
-	if (paramProvider.exists("GRID_FACES"))
+	const GridType gridType = readGridType(paramProvider, "", "for the column bulk");
+
+	// The cross section area of an annulus grows with the radius, so cells of equal volume are not
+	// cells of equal extent
+	if (gridType == GridType::Equivolume)
+		rejectUnimplementedGrid(gridType, "", "for the bulk of a cylinder annulus");
+
+	if (gridType == GridType::UserDefined)
 	{
-		readScalarParameterOrArray(_cellFaces, paramProvider, "GRID_FACES", 1);
-		if (_cellFaces.size() < 5)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be at least 5");    // We need at least 5 faces to be able to apply the WENO35 reconstruction at the first and last cell
+		const std::vector<double> faces = readGridFaces(paramProvider, "", _nCol + 1, "for the column bulk");
 
-		if (_cellFaces.size() != _nCol + 1)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be NCOL + 1");
+		if (faces.size() < 5)
+			throw InvalidParameterException("Field GRID_FACES must have at least 5 entries, which is what the WENO35 reconstruction needs at the first and last cell");
 
-		// Check if first and last coordinate of cell faces match the inner and outer radius, respectively
-		if (std::abs(static_cast<double>(_cellFaces.back()) - static_cast<double>(_outerRadius)) > 1e-14)
-			throw InvalidParameterException("Last entry of GRID_FACES must be the outer column radius");
-		if (std::abs(static_cast<double>(_cellFaces.front()) - static_cast<double>(_innerRadius)) > 1e-14)
-			throw InvalidParameterException("First entry of GRID_FACES must be the inner column radius");
+		// The faces say how the shell is divided; 0 is the inner and 1 the outer radius
+		_cellFaces.resize(_nCol + 1);
+		for (unsigned int i = 0; i <= _nCol; ++i)
+			_cellFaces[i] = _innerRadius + faces[i] * (_outerRadius - _innerRadius);
 
 		// --- Grid diagnostics ---
 		double dxMin = std::numeric_limits<double>::max();
@@ -1642,7 +1647,7 @@ bool RadialConvectionDispersionOperatorBaseFV::setSensitiveParameter(std::unorde
 	if (isBedLengthParameter(pId))
 	{
 		if (!_gridEquidistant)
-			throw InvalidParameterException("Sensitivities for BED_LENGTH are not available for a radial flow column whose grid is given through GRID_FACES, because those faces are absolute radii and cannot follow the shell thickness. Use an equidistant grid, or approximate this sensitivity with finite differences.");
+			throw InvalidParameterException("Sensitivities for BED_LENGTH are not available for a radial flow column whose grid is given through GRID_FACES, because that grid is laid out once and is not rebuilt when the shell thickness changes. Use an equidistant grid, or approximate this sensitivity with finite differences.");
 
 		sensParams.insert(&_bedLength);
 		_bedLength.setADValue(adDirection, adValue);
@@ -1713,8 +1718,9 @@ void RadialConvectionDispersionOperatorBaseFV::equidistantCells()
 
 bool RadialConvectionDispersionOperatorBaseFV::updateBedLengthGeometry()
 {
-	// A grid given through GRID_FACES is a list of absolute radii. It cannot follow the shell
-	// thickness, so the caller has to refuse the sensitivity rather than report a partial one.
+	// A grid given through GRID_FACES is laid out once, in configureModelDiscretization, and is
+	// not rebuilt here, so the caller has to refuse the sensitivity rather than report a partial
+	// one. The faces are relative, so following the shell thickness is a matter of rebuilding.
 	if (!_gridEquidistant)
 		return false;
 
@@ -1798,17 +1804,24 @@ bool FrustumConvectionDispersionOperatorBaseFV::configureModelDiscretization(IPa
 
 	const std::string recType = paramProvider.exists("RECONSTRUCTION") ? paramProvider.getString("RECONSTRUCTION") : "WENO";
 
-	if (paramProvider.exists("GRID_FACES"))
+	const GridType gridType = readGridType(paramProvider, "", "for the column bulk");
+
+	// The cross section area of a frustum changes along the flow path, so cells of equal volume
+	// are not cells of equal extent
+	if (gridType == GridType::Equivolume)
+		rejectUnimplementedGrid(gridType, "", "for the bulk of a conical frustum");
+
+	if (gridType == GridType::UserDefined)
 	{
-		readScalarParameterOrArray(_cellFaces, paramProvider, "GRID_FACES", 1);
-		if (_cellFaces.size() < 5)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be at least 5");
-		if (_cellFaces.size() != _nCol + 1)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be NCOL + 1");
-		if (std::abs(static_cast<double>(_cellFaces.front())) > 1e-14)
-			throw InvalidParameterException("First entry of GRID_FACES must be zero");
-		if (std::abs(static_cast<double>(_cellFaces.back()) - static_cast<double>(_bedLength)) > 1e-14)
-			throw InvalidParameterException("Last entry of GRID_FACES must match BED_LENGTH");
+		const std::vector<double> faces = readGridFaces(paramProvider, "", _nCol + 1, "for the column bulk");
+
+		if (faces.size() < 5)
+			throw InvalidParameterException("Field GRID_FACES must have at least 5 entries, which is what the WENO35 reconstruction needs at the first and last cell");
+
+		// The faces say how the column is divided; the bed length says how far it reaches
+		_cellFaces.resize(_nCol + 1);
+		for (unsigned int i = 0; i <= _nCol; ++i)
+			_cellFaces[i] = faces[i] * _bedLength;
 
 		double dxMin = std::numeric_limits<double>::max();
 		double dxMax = 0.0;

@@ -93,6 +93,7 @@
                     "WENO_EPS": 1e-10,
                     "WENO_ORDER": 3
                 },
+                "AXIAL_DISC_TYPE": "USER_DEFINED",
                 "AXIAL_GRID_FACES": [
                     0.0,
                     2.8532889853827292e-05,
@@ -228,10 +229,7 @@
                 "GS_TYPE": 1,
                 "MAX_KRYLOV": 0,
                 "MAX_RESTARTS": 10,
-                "SCHUR_SAFETY": 1e-08,
-                "PAR_DISC_TYPE": [
-                    "EQUIDISTANT"
-                ]
+                "SCHUR_SAFETY": 1e-08
             },
             "particle_type_000": {
                 "HAS_FILM_DIFFUSION": 1,

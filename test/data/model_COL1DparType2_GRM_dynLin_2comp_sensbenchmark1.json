@@ -146,7 +146,7 @@
           "discretization": {
             "NCELLS": 2,
             "FV_BOUNDARY_ORDER": 2,
-            "PAR_DISC_TYPE": [
+            "DISC_TYPE": [
               "EQUIDISTANT"
             ],
             "PAR_NELEM": 2,
@@ -214,7 +214,7 @@
           "discretization": {
             "NCELLS": 2,
             "FV_BOUNDARY_ORDER": 2,
-            "PAR_DISC_TYPE": [
+            "DISC_TYPE": [
               "EQUIDISTANT"
             ],
             "PAR_NELEM": 2,

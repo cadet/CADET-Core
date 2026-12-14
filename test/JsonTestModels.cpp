@@ -231,7 +231,7 @@ json createColumnWithSMAJson(const std::string& uoType, const std::string& spati
 			disc["NCOL"] = 16;
 		}
 
-		discPar["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+		discPar["DISC_TYPE"] = std::string("EQUIDISTANT");
 
 		disc["USE_ANALYTIC_JACOBIAN"] = true;
 
@@ -286,7 +286,7 @@ json createColumnWithSMAJson(const std::string& uoType, const std::string& spati
 	{
 		"NCOL": 16,
 		"NCELLS": 4,
-		"PAR_DISC_TYPE": "EQUIDISTANT",
+		"DISC_TYPE": "EQUIDISTANT",
 		"USE_ANALYTIC_JACOBIAN": true,
 		"MAX_KRYLOV": 0,
 		"GS_TYPE": 1,
@@ -429,7 +429,7 @@ json createColumn2ParType1GeneralRate1HomoParticleBothWithTwoCompLinearJson(cons
 
 		json parDisc;
 		parDisc["SPATIAL_METHOD"] = parMethod;
-		parDisc["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+		parDisc["DISC_TYPE"] = std::string("EQUIDISTANT");
 		if (bulkMethod == "DG")
 		{
 			parDisc["PAR_POLYDEG"] = 3;
@@ -597,7 +597,7 @@ json createColumnWithTwoCompLinearJson(const std::string& uoType, const std::str
 		if (uoType == "MULTI_CHANNEL_TRANSPORT")
 			disc["NCOL"] = 8;
 
-		parDisc["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+		parDisc["DISC_TYPE"] = std::string("EQUIDISTANT");
 
 		disc["USE_ANALYTIC_JACOBIAN"] = true;
 
@@ -1013,7 +1013,7 @@ cadet::JsonParameterProvider createPulseInjectionColumn(const std::string& uoTyp
 					parDisc["PAR_NELEM"] = 1;
 				}
 
-				parDisc["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+				parDisc["DISC_TYPE"] = std::string("EQUIDISTANT");
 				disc["USE_ANALYTIC_JACOBIAN"] = true;
 				particle["discretization"] = parDisc;
 				grm["discretization"] = disc;
@@ -1344,7 +1344,7 @@ json createLinearBenchmarkColumnJson(bool dynamicBinding, bool nonBinding, const
 			parDisc["NCELLS"] = 4;
 		}
 
-		parDisc["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+		parDisc["DISC_TYPE"] = std::string("EQUIDISTANT");
 
 		disc["USE_ANALYTIC_JACOBIAN"] = true;
 
@@ -1794,7 +1794,7 @@ json createFiniteBathJson(const std::string& particleType, const std::string& pa
 
 			json parDisc;
 			parDisc["SPATIAL_METHOD"] = parMethod;
-			parDisc["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+			parDisc["DISC_TYPE"] = std::string("EQUIDISTANT");
 
 			if (parMethod == "FV")
 				parDisc["NCELLS"] = 4;

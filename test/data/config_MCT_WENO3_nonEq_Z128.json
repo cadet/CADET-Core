@@ -69,6 +69,7 @@
             "NCOMP": 1,
             "UNIT_TYPE": "MULTICHANNEL",
             "discretization": {
+                "DISC_TYPE": "USER_DEFINED",
                 "GRID_FACES": [
                     0.0,
                     2.8532889853827292e-05,

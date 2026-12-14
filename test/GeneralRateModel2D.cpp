@@ -425,9 +425,9 @@ namespace
 		jpp.set("PAR_GEOM", geom);
 		jpp.set("PAR_CORERADIUS", relCoreRadius * jpp.getDouble("PAR_RADIUS"));
 		jpp.pushScope("discretization");
-		jpp.set("PAR_DISC_TYPE", discType);
+		jpp.set("DISC_TYPE", discType);
 		if (discType == "USER_DEFINED")
-			jpp.set("PAR_DISC_VECTOR", relInterfaces);
+			jpp.set("GRID_FACES", relInterfaces);
 		jpp.popScope();
 		jpp.popScope();
 	}
@@ -505,7 +505,7 @@ TEST_CASE("2D column units apply the particle geometry", "[GRM2D],[FV],[DG2D],[U
 		{
 			for (const std::string discType : { "EQUIDISTANT", "EQUIVOLUME", "USER_DEFINED" })
 			{
-				INFO("Geometry " << geometries[g] << ", PAR_CORERADIUS / PAR_RADIUS " << relCoreRadius << ", PAR_DISC_TYPE " << discType);
+				INFO("Geometry " << geometries[g] << ", PAR_CORERADIUS / PAR_RADIUS " << relCoreRadius << ", DISC_TYPE " << discType);
 
 				cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_2D_GRM", "FV");
 				jpp.pushScope("discretization");

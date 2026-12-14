@@ -303,9 +303,11 @@ For further information on the choice of discretization methods and their parame
     - **Length:** 1
   ```
 
-`RADIAL_DISC_TYPE`
+`AXIAL_DISC_TYPE`
 
-: Specifies the radial discretization scheme.
+: Grid the bulk is discretized on axially, stated the way every discretized direction states it, see {ref}`flux-reconstruction-methods`. Optional, defaults to $\texttt{EQUIDISTANT}$.
+  Axially the column is a cylinder, whose cross section area is constant, so $\texttt{EQUIVOLUME}$ asks for that same grid.
+  $\texttt{USER_DEFINED}$ takes the faces from `AXIAL_GRID_FACES` and is available for the FV discretization; for DG it is reported as a missing feature.
 
   ```{list-table}
 
@@ -314,7 +316,20 @@ For further information on the choice of discretization methods and their parame
     - **Length:** 1
   ```
 
-`RADIAL_DISC_VECTOR`
+`AXIAL_GRID_FACES`
+
+: Axial cell boundaries, required when $\texttt{AXIAL_DISC_TYPE} = \texttt{USER_DEFINED}$, FV only.
+  They are given in the normalized interval $[0, 1]$, so that they say how the column is divided without repeating how far it reaches: $0$ is the inlet and $1$ is $\texttt{BED_LENGTH}$.
+  The values are expected in ascending order, with $0$ the first and $1$ the last entry, and the WENO35 reconstruction needs at least five of them.
+
+  ```{list-table}
+
+  * - **Type:** double
+    - **Range:** $[0, 1]$
+    - **Length:** $\texttt{NCOL} + 1$
+  ```
+
+`RADIAL_DISC_TYPE`
 
 : Grid the bulk is discretized on radially, stated the way every discretized direction states it, see {ref}`flux-reconstruction-methods`. Optional, defaults to $\texttt{EQUIDISTANT}$.
   $\texttt{USER_DEFINED}$ takes the faces from `RADIAL_GRID_FACES`.

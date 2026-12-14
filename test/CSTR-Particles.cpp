@@ -805,7 +805,7 @@ namespace
 {
 	/**
 	 * @brief Returns the element interfaces of a DG particle discretization ordered from the particle core to the outer surface
-	 * @param [in] discType Value of PAR_DISC_TYPE
+	 * @param [in] discType Value of DISC_TYPE
 	 * @param [in] geomExponent Exponent d of the particle geometry, i.e. 3 for spheres, 2 for cylinders and 1 for slabs
 	 * @param [in] parRadius Particle radius
 	 * @param [in] coreRadius Particle core radius
@@ -901,7 +901,7 @@ TEST_CASE("CSTR with DG general rate particles conserves mass and matches AD Jac
 			{
 				for (const unsigned int nElem : { 1u, 2u, 3u, 5u })
 				{
-					INFO("Geometry " << geom << ", PAR_DISC_TYPE " << discType << ", PAR_CORERADIUS / PAR_RADIUS " << relCoreRadius << ", PAR_NELEM " << nElem);
+					INFO("Geometry " << geom << ", DISC_TYPE " << discType << ", PAR_CORERADIUS / PAR_RADIUS " << relCoreRadius << ", PAR_NELEM " << nElem);
 
 					// Strongly non-uniform user defined grid, refined towards the particle surface
 					std::vector<double> relInterfaces(nElem + 1);
@@ -914,9 +914,9 @@ TEST_CASE("CSTR with DG general rate particles conserves mass and matches AD Jac
 					jpp.set("PAR_CORERADIUS", relCoreRadius * parRadius);
 					jpp.pushScope("discretization");
 					jpp.set("PAR_NELEM", static_cast<int>(nElem));
-					jpp.set("PAR_DISC_TYPE", discType);
+					jpp.set("DISC_TYPE", discType);
 					if (discType == "USER_DEFINED")
-						jpp.set("PAR_DISC_VECTOR", relInterfaces);
+						jpp.set("GRID_FACES", relInterfaces);
 					jpp.popScope();
 					jpp.popScope();
 
@@ -1024,9 +1024,9 @@ TEST_CASE("CSTR with FV general rate particles conserves mass and matches AD Jac
 		jpp.set("PAR_CORERADIUS", relCoreRadius * parRadius);
 		jpp.pushScope("discretization");
 		jpp.set("NCELLS", static_cast<int>(relInterfaces.size()) - 1);
-		jpp.set("PAR_DISC_TYPE", discType);
+		jpp.set("DISC_TYPE", discType);
 		if (discType == "USER_DEFINED")
-			jpp.set("PAR_DISC_VECTOR", relInterfaces);
+			jpp.set("GRID_FACES", relInterfaces);
 		jpp.popScope();
 		jpp.popScope();
 		return jpp;
@@ -1048,7 +1048,7 @@ TEST_CASE("CSTR with FV general rate particles conserves mass and matches AD Jac
 		{
 			for (const std::string discType : { "EQUIDISTANT", "EQUIVOLUME", "USER_DEFINED" })
 			{
-				INFO("Geometry " << geom << ", PAR_CORERADIUS / PAR_RADIUS " << relCoreRadius << ", PAR_DISC_TYPE " << discType);
+				INFO("Geometry " << geom << ", PAR_CORERADIUS / PAR_RADIUS " << relCoreRadius << ", DISC_TYPE " << discType);
 
 				cadet::JsonParameterProvider jpp = configure(geom, relCoreRadius, discType, relNonUniform);
 

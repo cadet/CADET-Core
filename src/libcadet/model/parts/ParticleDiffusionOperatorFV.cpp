@@ -66,27 +66,22 @@ namespace parts
 		_parOuterSurfAreaPerVolume.resize(_nParPoints);
 		_parInnerSurfAreaPerVolume.resize(_nParPoints);
 
-		// Read particle discretization mode and default to "EQUIDISTANT"
+		// Read the grid the particle is discretized on, which defaults to an equidistant one
+		const std::string whatGrid = "for particle type " + std::to_string(_parTypeIdx);
 		_parDiscMode = ParticleDiscretizationMode::Equidistant;
-		std::string pdt = paramProvider.exists("PAR_DISC_TYPE") ? paramProvider.getString("PAR_DISC_TYPE") : "EQUIDISTANT";
 
-		if (pdt == "EQUIVOLUME")
-			_parDiscMode = ParticleDiscretizationMode::Equivolume;
-		else if (pdt == "USER_DEFINED")
+		switch (readGridType(paramProvider, "", whatGrid))
 		{
-			_parDiscMode = ParticleDiscretizationMode::UserDefined;
-			_parDiscVector = paramProvider.getDoubleArray("PAR_DISC_VECTOR");
-			if (_parDiscVector.size() < _nParPoints + 1)
-				throw InvalidParameterException("Field PAR_DISC_VECTOR contains too few elements (" + std::to_string(_nParPoints + 1) + " required)");
-
-			for (std::size_t i = 0; i < _parDiscVector.size(); ++i)
-			{
-				if ((_parDiscVector[i] < 0.0) || (_parDiscVector[i] > 1.0))
-					throw InvalidParameterException("Field PAR_DISC_VECTOR has to be in [0.0, 1.0], but entry " + std::to_string(i) + " is " + std::to_string(_parDiscVector[i]) + " for particle type " + std::to_string(_parTypeIdx));
-			}
+			case GridType::Equivolume:
+				_parDiscMode = ParticleDiscretizationMode::Equivolume;
+				break;
+			case GridType::UserDefined:
+				_parDiscMode = ParticleDiscretizationMode::UserDefined;
+				_parDiscVector = readGridFaces(paramProvider, "", _nParPoints + 1, whatGrid);
+				break;
+			case GridType::Equidistant:
+				break;
 		}
-		else if (pdt != "EQUIDISTANT")
-			throw InvalidParameterException("Unknown PAR_DISC_TYPE \"" + pdt + "\" for particle type " + std::to_string(_parTypeIdx) + ", allowed values are EQUIDISTANT, EQUIVOLUME and USER_DEFINED");
 
 		paramProvider.popScope(); // discretization
 
