@@ -463,10 +463,12 @@ namespace cadet
 
 			if (paramProvider.exists("NREAC_LIQUID"))
 			{
-				dynReactionConfSuccess = _reaction.configure("liquid", 0, _unitOpIdx, paramProvider, false) && dynReactionConfSuccess;
+				dynReactionConfSuccess = _reaction.configure("liquid", 0, _unitOpIdx, paramProvider, true) && dynReactionConfSuccess;
 				hasReaction = true;
 			}
 
+			_cMVectorEntries.resize(_disc.nComp);
+			useAnalyticJacobian(_analyticJac);
 
 			// Band storage is dense within its bandwidth and needs no pattern
 			if (!_bandedSolver)
@@ -478,8 +480,51 @@ namespace cadet
 				// The goal of analyzePattern() is to reorder the nonzero elements of the matrix, such that the factorization step creates less fill-in
 				_linearSolver->analyzePattern(_jacDisc, 0, static_cast<int>(_jacDisc.rows()));
 			}
+			else
+			{
+				// The conserved moiety rows mix the liquid rows of a node, which widens the band on both
+				// sides. The reactions are only known here, so the two band matrices that
+				// configureModelDiscretization() sized for transport and binding alone are resized.
+				const unsigned int ext = conservedMoietyBandwidthExtension();
+				const unsigned int lb = _convDispOp.jacobianLowerBandwidth() + ext;
+				const unsigned int ub = _convDispOp.jacobianUpperBandwidth() + ext;
+				const unsigned int halfBandwidth = std::max(lb, ub);
+				_jacBand.resize(numPureDofs(), lb, ub);
+				_jacDiscBand.resize(numPureDofs(), halfBandwidth, halfBandwidth);
+				_jacDiscBand.repartition(lb, ub);
+			}
+
+			resizeConservedMoietyJacobianBuffer();
 
 			return bindingConfSuccess && dynReactionConfSuccess;
+		}
+
+		/**
+		 * @brief Sizes the buffer that holds the Jacobian entries of one node's liquid rows
+		 * @details The conserved moiety transform reads a node's liquid rows into this buffer before it
+		 *          writes the mixed rows back, so the buffer has to hold the widest of these rows. How
+		 *          many entries a row has depends on the Jacobian storage and, for the sparse one, on
+		 *          the pattern, which the flow direction mirrors. It is therefore sized again whenever
+		 *          the pattern is rebuilt.
+		 */
+		template <typename ConvDispOperator>
+		void LumpedRateModelWithoutPores<ConvDispOperator>::resizeConservedMoietyJacobianBuffer()
+		{
+			const auto& cm = _reaction.conservedMoieties("liquid");
+
+			_cMJacobianEntries.clear();
+			if (!cm.hasRapidEquilibrium())
+				return;
+
+			Indexer idxr(_disc);
+			std::size_t maxEntries = 0;
+			for (unsigned int point = 0; point < _disc.nPoints; ++point)
+			{
+				const int pointOffset = point * idxr.strideColNode();
+				maxEntries = std::max(maxEntries, cm.matrixBufferSize(jacobian(), _disc.nComp, pointOffset, 0, jacobian().cols()));
+			}
+
+			_cMJacobianEntries.resize(maxEntries);
 		}
 
 		template <typename ConvDispOperator>
@@ -495,6 +540,9 @@ namespace cadet
 			_reaction.setWorkspaceRequirements("solid", _disc.nComp, _disc.strideBound, lms);
 			_reaction.setWorkspaceRequirements("liquid", _disc.nComp, _disc.strideBound, lms);
 
+			// Conserved moiety transform in residualImpl()
+			lms.add<active>(_disc.nComp);
+
 			lms.commit();
 			const std::size_t resKernelSize = lms.bufferSize();
 
@@ -505,12 +553,15 @@ namespace cadet
 			lms.commit();
 
 			// Memory for consistentInitialState()
-			lms.add<double>(_nonlinearSolver->workspaceSize(_disc.strideBound) * sizeof(double));
-			lms.add<double>(_disc.strideBound);
-			lms.add<double>(_disc.strideBound + _disc.nComp);
-			lms.add<double>(_disc.strideBound + _disc.nComp);
-			lms.add<double>(_disc.strideBound * _disc.strideBound);
+			const unsigned int maxProblemSize = _disc.nComp + _disc.strideBound;
+			lms.add<double>(_nonlinearSolver->workspaceSize(maxProblemSize));
+			lms.add<double>(maxProblemSize);
+			lms.add<double>(maxProblemSize);
+			lms.add<double>(maxProblemSize);
+			lms.add<double>(maxProblemSize * maxProblemSize);
+			lms.add<double>(maxProblemSize * maxProblemSize);
 			lms.add<double>(_disc.nComp);
+			lms.add<lapackInt_t>(maxProblemSize);
 			lms.addBlock(_binding[0]->workspaceSize(_disc.nComp, _disc.strideBound, _disc.nBound));
 			lms.addBlock(resKernelSize);
 
@@ -520,20 +571,24 @@ namespace cadet
 		}
 
 		template <typename ConvDispOperator>
+		unsigned int LumpedRateModelWithoutPores<ConvDispOperator>::conservedMoietyBandwidthExtension() const CADET_NOEXCEPT
+		{
+			const auto& cm = _reaction.conservedMoieties("liquid");
+			return (cm.isEnabled() && (cm.numEquilibriumReactions() > 0) && (_disc.nComp > 0)) ? _disc.nComp - 1 : 0;
+		}
+
+		template <typename ConvDispOperator>
 		void LumpedRateModelWithoutPores<ConvDispOperator>::useAnalyticJacobian(const bool analyticJac)
 		{
-
-			Indexer idxr(_disc);
-
 #ifndef CADET_CHECK_ANALYTIC_JACOBIAN
 			_analyticJac = analyticJac;
 			if (!_analyticJac)
-				_jacobianAdDirs = _convDispOp.requiredADdirs();
+				_jacobianAdDirs = _convDispOp.requiredADdirs() + 2u * conservedMoietyBandwidthExtension();
 			else
 				_jacobianAdDirs = 0;
 #else
 			_analyticJac = false;
-			_jacobianAdDirs = _convDispOp.requiredADdirs();
+			_jacobianAdDirs = _convDispOp.requiredADdirs() + 2u * conservedMoietyBandwidthExtension();
 #endif
 		}
 
@@ -554,6 +609,7 @@ namespace cadet
 				setPattern(_jac, true, _reaction.hasReactions());
 				setPattern(_jacDisc, true, _reaction.hasReactions());
 				_linearSolver->analyzePattern(_jacDisc, 0, static_cast<int>(_jacDisc.rows()));
+				resizeConservedMoietyJacobianBuffer();
 			}
 
 			// The pattern has just been rebuilt, so the next Jacobian assembly is checked against it
@@ -570,8 +626,9 @@ namespace cadet
 			// with saves work in every band LU, see configureModelDiscretization().
 			if (_bandedSolver)
 			{
-				const unsigned int lb = _convDispOp.jacobianLowerBandwidth();
-				const unsigned int ub = _convDispOp.jacobianUpperBandwidth();
+				const unsigned int ext = conservedMoietyBandwidthExtension();
+				const unsigned int lb = _convDispOp.jacobianLowerBandwidth() + ext;
+				const unsigned int ub = _convDispOp.jacobianUpperBandwidth() + ext;
 				if (_convDispOp.forwardFlow())
 				{
 					_jacBand.repartition(lb, ub);
@@ -589,6 +646,10 @@ namespace cadet
 				// the old values back at their shifted positions.
 				_jacBand.setAll(0.0);
 				_jacDiscBand.setAll(0.0);
+
+				// A row at the top or the bottom of the matrix is clipped by the lower or the upper
+				// band, so the swapped partition can leave a different number of entries behind
+				resizeConservedMoietyJacobianBuffer();
 			}
 
 			prepareADvectors(adJac);
@@ -624,7 +685,7 @@ namespace cadet
 #ifndef CADET_CHECK_ANALYTIC_JACOBIAN
 			return numDirsBinding + _jacobianAdDirs;
 #else
-			return numDirsBinding + _convDispOp.requiredADdirs();
+			return numDirsBinding + _jacobianAdDirs;
 #endif
 		}
 
@@ -642,8 +703,8 @@ namespace cadet
 			// collocation DG: 2 * N_n * (N_c + N_q) + 1 = total bandwidth (main diagonal entries maximally depend on the next and last N_n liquid phase entries of same component)
 			//    ex. int. DG: 4 * N_n * (N_c + N_q) + 1 = total bandwidth (main diagonal entries maximally depend on the next and last 2*N_n liquid phase entries of same component)
 			// The operator reports the bandwidths of forward flow, which the reversed flow swaps
-			const int lowerBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianLowerBandwidth() : _convDispOp.jacobianUpperBandwidth();
-			const int upperBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianUpperBandwidth() : _convDispOp.jacobianLowerBandwidth();
+			const int lowerBandwidth = (_convDispOp.forwardFlow() ? _convDispOp.jacobianLowerBandwidth() : _convDispOp.jacobianUpperBandwidth()) + conservedMoietyBandwidthExtension();
+			const int upperBandwidth = (_convDispOp.forwardFlow() ? _convDispOp.jacobianUpperBandwidth() : _convDispOp.jacobianLowerBandwidth()) + conservedMoietyBandwidthExtension();
 
 			ad::prepareAdVectorSeedsForBandMatrix(adJac.adY + _disc.nComp, adJac.adDirOffset, numPureDofs(), lowerBandwidth, upperBandwidth, lowerBandwidth);
 		}
@@ -660,8 +721,8 @@ namespace cadet
 
 			const active* const adVec = adRes + idxr.offsetC();
 			// The operator reports the bandwidths of forward flow, which the reversed flow swaps
-			const int lowerBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianLowerBandwidth() : _convDispOp.jacobianUpperBandwidth();
-			const int upperBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianUpperBandwidth() : _convDispOp.jacobianLowerBandwidth();
+			const int lowerBandwidth = (_convDispOp.forwardFlow() ? _convDispOp.jacobianLowerBandwidth() : _convDispOp.jacobianUpperBandwidth()) + conservedMoietyBandwidthExtension();
+			const int upperBandwidth = (_convDispOp.forwardFlow() ? _convDispOp.jacobianUpperBandwidth() : _convDispOp.jacobianLowerBandwidth()) + conservedMoietyBandwidthExtension();
 
 			int diagDir = lowerBandwidth;
 			const int nRows = numPureDofs();
@@ -685,8 +746,8 @@ namespace cadet
 			Indexer idxr(_disc);
 
 			// The operator reports the bandwidths of forward flow, which the reversed flow swaps
-			const int lowerBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianLowerBandwidth() : _convDispOp.jacobianUpperBandwidth();
-			const int upperBandwidth = _convDispOp.forwardFlow() ? _convDispOp.jacobianUpperBandwidth() : _convDispOp.jacobianLowerBandwidth();
+			const int lowerBandwidth = (_convDispOp.forwardFlow() ? _convDispOp.jacobianLowerBandwidth() : _convDispOp.jacobianUpperBandwidth()) + conservedMoietyBandwidthExtension();
+			const int upperBandwidth = (_convDispOp.forwardFlow() ? _convDispOp.jacobianUpperBandwidth() : _convDispOp.jacobianLowerBandwidth()) + conservedMoietyBandwidthExtension();
 			const int stride = lowerBandwidth + 1 + upperBandwidth;
 
 			const double maxDiff = ad::compareBandedEigenJacobianWithAd(adRes + idxr.offsetC(), adDirOffset, lowerBandwidth, lowerBandwidth, upperBandwidth, 0, numPureDofs(), jacobian(), 0);
@@ -883,9 +944,64 @@ namespace cadet
 			else
 				residualBindingImpl<StateType, ResidualType, ParamType, wantJac, wantRes>(t, secIdx, y_, yDot_, res_, jac, threadLocalMem);
 
+			const auto& cm = _reaction.conservedMoieties("liquid");
+			if (cm.isEnabled() && (cm.numEquilibriumReactions() > 0))
+			{
+				const unsigned int nMoieties = cm.numMoieties();
+				const unsigned int nEq = cm.numEquilibriumReactions();
+
+				if (wantRes)
+				{
+					for (unsigned int point = 0; point < _disc.nPoints; ++point)
+					{
+						LinearBufferAllocator tlmAlloc = threadLocalMem.get();
+						BufferedArray<ResidualType> oldResBuffer = tlmAlloc.array<ResidualType>(_disc.nComp);
+						ResidualType* const oldRes = static_cast<ResidualType*>(oldResBuffer);
+						const int pointOffset = idxr.offsetC() + point * idxr.strideColNode();
+						ResidualType* const resC = res_ + pointOffset;
+						std::copy_n(resC, _disc.nComp, oldRes);
+						cm.applyToVector(resC, oldRes, _disc.nComp);
+						ResidualType* const eqRes = resC + nMoieties;
+						std::fill_n(eqRes, nEq, ResidualType{0.0});
+						unsigned int eqIdx = 0;
+						for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+						{
+							if (!reaction)
+								continue;
+							reaction->residualEquilibriumFlux(t, secIdx, ColumnPosition{_convDispOp.relativeCoordinate(point), 0.0, 0.0}, _disc.nComp, y_ + pointOffset, eqRes, eqIdx, tlmAlloc.manageRemainingMemory());
+						}
+						cadet_assert(eqIdx == nEq);
+					}
+				}
+
+				if (wantJac)
+				{
+					for (unsigned int point = 0; point < _disc.nPoints; ++point)
+					{
+						LinearBufferAllocator tlmAlloc = threadLocalMem.get();
+						const int pointOffset = point * idxr.strideColNode();
+						cm.applyToMatrix(jac, _disc.nComp, pointOffset, 0, jac.cols(), _cMJacobianEntries.data(), _cMJacobianEntries.size());
+						for (unsigned int reaction = 0; reaction < nEq; ++reaction)
+							jac.visitRow(pointOffset + nMoieties + reaction, 0, jac.cols(), [](Eigen::Index, double& value) { value = 0.0; });
+						linalg::BandedEigenSparseRowIterator eqJac(jac, pointOffset + nMoieties);
+						unsigned int eqIdx = 0;
+						for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+						{
+							if (!reaction)
+								continue;
+							reaction->analyticEquilibriumJacobian(t, secIdx, ColumnPosition{_convDispOp.relativeCoordinate(point), 0.0, 0.0}, _disc.nComp, reinterpret_cast<double const*>(y_ + idxr.offsetC() + point * idxr.strideColNode()), eqIdx, nMoieties, eqJac, tlmAlloc.manageRemainingMemory());
+						}
+						cadet_assert(eqIdx == nEq);
+					}
+				}
+			}
+
 			// Handle inlet DOFs, which are simply copied to res
-			for (unsigned int i = 0; i < _disc.nComp; ++i)
-				res_[i] = y_[i];
+			if (wantRes)
+			{
+				for (unsigned int i = 0; i < _disc.nComp; ++i)
+					res_[i] = y_[i];
+			}
 
 			return 0;
 		}
@@ -1042,9 +1158,25 @@ namespace cadet
 			// single node, the variable cross section operator into a whole element.
 			const unsigned int offInlet = _convDispOp.forwardFlow() ? 0u : (_disc.nPoints - static_cast<unsigned int>(_jacInlet.rows())) * idxr.strideColNode();
 
-			for (unsigned int comp = 0; comp < _disc.nComp; comp++) {
-				for (unsigned int node = 0; node < _jacInlet.rows(); node++) {
-					ret[idxr.offsetC() + offInlet + comp * idxr.strideColComp() + node * idxr.strideColNode()] += alpha * _jacInlet(node, 0) * yS[comp];
+			const auto& cm = _reaction.conservedMoieties("liquid");
+			if (cm.isEnabled() && (cm.numEquilibriumReactions() > 0))
+			{
+				const auto& L = cm.conservedMoietyMatrix();
+				for (unsigned int moiety = 0; moiety < cm.numMoieties(); ++moiety)
+				{
+					double inletDirection = 0.0;
+					for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+						inletDirection += L(moiety, comp) * yS[comp];
+					for (unsigned int node = 0; node < static_cast<unsigned int>(_jacInlet.rows()); ++node)
+						ret[idxr.offsetC() + offInlet + moiety * idxr.strideColComp() + node * idxr.strideColNode()] += alpha * _jacInlet(node, 0) * inletDirection;
+				}
+			}
+			else
+			{
+				for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+				{
+					for (unsigned int node = 0; node < static_cast<unsigned int>(_jacInlet.rows()); ++node)
+						ret[idxr.offsetC() + offInlet + comp * idxr.strideColComp() + node * idxr.strideColNode()] += alpha * _jacInlet(node, 0) * yS[comp];
 				}
 			}
 		}
@@ -1072,6 +1204,18 @@ namespace cadet
 				double* const localRet = ret + localOffset;
 
 				parts::cell::multiplyWithDerivativeJacobianKernel<false>(localSdot, localRet, _disc.nComp, _disc.nBound, _disc.boundOffset, _disc.strideBound, _binding[0]->reactionQuasiStationarity(), 1.0, invBeta(node));
+			}
+
+			const auto& cm = _reaction.conservedMoieties("liquid");
+			if (cm.isEnabled() && (cm.numEquilibriumReactions() > 0))
+			{
+				double* const buffer = _cMVectorEntries.data();
+				for (unsigned int point = 0; point < _disc.nPoints; ++point)
+				{
+					double* const localRet = ret + idxr.offsetC() + point * idxr.strideColNode();
+					std::copy_n(localRet, _disc.nComp, buffer);
+					cm.applyToDerivativeVector(localRet, buffer, _disc.nComp);
+				}
 			}
 
 			// Handle inlet DOFs (all algebraic)
@@ -1193,9 +1337,25 @@ namespace cadet
 			// the last discrete point under backward flow, see multiplyWithJacobian().
 			const unsigned int offInlet = _convDispOp.forwardFlow() ? 0u : (_disc.nPoints - static_cast<unsigned int>(_jacInlet.rows())) * idxr.strideColNode();
 
-			for (unsigned int comp = 0; comp < _disc.nComp; comp++) {
-				for (unsigned int node = 0; node < _jacInlet.rows(); node++) {
-					r[idxr.offsetC() + offInlet + comp * idxr.strideColComp() + node * idxr.strideColNode()] -= _jacInlet(node, 0) * r[comp];
+			const auto& cm = _reaction.conservedMoieties("liquid");
+			if (cm.isEnabled() && (cm.numEquilibriumReactions() > 0))
+			{
+				const auto& L = cm.conservedMoietyMatrix();
+				for (unsigned int moiety = 0; moiety < cm.numMoieties(); ++moiety)
+				{
+					double inletValue = 0.0;
+					for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+						inletValue += L(moiety, comp) * r[comp];
+					for (unsigned int node = 0; node < static_cast<unsigned int>(_jacInlet.rows()); ++node)
+						r[idxr.offsetC() + offInlet + moiety * idxr.strideColComp() + node * idxr.strideColNode()] -= _jacInlet(node, 0) * inletValue;
+				}
+			}
+			else
+			{
+				for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+				{
+					for (unsigned int node = 0; node < static_cast<unsigned int>(_jacInlet.rows()); ++node)
+						r[idxr.offsetC() + offInlet + comp * idxr.strideColComp() + node * idxr.strideColNode()] -= _jacInlet(node, 0) * r[comp];
 				}
 			}
 
@@ -1224,16 +1384,28 @@ namespace cadet
 			// set to static jacobian entries
 			_jacDisc = _jac;
 
-			// add time derivative jacobian entries (dc_b / dt terms)
-			// The bulk block starts at row 0 of this unit operation's Jacobian, which holds no inlet
-			// DOFs. Stated explicitly because the FV operator has no default for the block offset.
-			_convDispOp.addTimeDerivativeToJacobian(alpha, _jacDisc, 0u);
-
-			// add time derivative jacobian entries (dc_s / dt terms)
 			linalg::BandedEigenSparseRowIterator jac(_jacDisc, 0);
-			for (unsigned int j = 0; j < _disc.nPoints; ++j)
+			const auto& cm = _reaction.conservedMoieties("liquid");
+			if (cm.isEnabled() && (cm.numEquilibriumReactions() > 0))
 			{
-				addTimeDerivativeToJacobianNode(jac, idxr, alpha, invBeta(j));
+				for (unsigned int point = 0; point < _disc.nPoints; ++point)
+				{
+					const double invBetaPoint = invBeta(point);
+					parts::cell::addConservedMoietyTimeDerivativeToJacobianCell(jac, alpha, static_cast<int>(_disc.nComp), _disc.nBound, _disc.boundOffset,
+						_disc.strideBound, _binding[0]->reactionQuasiStationarity(), cm.conservedMoietyMatrix(), cm.numMoieties(),
+						[=](int) { return invBetaPoint; });
+				}
+			}
+			else
+			{
+				// add time derivative jacobian entries (dc_b / dt terms)
+				// The bulk block starts at row 0 of this unit operation's Jacobian, which holds no inlet
+				// DOFs. Stated explicitly because the FV operator has no default for the block offset.
+				_convDispOp.addTimeDerivativeToJacobian(alpha, _jacDisc, 0u);
+
+				// add time derivative jacobian entries (dc_s / dt terms)
+				for (unsigned int point = 0; point < _disc.nPoints; ++point)
+					addTimeDerivativeToJacobianNode(jac, idxr, alpha, invBeta(point));
 			}
 		}
 
@@ -1244,6 +1416,9 @@ namespace cadet
 		{
 			constexpr bool isBanded = std::is_same_v<MatrixType, linalg::FactorizableBandMatrix>;
 
+			const auto& cm = _reaction.conservedMoieties("liquid");
+			const bool hasLiquidEquilibrium = cm.isEnabled() && (cm.numEquilibriumReactions() > 0);
+
 			if constexpr (isBanded)
 				mat.setAll(0.0);
 			else
@@ -1253,6 +1428,7 @@ namespace cadet
 					entries[nz] = 0.0;
 			}
 
+			if (!hasLiquidEquilibrium)
 			{
 				const int gapNode = idxr.strideColNode() - static_cast<int>(_disc.nComp) * idxr.strideColComp();
 				auto jac = jacobianRow(mat, 0);
@@ -1266,8 +1442,27 @@ namespace cadet
 
 			for (unsigned int node = 0; node < _disc.nPoints; ++node)
 			{
-				auto jac = jacobianRow(mat, idxr.strideColNode() * node);
-				addTimeDerivativeToJacobianNode(jac, idxr, 1.0, invBeta(node));
+				const int nodeRow = idxr.strideColNode() * node;
+				auto jac = jacobianRow(mat, nodeRow);
+
+				if (hasLiquidEquilibrium)
+				{
+					// Conserved moiety rows: L * dF / dydot
+					const double invBetaNode = invBeta(node);
+					parts::cell::addConservedMoietyTimeDerivativeToJacobianCell(jac, 1.0, static_cast<int>(_disc.nComp), _disc.nBound, _disc.boundOffset,
+						_disc.strideBound, _binding[0]->reactionQuasiStationarity(), cm.conservedMoietyMatrix(), cm.numMoieties(),
+						[=](int) { return invBetaNode; });
+
+
+					// Algebraic equilibrium rows: their Jacobian is in _jac, the right hand side vanishes
+					const int eqRow = nodeRow + static_cast<int>(cm.numMoieties());
+					for (unsigned int eq = 0; eq < cm.numEquilibriumReactions(); ++eq)
+						copyJacobianRow(mat, eqRow + static_cast<int>(eq));
+					
+					std::fill_n(rhs + idxr.offsetC() + eqRow, cm.numEquilibriumReactions(), 0.0);
+				}
+				else
+					addTimeDerivativeToJacobianNode(jac, idxr, 1.0, invBeta(node));
 
 				if (!_binding[0]->hasQuasiStationaryReactions())
 					continue;
@@ -1311,11 +1506,25 @@ namespace cadet
 			// Both matrices hold the same partition, so this is a copy of the stored band
 			_jacDiscBand.copyOver(_jacBand);
 
-			_convDispOp.addTimeDerivativeToJacobian(alpha, _jacDiscBand);
-
 			linalg::FactorizableBandMatrix::RowIterator jac = _jacDiscBand.row(0);
-			for (unsigned int j = 0; j < _disc.nPoints; ++j)
-				addTimeDerivativeToJacobianNode(jac, idxr, alpha, invBeta(j));
+			const auto& cm = _reaction.conservedMoieties("liquid");
+			if (cm.isEnabled() && (cm.numEquilibriumReactions() > 0))
+			{
+				for (unsigned int point = 0; point < _disc.nPoints; ++point)
+				{
+					const double invBetaPoint = invBeta(point);
+					parts::cell::addConservedMoietyTimeDerivativeToJacobianCell(jac, alpha, static_cast<int>(_disc.nComp), _disc.nBound, _disc.boundOffset,
+						_disc.strideBound, _binding[0]->reactionQuasiStationarity(), cm.conservedMoietyMatrix(), cm.numMoieties(),
+						[=](int) { return invBetaPoint; });
+				}
+			}
+			else
+			{
+				_convDispOp.addTimeDerivativeToJacobian(alpha, _jacDiscBand);
+
+				for (unsigned int j = 0; j < _disc.nPoints; ++j)
+					addTimeDerivativeToJacobianNode(jac, idxr, alpha, invBeta(j));
+			}
 		}
 		/**
 		 * @brief Adds Jacobian @f$ \frac{\partial F}{\partial \dot{y}} @f$ to cell of system Jacobian
@@ -1360,6 +1569,7 @@ namespace cadet
 				jac[0] += alpha;
 			}
 		}
+
 
 		template <typename ConvDispOperator>
 		void LumpedRateModelWithoutPores<ConvDispOperator>::applyInitialCondition(const SimulationState& simState) const
@@ -1471,16 +1681,84 @@ namespace cadet
 		 * @todo Decrease amount of allocated memory by partially using temporary vectors (state and Schur complement)
 		 */
 		template <typename ConvDispOperator>
-		void LumpedRateModelWithoutPores<ConvDispOperator>::consistentInitialState(const SimulationTime& simTime, double* const vecStateY, const AdJacobianParams& adJac, double errorTol, util::ThreadLocalStorage& threadLocalMem)
+		void LumpedRateModelWithoutPores<ConvDispOperator>::consistentInitialLiquidEquilibrium(const SimulationTime& simTime, double* const vecStateY, double errorTol, util::ThreadLocalStorage& threadLocalMem)
 		{
-			BENCH_SCOPE(_timerConsistentInit);
+			const auto& cm = _reaction.conservedMoieties("liquid");
+			if (!cm.isEnabled() || (cm.numEquilibriumReactions() == 0))
+				return;
 
+			Indexer idxr(_disc);
+			const auto& L = cm.conservedMoietyMatrix();
+			const unsigned int nMoieties = cm.numMoieties();
+			const unsigned int nEq = cm.numEquilibriumReactions();
+			const unsigned int probSize = _disc.nComp;
+			if (nMoieties + nEq != probSize)
+				throw InvalidParameterException("LumpedRateModelWithoutPores consistent initialization: Invalid liquid equilibrium initialization size");
+
+			linalg::DenseMatrix jacobianMatrix;
+			jacobianMatrix.resize(probSize, probSize);
+			for (unsigned int point = 0; point < _disc.nPoints; ++point)
+			{
+				LinearBufferAllocator tlmAlloc = threadLocalMem.get();
+				double* const cLocal = vecStateY + idxr.offsetC() + point * idxr.strideColNode();
+				const ColumnPosition colPos{_convDispOp.relativeCoordinate(point), 0.0, 0.0};
+				BufferedArray<double> solutionBuffer = tlmAlloc.array<double>(probSize);
+				double* const solution = static_cast<double*>(solutionBuffer);
+				std::copy_n(cLocal, probSize, solution);
+				BufferedArray<double> conservedBuffer = tlmAlloc.array<double>(nMoieties);
+				double* const conserved = static_cast<double*>(conservedBuffer);
+				cm.applyToVector(conserved, cLocal, probSize);
+				BufferedArray<double> nonlinMemBuffer = tlmAlloc.array<double>(_nonlinearSolver->workspaceSize(probSize));
+				double* const nonlinMem = static_cast<double*>(nonlinMemBuffer);
+
+				std::function<bool(double const* const, linalg::detail::DenseMatrixBase&)> jacFunc = [&](double const* const x, linalg::detail::DenseMatrixBase& mat)
+				{
+					mat.setAll(0.0);
+					for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
+					{
+						for (unsigned int comp = 0; comp < probSize; ++comp)
+							mat.native(moiety, comp) = L(moiety, comp);
+					}
+					unsigned int eqIdx = 0;
+					for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+					{
+						if (!reaction)
+							continue;
+						reaction->analyticEquilibriumJacobian(simTime.t, simTime.secIdx, colPos, probSize, x, eqIdx, nMoieties, mat.row(nMoieties), tlmAlloc.manageRemainingMemory());
+					}
+					return eqIdx == nEq;
+				};
+
+				std::function<bool(double const* const, double* const)> resFunc = [&](double const* const x, double* const residual)
+				{
+					cm.applyToVector(residual, x, probSize);
+					for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
+						residual[moiety] -= conserved[moiety];
+					unsigned int eqIdx = 0;
+					for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+					{
+						if (!reaction)
+							continue;
+						reaction->residualEquilibriumFlux(simTime.t, simTime.secIdx, colPos, probSize, x, residual + nMoieties, eqIdx, tlmAlloc.manageRemainingMemory());
+					}
+					return eqIdx == nEq;
+				};
+
+				const bool success = _nonlinearSolver->solve(resFunc, jacFunc, errorTol, solution, nonlinMem, jacobianMatrix, probSize);
+				const bool validFinalIterate = success || (resFunc(solution, nonlinMem) && (linalg::linfNorm(nonlinMem, probSize) <= errorTol));
+				if (validFinalIterate)
+					std::copy_n(solution, probSize, cLocal);
+				else
+					LOG(Error) << "Consistent liquid equilibrium initialization failed at axial point " << point;
+			}
+		}
+
+		template <typename ConvDispOperator>
+		void LumpedRateModelWithoutPores<ConvDispOperator>::consistentInitialBindingEquilibrium(const SimulationTime& simTime, double* const vecStateY, double errorTol, util::ThreadLocalStorage& threadLocalMem)
+		{
 			Indexer idxr(_disc);
 			
 			// Step 1: Solve algebraic equations
-			if (!_binding[0]->hasQuasiStationaryReactions())
-				return;
-
 			// Copy quasi-stationary binding mask to a local array that also includes the mobile phase
 			std::vector<int> qsMask(_disc.nComp + _disc.strideBound, false);
 			int const* const qsMaskSrc = _binding[0]->reactionQuasiStationarity();
@@ -1679,6 +1957,152 @@ namespace cadet
 			} CADET_PARFOR_END;
 		}
 
+		template <typename ConvDispOperator>
+		void LumpedRateModelWithoutPores<ConvDispOperator>::consistentInitialLiquidBindingEquilibrium(const SimulationTime& simTime, double* const vecStateY, double errorTol, util::ThreadLocalStorage& threadLocalMem)
+		{
+			Indexer idxr(_disc);
+			const auto& cm = _reaction.conservedMoieties("liquid");
+			const unsigned int nMoieties = cm.numMoieties();
+			const unsigned int nEq = cm.numEquilibriumReactions();
+			if (nMoieties + nEq != _disc.nComp)
+				throw InvalidParameterException("LumpedRateModelWithoutPores consistent initialization: Invalid liquid equilibrium initialization size");
+
+			std::vector<int> selectedMask(_disc.nComp + _disc.strideBound, true);
+			int const* const qsMask = _binding[0]->reactionQuasiStationarity();
+			std::copy_n(qsMask, _disc.strideBound, selectedMask.data() + _disc.nComp);
+			const linalg::ConstMaskArray mask{selectedMask.data(), static_cast<int>(selectedMask.size())};
+			const int probSize = linalg::numMaskActive(mask);
+
+			for (unsigned int point = 0; point < _disc.nPoints; ++point)
+			{
+				LinearBufferAllocator tlmAlloc = threadLocalMem.get();
+				const int pointOffset = idxr.offsetC() + point * idxr.strideColNode();
+				double* const cLocal = vecStateY + pointOffset;
+				double* const qLocal = cLocal + _disc.nComp;
+				const ColumnPosition colPos{_convDispOp.relativeCoordinate(point), 0.0, 0.0};
+				_binding[0]->preConsistentInitialState(simTime.t, simTime.secIdx, colPos, qLocal, cLocal, tlmAlloc);
+
+				BufferedArray<double> nonlinMemBuffer = tlmAlloc.array<double>(_nonlinearSolver->workspaceSize(probSize));
+				BufferedArray<double> solutionBuffer = tlmAlloc.array<double>(probSize);
+				BufferedArray<double> fullResidualBuffer = tlmAlloc.array<double>(mask.len);
+				BufferedArray<double> fullXBuffer = tlmAlloc.array<double>(mask.len);
+				BufferedArray<double> jacobianBuffer = tlmAlloc.array<double>(probSize * probSize);
+				BufferedArray<double> fullJacobianBuffer = tlmAlloc.array<double>(mask.len * mask.len);
+				BufferedArray<double> conservedBuffer = tlmAlloc.array<double>(nMoieties);
+				BufferedArray<lapackInt_t> pivotBuffer = tlmAlloc.array<lapackInt_t>(probSize);
+				double* const nonlinMem = static_cast<double*>(nonlinMemBuffer);
+				double* const solution = static_cast<double*>(solutionBuffer);
+				double* const fullResidual = static_cast<double*>(fullResidualBuffer);
+				double* const fullX = static_cast<double*>(fullXBuffer);
+				double* const conserved = static_cast<double*>(conservedBuffer);
+				linalg::DenseMatrixView jacobianMatrix(static_cast<double*>(jacobianBuffer), static_cast<lapackInt_t*>(pivotBuffer), probSize, probSize);
+				linalg::DenseMatrixView fullJacobianMatrix(static_cast<double*>(fullJacobianBuffer), nullptr, mask.len, mask.len);
+				linalg::selectVectorSubset(cLocal, mask, solution);
+
+				const double invBeta = this->invBeta(point);
+				for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+				{
+					fullResidual[comp] = cLocal[comp];
+					for (unsigned int bound = 0; bound < _disc.nBound[comp]; ++bound)
+					{
+						const unsigned int boundIndex = _disc.boundOffset[comp] + bound;
+						if (qsMask[boundIndex])
+							fullResidual[comp] += invBeta * qLocal[boundIndex];
+					}
+				}
+				cm.applyToVector(conserved, fullResidual, _disc.nComp);
+
+				const parts::cell::CellParameters cellResParams{_disc.nComp, _disc.nBound, _disc.boundOffset, _disc.strideBound, qsMask, totalPorosity(point), nullptr, _binding[0], nullptr};
+				std::function<bool(double const* const, linalg::detail::DenseMatrixBase&)> jacFunc = [&](double const* const x, linalg::detail::DenseMatrixBase& mat)
+				{
+					std::copy_n(cLocal, mask.len, fullX);
+					linalg::applyVectorSubset(x, mask, fullX);
+					fullJacobianMatrix.setAll(0.0);
+					parts::cell::residualKernel<double, double, double, parts::cell::CellParameters, linalg::DenseBandedRowIterator, true, true>(simTime.t, simTime.secIdx, colPos, fullX, nullptr, fullResidual, fullJacobianMatrix.row(0), cellResParams, tlmAlloc);
+					mat.setAll(0.0);
+					linalg::copyMatrixSubset(fullJacobianMatrix, mask, mask, mat);
+					mat.submatrixSetAll(0.0, 0, 0, _disc.nComp, probSize);
+					unsigned int selectedBoundColumn = _disc.nComp;
+					for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+					{
+						for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
+							mat.native(moiety, comp) = cm.conservedMoietyMatrix()(moiety, comp);
+						for (unsigned int bound = 0; bound < _disc.nBound[comp]; ++bound)
+						{
+							const unsigned int boundIndex = _disc.boundOffset[comp] + bound;
+							if (!qsMask[boundIndex])
+								continue;
+							for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
+								mat.native(moiety, selectedBoundColumn) = cm.conservedMoietyMatrix()(moiety, comp) * invBeta;
+							++selectedBoundColumn;
+						}
+					}
+					unsigned int eqIdx = 0;
+					for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+					{
+						if (!reaction)
+							continue;
+						reaction->analyticEquilibriumJacobian(simTime.t, simTime.secIdx, colPos, _disc.nComp, x, eqIdx, nMoieties, mat.row(nMoieties), tlmAlloc.manageRemainingMemory());
+					}
+					return eqIdx == nEq;
+				};
+
+				std::function<bool(double const* const, double* const)> resFunc = [&](double const* const x, double* const residual)
+				{
+					std::copy_n(cLocal, mask.len, fullX);
+					linalg::applyVectorSubset(x, mask, fullX);
+					parts::cell::residualKernel<double, double, double, parts::cell::CellParameters, linalg::DenseBandedRowIterator, false, true>(simTime.t, simTime.secIdx, colPos, fullX, nullptr, fullResidual, fullJacobianMatrix.row(0), cellResParams, tlmAlloc);
+					linalg::selectVectorSubset(fullResidual, mask, residual);
+					unsigned int selectedBound = _disc.nComp;
+					for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+					{
+						fullResidual[comp] = x[comp];
+						for (unsigned int bound = 0; bound < _disc.nBound[comp]; ++bound)
+						{
+							const unsigned int boundIndex = _disc.boundOffset[comp] + bound;
+							if (qsMask[boundIndex])
+								fullResidual[comp] += invBeta * x[selectedBound++];
+						}
+					}
+					cm.applyToVector(residual, fullResidual, _disc.nComp);
+					for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
+						residual[moiety] -= conserved[moiety];
+					std::fill_n(residual + nMoieties, nEq, 0.0);
+					unsigned int eqIdx = 0;
+					for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+					{
+						if (!reaction)
+							continue;
+						reaction->residualEquilibriumFlux(simTime.t, simTime.secIdx, colPos, _disc.nComp, x, residual + nMoieties, eqIdx, tlmAlloc.manageRemainingMemory());
+					}
+					return eqIdx == nEq;
+				};
+
+				const bool success = _nonlinearSolver->solve(resFunc, jacFunc, errorTol, solution, nonlinMem, jacobianMatrix, probSize);
+				const bool validFinalIterate = success || (resFunc(solution, nonlinMem) && (linalg::linfNorm(nonlinMem, probSize) <= errorTol));
+				if (validFinalIterate)
+					linalg::applyVectorSubset(solution, mask, cLocal);
+				else
+					LOG(Error) << "Consistent coupled liquid and binding equilibrium initialization failed at axial point " << point;
+				_binding[0]->postConsistentInitialState(simTime.t, simTime.secIdx, colPos, qLocal, cLocal, tlmAlloc);
+			}
+		}
+
+		template <typename ConvDispOperator>
+		void LumpedRateModelWithoutPores<ConvDispOperator>::consistentInitialState(const SimulationTime& simTime, double* const vecStateY, const AdJacobianParams& adJac, double errorTol, util::ThreadLocalStorage& threadLocalMem)
+		{
+			BENCH_SCOPE(_timerConsistentInit);
+			const auto& cm = _reaction.conservedMoieties("liquid");
+			const bool hasLiquidEquilibrium = cm.isEnabled() && (cm.numEquilibriumReactions() > 0);
+			const bool hasBindingEquilibrium = _binding[0]->hasQuasiStationaryReactions();
+			if (hasLiquidEquilibrium && hasBindingEquilibrium)
+				consistentInitialLiquidBindingEquilibrium(simTime, vecStateY, errorTol, threadLocalMem);
+			else if (hasLiquidEquilibrium)
+				consistentInitialLiquidEquilibrium(simTime, vecStateY, errorTol, threadLocalMem);
+			else if (hasBindingEquilibrium)
+				consistentInitialBindingEquilibrium(simTime, vecStateY, errorTol, threadLocalMem);
+		}
+
 		/**
 		 * @brief Computes consistent initial time derivatives
 		 * @details Given the DAE \f[ F(t, y, \dot{y}) = 0, \f] the initial values \f$ y_0 \f$ and \f$ \dot{y}_0 \f$ have
@@ -1783,6 +2207,12 @@ namespace cadet
 		template <typename ConvDispOperator>
 		void LumpedRateModelWithoutPores<ConvDispOperator>::leanConsistentInitialState(const SimulationTime& simTime, double* const vecStateY, const AdJacobianParams& adJac, double errorTol, util::ThreadLocalStorage& threadLocalMem)
 		{
+			// Step 1 keeps the state as it is, which leaves the liquid equilibrium equations unsolved.
+			// They are algebraic and hold no time derivative that leanConsistentInitialTimeDerivative()
+			// could use to absorb the resulting residual, so it would remain in the initial state
+			// instead of being repaired in step 2.
+			if (_reaction.conservedMoieties("liquid").hasRapidEquilibrium())
+				throw InvalidParameterException("LumpedRateModelWithoutPores lean consistent initialization: reactions in rapid equilibrium are not supported yet");
 		}
 
 		/**
@@ -1863,6 +2293,156 @@ namespace cadet
 			}
 		}
 
+		template <typename ConvDispOperator>
+		void LumpedRateModelWithoutPores<ConvDispOperator>::consistentInitialLiquidEquilibriumSensitivity(const SimulationTime& simTime, double const* vecStateY, double* const vecSensY, active const* adRes, unsigned int param, util::ThreadLocalStorage& threadLocalMem)
+		{
+			const auto& cm = _reaction.conservedMoieties("liquid");
+			if (!cm.isEnabled() || (cm.numEquilibriumReactions() == 0))
+				return;
+
+			Indexer idxr(_disc);
+			const unsigned int nMoieties = cm.numMoieties();
+			const unsigned int probSize = _disc.nComp;
+			LinearBufferAllocator tlmAlloc = threadLocalMem.get();
+			BufferedArray<double> matrixBuffer = tlmAlloc.array<double>(probSize * probSize);
+			BufferedArray<double> rhsBuffer = tlmAlloc.array<double>(probSize);
+			BufferedArray<double> scaleBuffer = tlmAlloc.array<double>(probSize);
+			BufferedArray<lapackInt_t> pivotBuffer = tlmAlloc.array<lapackInt_t>(probSize);
+			double* const rhs = static_cast<double*>(rhsBuffer);
+			double* const scaleFactors = static_cast<double*>(scaleBuffer);
+			linalg::DenseMatrixView jacobianMatrix(static_cast<double*>(matrixBuffer), static_cast<lapackInt_t*>(pivotBuffer), probSize, probSize);
+
+			for (unsigned int point = 0; point < _disc.nPoints; ++point)
+			{
+				const int pointOffset = idxr.offsetC() + point * idxr.strideColNode();
+				const ColumnPosition colPos{_convDispOp.relativeCoordinate(point), 0.0, 0.0};
+				jacobianMatrix.setAll(0.0);
+				for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
+				{
+					for (unsigned int comp = 0; comp < probSize; ++comp)
+						jacobianMatrix.native(moiety, comp) = cm.conservedMoietyMatrix()(moiety, comp);
+				}
+				unsigned int eqIdx = 0;
+				for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+				{
+					if (!reaction)
+						continue;
+					reaction->analyticEquilibriumJacobian(simTime.t, simTime.secIdx, colPos, probSize, vecStateY + pointOffset, eqIdx, nMoieties, jacobianMatrix.row(nMoieties), tlmAlloc.manageRemainingMemory());
+				}
+				cadet_assert(eqIdx == cm.numEquilibriumReactions());
+
+				cm.applyToVector(rhs, vecSensY + pointOffset, probSize);
+				for (unsigned int reaction = 0; reaction < cm.numEquilibriumReactions(); ++reaction)
+					rhs[nMoieties + reaction] = -adRes[pointOffset + nMoieties + reaction].getADValue(param);
+				jacobianMatrix.rowScaleFactors(scaleFactors);
+				jacobianMatrix.scaleRows(scaleFactors);
+				jacobianMatrix.factorize();
+				jacobianMatrix.solve(scaleFactors, rhs);
+				std::copy_n(rhs, probSize, vecSensY + pointOffset);
+			}
+		}
+
+		template <typename ConvDispOperator>
+		void LumpedRateModelWithoutPores<ConvDispOperator>::consistentInitialLiquidBindingEquilibriumSensitivity(const SimulationTime& simTime, double const* vecStateY, double* const vecSensY, active const* adRes, unsigned int param, util::ThreadLocalStorage& threadLocalMem)
+		{
+			Indexer idxr(_disc);
+			const auto& cm = _reaction.conservedMoieties("liquid");
+			const unsigned int nMoieties = cm.numMoieties();
+			int const* const qsMask = _binding[0]->reactionQuasiStationarity();
+			std::vector<int> selectedMask(_disc.nComp + _disc.strideBound, true);
+			std::copy_n(qsMask, _disc.strideBound, selectedMask.data() + _disc.nComp);
+			const linalg::ConstMaskArray mask{selectedMask.data(), static_cast<int>(selectedMask.size())};
+			const int probSize = linalg::numMaskActive(mask);
+			LinearBufferAllocator tlmAlloc = threadLocalMem.get();
+			BufferedArray<double> matrixBuffer = tlmAlloc.array<double>(probSize * probSize);
+			BufferedArray<double> rhsBuffer = tlmAlloc.array<double>(probSize);
+			BufferedArray<double> scaleBuffer = tlmAlloc.array<double>(probSize);
+			BufferedArray<double> componentTotalBuffer = tlmAlloc.array<double>(_disc.nComp);
+			BufferedArray<double> fixedSensitivityBuffer = tlmAlloc.array<double>(mask.len);
+			BufferedArray<double> initialStateBuffer = tlmAlloc.array<double>(mask.len);
+			BufferedArray<lapackInt_t> pivotBuffer = tlmAlloc.array<lapackInt_t>(probSize);
+			double* const rhs = static_cast<double*>(rhsBuffer);
+			double* const scaleFactors = static_cast<double*>(scaleBuffer);
+			double* const componentTotalSensitivity = static_cast<double*>(componentTotalBuffer);
+			double* const fixedSensitivity = static_cast<double*>(fixedSensitivityBuffer);
+			double* const initialState = static_cast<double*>(initialStateBuffer);
+			linalg::DenseMatrixView jacobianMatrix(static_cast<double*>(matrixBuffer), static_cast<lapackInt_t*>(pivotBuffer), probSize, probSize);
+			linalg::JacobianMatrixView jac = jacobian();
+
+			for (unsigned int point = 0; point < _disc.nPoints; ++point)
+			{
+				const int stateOffset = idxr.offsetC() + point * idxr.strideColNode();
+				const int jacOffset = point * idxr.strideColNode();
+				const ColumnPosition colPos{_convDispOp.relativeCoordinate(point), 0.0, 0.0};
+				if (!_initState.empty())
+					std::copy_n(_initState.data() + point * idxr.strideColNode(), mask.len, initialState);
+				else
+				{
+					for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+						initialState[comp] = static_cast<double>(_initC[comp]);
+					for (unsigned int bound = 0; bound < _disc.strideBound; ++bound)
+						initialState[_disc.nComp + bound] = static_cast<double>(_initCs[bound]);
+				}
+				// Recover the bound state used before coupled initialization without storing a per-node delta.
+				_binding[0]->preConsistentInitialState(simTime.t, simTime.secIdx, colPos, initialState + _disc.nComp, initialState, tlmAlloc.manageRemainingMemory());
+				jacobianMatrix.setAll(0.0);
+				linalg::copyMatrixSubset(jac, mask, mask, jacOffset, jacOffset, jacobianMatrix);
+				jacobianMatrix.submatrixSetAll(0.0, 0, 0, _disc.nComp, probSize);
+
+				const active invBeta = 1.0 / totalPorosity(point) - 1.0;
+				unsigned int selectedBoundColumn = _disc.nComp;
+				for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+				{
+					for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
+						jacobianMatrix.native(moiety, comp) = cm.conservedMoietyMatrix()(moiety, comp);
+					componentTotalSensitivity[comp] = vecSensY[stateOffset + comp];
+					for (unsigned int bound = 0; bound < _disc.nBound[comp]; ++bound)
+					{
+						const unsigned int boundIndex = _disc.boundOffset[comp] + bound;
+						if (!qsMask[boundIndex])
+							continue;
+						for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
+							jacobianMatrix.native(moiety, selectedBoundColumn) = cm.conservedMoietyMatrix()(moiety, comp) * static_cast<double>(invBeta);
+						componentTotalSensitivity[comp] += invBeta.getADValue(param) * (initialState[_disc.nComp + boundIndex] - vecStateY[stateOffset + _disc.nComp + boundIndex]);
+						componentTotalSensitivity[comp] += static_cast<double>(invBeta) * vecSensY[stateOffset + _disc.nComp + boundIndex];
+						++selectedBoundColumn;
+					}
+				}
+
+				unsigned int eqIdx = 0;
+				for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+				{
+					if (!reaction)
+						continue;
+					reaction->analyticEquilibriumJacobian(simTime.t, simTime.secIdx, colPos, _disc.nComp, vecStateY + stateOffset, eqIdx, nMoieties, jacobianMatrix.row(nMoieties), tlmAlloc.manageRemainingMemory());
+				}
+				cadet_assert(eqIdx == cm.numEquilibriumReactions());
+				cm.applyToVector(rhs, componentTotalSensitivity, _disc.nComp);
+				for (unsigned int reaction = 0; reaction < cm.numEquilibriumReactions(); ++reaction)
+					rhs[nMoieties + reaction] = -adRes[stateOffset + nMoieties + reaction].getADValue(param);
+
+				std::copy_n(vecSensY + stateOffset, mask.len, fixedSensitivity);
+				linalg::fillVectorSubset(fixedSensitivity, mask, 0.0);
+				unsigned int selectedRow = _disc.nComp;
+				for (unsigned int bound = 0; bound < _disc.strideBound; ++bound)
+				{
+					if (!qsMask[bound])
+						continue;
+					const int globalRow = jacOffset + _disc.nComp + bound;
+					double fixedContribution = 0.0;
+					for (unsigned int state = 0; state < static_cast<unsigned int>(mask.len); ++state)
+						fixedContribution += jac.coeff(globalRow, jacOffset + state) * fixedSensitivity[state];
+					rhs[selectedRow++] = -adRes[stateOffset + _disc.nComp + bound].getADValue(param) - fixedContribution;
+				}
+
+				jacobianMatrix.rowScaleFactors(scaleFactors);
+				jacobianMatrix.scaleRows(scaleFactors);
+				jacobianMatrix.factorize();
+				jacobianMatrix.solve(scaleFactors, rhs);
+				linalg::applyVectorSubset(rhs, mask, vecSensY + stateOffset);
+			}
+		}
+
 		/**
 		 * @brief Computes consistent initial values and time derivatives of sensitivity subsystems
 		 * @details Given the DAE \f[ F(t, y, \dot{y}) = 0, \f] and initial values \f$ y_0 \f$ and \f$ \dot{y}_0 \f$,
@@ -1915,8 +2495,17 @@ namespace cadet
 					sensYdot[i] = -adRes[i].getADValue(param);
 		
 				// Step 1: Solve algebraic equations
-		
-				if (_binding[0]->hasQuasiStationaryReactions())
+				const auto& cm = _reaction.conservedMoieties("liquid");
+				const bool hasLiquidEquilibrium = cm.isEnabled() && (cm.numEquilibriumReactions() > 0);
+				const bool hasBindingEquilibrium = _binding[0]->hasQuasiStationaryReactions();
+				if (hasLiquidEquilibrium)
+				{
+					if (hasBindingEquilibrium)
+						consistentInitialLiquidBindingEquilibriumSensitivity(simTime, simState.vecStateY, sensY, adRes, static_cast<unsigned int>(param), threadLocalMem);
+					else
+						consistentInitialLiquidEquilibriumSensitivity(simTime, simState.vecStateY, sensY, adRes, static_cast<unsigned int>(param), threadLocalMem);
+				}
+				else if (hasBindingEquilibrium)
 				{
 					int const* const qsMask = _binding[0]->reactionQuasiStationarity();
 					const linalg::ConstMaskArray mask{qsMask, static_cast<int>(_disc.strideBound)};
