@@ -12,8 +12,13 @@
 
 #include <catch.hpp>
 
+#include "cadet/cadet.hpp"
+#include "cadet/Exceptions.hpp"
+
 #include "ColumnTests.hpp"
 #include "ParticleHelper.hpp"
+#include "UnitOperationTests.hpp"
+#include "model/UnitOperation.hpp"
 #include "ReactionModelTests.hpp"
 #include "Utils.hpp"
 #include "JsonTestModels.hpp"
@@ -642,4 +647,57 @@ TEST_CASE("Column_2D with 3 zones and mixed homogeneous and 1D particles numeric
 	cadet::test::column::DGParams disc;
 	const int simDataStride = 12; // number of radial ports
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "000", absTol, relTol, disc, false, simDataStride);
+}
+
+TEST_CASE("Column_2D rejects reverse flow with DG and runs it with FV", "[Column_2D],[GRM2D],[DG],[FV],[UnitOp],[CI]")
+{
+	// The inlet boundary condition of the DG operator sits at the first axial element whichever
+	// way the flow runs, so reverse flow would be fed at the end the forward flow leaves through
+	for (const std::string spatialMethod : { "DG", "FV" })
+	{
+		INFO("Spatial method " << spatialMethod);
+
+		cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_2D_GRM", spatialMethod);
+		jpp.set("FLOW_DIRECTION", -1.0);
+
+		cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+		REQUIRE(nullptr != mb);
+
+		if (spatialMethod == "DG")
+			CHECK_THROWS_WITH(cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb), Catch::Matchers::Contains("FLOW_DIRECTION = -1 is not yet supported"));
+		else
+		{
+			cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
+			CHECK(nullptr != unit);
+			if (unit)
+				mb->destroyUnitOperation(unit);
+		}
+
+		cadet::destroyModelBuilder(mb);
+	}
+}
+
+TEST_CASE("Column_2D rejects a FLOW_DIRECTION that does not cover the sections", "[Column_2D],[GRM2D],[FV],[UnitOp],[CI]")
+{
+	// A two dimensional column takes one direction per radial zone, either one block for all
+	// sections or one block per section. Three zones and three sections therefore take 3 or 9
+	// entries, and the 6 below are a block for two of the sections
+	cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_2D_GRM", "FV");
+	jpp.pushScope("discretization");
+	jpp.set("RADIAL_NCOL", 3);
+	jpp.popScope();
+	jpp.set("COL_POROSITY", 0.37);
+	jpp.set("FLOW_DIRECTION", std::vector<double>{ 1.0, 1.0, 1.0, -1.0, -1.0, -1.0 });
+
+	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+	REQUIRE(nullptr != mb);
+
+	cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
+	REQUIRE(nullptr != unit);
+
+	CHECK_THROWS_WITH(unit->setSectionTimes(nullptr, nullptr, 3), Catch::Matchers::Contains("Field FLOW_DIRECTION of unit 0 has 6 entries") && Catch::Matchers::Contains("neither one block of 3 for all 3 sections nor one block per section"));
+	CHECK_NOTHROW(unit->setSectionTimes(nullptr, nullptr, 2));
+
+	mb->destroyUnitOperation(unit);
+	cadet::destroyModelBuilder(mb);
 }

@@ -72,7 +72,7 @@
         ],
         "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CYLINDER",
-        "FORWARD_FLOW": 1,
+        "FLOW_DIRECTION": 1,
         "CROSS_SECTION_AREA": 0.13386507515966199,
         "BED_LENGTH": 0.014,
         "COL_POROSITY": 0.7795,

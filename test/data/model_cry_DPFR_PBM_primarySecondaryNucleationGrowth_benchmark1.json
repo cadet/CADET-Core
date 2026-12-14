@@ -251,7 +251,7 @@
       "unit_001": {
         "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CYLINDER",
-        "FORWARD_FLOW": 1,
+        "FLOW_DIRECTION": 1,
         "NPARTYPE": 0,
         "COL_POROSITY": 1.0,
         "COL_DISPERSION": 4.2e-05,

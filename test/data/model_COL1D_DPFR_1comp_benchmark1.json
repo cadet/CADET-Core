@@ -61,8 +61,7 @@
       "GEOMETRY": "CYLINDER",
       "CROSS_SECTION_AREA": 0.003,
       "BED_LENGTH": 1.0,
-      "COL_POROSITY": 0.6,
-      "FORWARD_FLOW": 1,
+      "FLOW_DIRECTION": 1,
       "INIT_C": [
         0.0
       ],

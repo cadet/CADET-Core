@@ -795,6 +795,16 @@ bool TwoDimensionalConvectionDispersionOperatorDG::configure(UnitOpIdx unitOpIdx
 	else
 		registerParam2DArray(parameters, _velocity, [=](bool multi, unsigned int sec, unsigned int compartment) { return makeParamId(hashString("VELOCITY"), unitOpIdx, CompIndep, compartment, BoundStateIndep, ReactionIndep, multi ? sec : SectionIndep); }, _radNElem);
 
+	// The Danckwerts inlet boundary condition of this operator sits at the first axial element
+	// whichever way the flow runs, see residualImpl(), so reverse flow would be fed at the end
+	// the forward flow leaves through. Until the boundary conditions follow the direction, only
+	// the forward one is available here
+	for (std::size_t i = 0; i < _flowDirection.size(); ++i)
+	{
+		if (_flowDirection[i] < 0.0)
+			throw InvalidParameterException("Field FLOW_DIRECTION = -1 is not yet supported for a two dimensional column discretized with DG, which runs forward flow only, but entry " + std::to_string(i) + " of unit " + std::to_string(unitOpIdx) + " is -1, please open a feature request");
+	}
+
 	_dir = std::vector<int>(_radNElem, 1);
 
 	_axialDispersionMode = readAndRegisterMultiplexParam(paramProvider, parameters, _axialDispersion, "COL_DISPERSION_AXIAL", _nComp, _radNElem, unitOpIdx);
@@ -852,6 +862,16 @@ bool TwoDimensionalConvectionDispersionOperatorDG::configure(UnitOpIdx unitOpIdx
  * @param [in] secIdx Index of the new section that is about to be integrated
  * @return @c true if flow direction has changed, otherwise @c false
  */
+/**
+ * @brief Checks the parameters that are given per section against the number of sections
+ * @param [in] nSections Number of sections
+ * @param [in] unitOpIdx Index of the owning unit operation
+ */
+void TwoDimensionalConvectionDispersionOperatorDG::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
+{
+	validateFlowDirectionSections(_flowDirection, _radNElem, nSections, unitOpIdx);
+}
+
 bool TwoDimensionalConvectionDispersionOperatorDG::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx)
 {
 	bool hasChanged = false;
@@ -860,9 +880,9 @@ bool TwoDimensionalConvectionDispersionOperatorDG::notifyDiscontinuousSectionTra
 
 	if (!_velocity.empty())
 	{
-		// _curVelocity has already been set to the network flow rate in setFlowRates()
-		// the direction of the flow (i.e., sign of _curVelocity) is given by _velocity
-		active const* const dirNew = getSectionDependentSlice(_velocity, _radNElem, secIdx);
+		// _curVelocity has already been set to the network flow rate in setFlowRates(), which is a
+		// magnitude; the direction of the flow is given by FLOW_DIRECTION
+		double const* const dirNew = sectionFlowDirection(_flowDirection, _radNElem, secIdx);
 
 		for (unsigned int i = 0; i < _radNElem; ++i)
 		{

@@ -107,6 +107,10 @@
 
   where $t_s$ is the beginning of the section that activates the switch (i.e., $\texttt{SECTION_TIMES}$ at index $\texttt{SECTION}$).
 
+  The constant coefficient $Q_0$ is a magnitude and must not be negative; a connection that carries nothing takes $0$.
+  Which way a unit operation lets the flow run through itself is its own $\texttt{FLOW_DIRECTION}$, not the sign of the flow rate.
+  The remaining coefficients are unconstrained, since a flow rate that falls over a section needs a negative one.
+
   The port indices are left out if $\texttt{CONNECTIONS_INCLUDE_PORTS}$ is set to $0$ and no unit operation with multiple ports is present in the system. If a unit operation with multiple ports is present, $\texttt{CONNECTIONS_INCLUDE_PORTS}$ is ignored and port indices are mandatory.
 
   The last three flow rate coefficients are left out if $\texttt{CONNECTIONS_INCLUDE_DYNAMIC_FLOW}$ is set to $0$.

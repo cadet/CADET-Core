@@ -32,7 +32,7 @@
         "CROSS_SECTION_AREA_INNER": 1.6493361431346414e-05,
         "GEOMETRY": "CYLINDER_ANNULUS",
         "UNIT_TYPE": "COLUMN",
-        "FORWARD_FLOW": 1,
+        "FLOW_DIRECTION": 1,
         "INIT_C": [
           50.0,
           0.0,

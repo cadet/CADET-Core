@@ -73,7 +73,7 @@
         "PAR_TYPE_VOLFRAC": 1,
         "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CONICAL_FRUSTUM",
-        "FORWARD_FLOW": 1,
+        "FLOW_DIRECTION": 1,
         "discretization": {
           "GS_TYPE": 1,
           "MAX_KRYLOV": 0,

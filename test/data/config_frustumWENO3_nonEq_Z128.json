@@ -68,7 +68,7 @@
         "CROSS_SECTION_AREA_LARGE_END": 0.156929621630281,
         "GEOMETRY": "CONICAL_FRUSTUM",
         "UNIT_TYPE": "COLUMN",
-        "FORWARD_FLOW": 1,
+        "FLOW_DIRECTION": 1,
         "INIT_C": [
           0.0
         ],

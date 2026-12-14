@@ -160,9 +160,12 @@ central finite differences.
 * - `COL_RADIUS_SMALL_END`, `COL_RADIUS_LARGE_END`
   - DG discretized radial flow and frustum columns
   - Approximate with finite differences. The finite volume discretization of these geometries derives the end radii from the cross section areas and has no such parameter.
-* - `COL_DISPERSION_RADIAL`, `COL_RADIUS`, `BED_LENGTH`
+* - `COL_DISPERSION_RADIAL`, `CROSS_SECTION_AREA`, `BED_LENGTH`
   - DG discretized 2D column model
   - Approximate with finite differences. Note that `COL_DISPERSION_AXIAL` *is* available for this model.
+* - `VELOCITY`
+  - 2D column models, multi channel transport model
+  - The interstitial velocity of these models is not an input but follows from the volumetric flow rate and the flow through area, so there is no such parameter. Take the sensitivity with respect to the flow rate or the area instead.
 ```
 
 See the issues [#214](https://github.com/cadet/CADET-Core/issues/214) and

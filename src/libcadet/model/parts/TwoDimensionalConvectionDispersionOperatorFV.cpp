@@ -1018,15 +1018,25 @@ bool TwoDimensionalConvectionDispersionOperatorFV::configure(UnitOpIdx unitOpIdx
  * @param [in] secIdx Index of the new section that is about to be integrated
  * @return @c true if flow direction has changed, otherwise @c false
  */
+/**
+ * @brief Checks the parameters that are given per section against the number of sections
+ * @param [in] nSections Number of sections
+ * @param [in] unitOpIdx Index of the owning unit operation
+ */
+void TwoDimensionalConvectionDispersionOperatorFV::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
+{
+	validateFlowDirectionSections(_flowDirection, _nRad, nSections, unitOpIdx);
+}
+
 bool TwoDimensionalConvectionDispersionOperatorFV::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx)
 {
 	bool hasChanged = false;
 
 	if (!_velocity.empty())
 	{
-		// _curVelocity has already been set to the network flow rate in setFlowRates()
-		// the direction of the flow (i.e., sign of _curVelocity) is given by _velocity
-		active const* const dirNew = getSectionDependentSlice(_velocity, _nRad, secIdx);
+		// _curVelocity has already been set to the network flow rate in setFlowRates(), which is a
+		// magnitude; the direction of the flow is given by FLOW_DIRECTION
+		double const* const dirNew = sectionFlowDirection(_flowDirection, _nRad, secIdx);
 
 		for (unsigned int i = 0; i < _nRad; ++i)
 		{

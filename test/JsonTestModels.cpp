@@ -136,7 +136,7 @@ json createColumnWithSMAJson(const std::string& uoType, const std::string& spati
 		config["CROSS_SECTION_AREA"] = inletA;
 	}
 	config["BED_LENGTH"] = 0.014;
-	config["FORWARD_FLOW"] = 1;
+	config["FLOW_DIRECTION"] = 1;
 	config["COL_POROSITY"] = 0.37;
 	config["TOTAL_POROSITY"] = 0.37 + (1.0 - 0.37) * 0.75;
 
@@ -354,7 +354,7 @@ json createColumn2ParType1GeneralRate1HomoParticleBothWithTwoCompLinearJson(cons
 		config["CROSS_SECTION_AREA"] = pi * 0.01 * 0.01;
 	}
 	config["BED_LENGTH"] = 0.014;
-	config["FORWARD_FLOW"] = 1;
+	config["FLOW_DIRECTION"] = 1;
 	config["COL_POROSITY"] = 0.37;
 	config["TOTAL_POROSITY"] = 0.37 + (1.0 - 0.37) * (0.6 * 0.75 + 0.4 * 0.5);
 
@@ -508,7 +508,7 @@ json createColumnWithTwoCompLinearJson(const std::string& uoType, const std::str
 		config["CROSS_SECTION_AREA"] = pi * 0.01 * 0.01;
 	}
 	config["BED_LENGTH"] = 0.014;
-	config["FORWARD_FLOW"] = 1;
+	config["FLOW_DIRECTION"] = 1;
 	particle["PAR_RADIUS"] = 4.5e-5;
 	config["COL_POROSITY"] = 0.37;
 	particle["PAR_POROSITY"] = 0.75;
@@ -932,10 +932,8 @@ cadet::JsonParameterProvider createPulseInjectionColumn(const std::string& uoTyp
 				// A = Q / (v*eps) = 1.0 / (5.75e-4 * 0.37) = 4700.3525264395
 				const double crossSectionArea = 1.0 / (5.75e-4 * 0.37);
 				grm["CROSS_SECTION_AREA"] = crossSectionArea;
-				// needed in 2D models
-				grm["COL_RADIUS"] = std::sqrt(crossSectionArea / pi);
 			}
-			grm["FORWARD_FLOW"] = 1;
+			grm["FLOW_DIRECTION"] = 1;
 			particle["PAR_RADIUS"] = 4.5e-5;
 			particle["PAR_CORERADIUS"] = 0.0;
 			grm["COL_POROSITY"] = 0.37;
@@ -1264,7 +1262,7 @@ json createLinearBenchmarkColumnJson(bool dynamicBinding, bool nonBinding, const
 			// A = Q / (v*eps) = 1.0 / ((0.5 / (100.0 * 60.0)) * 0.4) = 30000.0
 			grm["CROSS_SECTION_AREA"] = 30000.0;
 	}
-	grm["FORWARD_FLOW"] = { 1 };
+	grm["FLOW_DIRECTION"] = { 1 };
 	particle["PAR_RADIUS"] = 4e-5;
 	grm["COL_POROSITY"] = 0.4;
 	particle["PAR_POROSITY"] = 0.333;

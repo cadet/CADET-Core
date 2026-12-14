@@ -64,7 +64,7 @@
         "COL_POROSITY": 0.25,
         "CROSS_SECTION_AREA": 9.503317777109126e-05,
         "GEOMETRY": "CYLINDER",
-        "FORWARD_FLOW": 1,
+        "FLOW_DIRECTION": 1,
         "INIT_C": [
           0.0
         ],

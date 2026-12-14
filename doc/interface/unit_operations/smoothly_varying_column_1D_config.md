@@ -93,15 +93,16 @@ geometry, see {ref}`muopgrmvaryingporosity`.
     - **Length:** 1
   ```
 
-`FORWARD_FLOW`
+`FLOW_DIRECTION`
 
-: Flow direction of the column. If set to 1, the flow runs from $x = 0$ towards
-  $x = \texttt{BED_LENGTH}$, i.e. the inlet is the end whose area is the first entry of
-  `CROSS_SECTIONAL_AREA_AT_NODES`.
+: Direction the flow runs in, independently of the volumetric flow rate of the connection, which
+  is a magnitude and must not be negative. $1$ is the default direction, in which the flow runs
+  from $x = 0$ towards $x = \texttt{BED_LENGTH}$, i.e. the inlet is the end whose area is the
+  first entry of `CROSS_SECTIONAL_AREA_AT_NODES`; $-1$ swaps the two ends.
 
   ```{list-table}
 
-  * - **Type:** bool
+  * - **Type:** int
     - **Range:** $\{-1,1\}$
     - **Length:** 1 or NSEC
   ```

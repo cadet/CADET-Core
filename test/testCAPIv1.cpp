@@ -125,7 +125,7 @@ json createColumnWithSMAJson(const std::string& uoType)
 	config["BED_LENGTH"] = 0.014;
 	config["CROSS_SECTION_AREA"] = pi * 0.01 * 0.01;
 	config["COL_POROSITY"] = 0.37;
-	config["FORWARD_FLOW"] = 1;
+	config["FLOW_DIRECTION"] = 1;
 
 	// Initial conditions
 	config["INIT_C"] = {50.0, 0.0, 0.0, 0.0};
@@ -407,7 +407,7 @@ json createStepColumnWithSMAJson(const std::string& uoType)
 	config["BED_LENGTH"] = 0.014;
 	config["CROSS_SECTION_AREA"] = pi * 0.01 * 0.01;
 	config["COL_POROSITY"] = 0.37;
-	config["FORWARD_FLOW"] = 1;
+	config["FLOW_DIRECTION"] = 1;
 
 	// Initial conditions
 	config["INIT_C"] = {50.0, 0.0, 0.0, 0.0};

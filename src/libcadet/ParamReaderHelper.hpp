@@ -28,6 +28,7 @@
 #include <unordered_map>
 #include <vector>
 #include <numeric>
+#include <cmath>
 
 namespace cadet
 {
@@ -757,6 +758,186 @@ namespace cadet
 	{
 		registerParam1DNonUniform(map, params, [=](bool multi, unsigned int comp, unsigned int state) { return makeParamId(nameHash, unitOpIdx, comp, parType, state, ReactionIndep, SectionIndep); });
 	}
+
+	/**
+	 * @brief Reads the FLOW_DIRECTION field of a unit operation that has a flow direction
+	 * @details The field states the direction the flow runs in, independently of the volumetric
+	 *          flow rate, which is a magnitude and must not be negative. It takes @c 1 for the
+	 *          default direction of the unit and @c -1 for the reverse one; which way the default
+	 *          points is a property of the geometry and is documented with it. A single value
+	 *          applies to every section and, where the unit has several of them, to every channel
+	 *          or radial zone.
+	 *
+	 * @param [in] paramProvider Parameter provider, scoped to the unit operation
+	 * @param [in] unitOpIdx Index of the unit operation, for the error message
+	 * @return One direction per entry of the field, each @c 1.0 or @c -1.0
+	 */
+	inline std::vector<double> readFlowDirection(IParameterProvider& paramProvider, UnitOpIdx unitOpIdx)
+	{
+		const std::vector<double> input = paramProvider.getDoubleArray("FLOW_DIRECTION");
+
+		if (input.empty())
+			throw InvalidParameterException("Field FLOW_DIRECTION of unit " + std::to_string(unitOpIdx) + " must not be empty");
+
+		std::vector<double> direction;
+		direction.reserve(input.size());
+
+		for (std::size_t i = 0; i < input.size(); ++i)
+		{
+			if ((input[i] != 1.0) && (input[i] != -1.0))
+				throw InvalidParameterException("Field FLOW_DIRECTION only takes 1 and -1, but entry " + std::to_string(i) + " of unit " + std::to_string(unitOpIdx) + " is " + std::to_string(input[i]));
+
+			direction.push_back(input[i]);
+		}
+
+		return direction;
+	}
+
+	/**
+	 * @brief Checks the length of a flow direction against the number of sections
+	 * @details FLOW_DIRECTION is either one block for all sections or one block per section. Which
+	 *          sections a simulation stops at is not known when the unit operation is configured,
+	 *          so an array that covers only some of them is caught here, as soon as the number of
+	 *          sections is known, rather than wherever the first lookup beyond it happens to fall.
+	 *
+	 * @param [in] direction Flow direction as read by readFlowDirection()
+	 * @param [in] nElements Entries of one block, one per radial zone or channel
+	 * @param [in] nSections Number of sections
+	 * @param [in] unitOpIdx Index of the unit operation the field belongs to
+	 */
+	inline void validateFlowDirectionSections(const std::vector<double>& direction, unsigned int nElements, unsigned int nSections, UnitOpIdx unitOpIdx)
+	{
+		if ((direction.size() == nElements) || (direction.size() == nElements * nSections))
+			return;
+
+		throw InvalidParameterException("Field FLOW_DIRECTION of unit " + std::to_string(unitOpIdx) + " has " + std::to_string(direction.size()) + " entries, which is neither one block of " + std::to_string(nElements) + " for all " + std::to_string(nSections) + " sections nor one block per section");
+	}
+
+	/**
+	 * @brief Selects the flow direction of one section, refusing an array that does not reach it
+	 * @details FLOW_DIRECTION is either one block for all sections or one block per section. An
+	 *          array that stops in between would leave the sections beyond it to the fallback of
+	 *          getSectionDependentSlice(), which runs them on the first block without saying so,
+	 *          see https://github.com/cadet/CADET-Core/issues/871.
+	 *
+	 * @param [in] direction Flow direction as read by readFlowDirection()
+	 * @param [in] nElements Entries of one block, one per radial zone or channel
+	 * @param [in] secIdx Index of the current section
+	 * @return Pointer to the first entry of the block that applies
+	 */
+	inline double const* sectionFlowDirection(const std::vector<double>& direction, unsigned int nElements, unsigned int secIdx)
+	{
+		if (direction.size() == nElements)
+			return direction.data();
+
+		const unsigned int nSec = static_cast<unsigned int>(direction.size()) / nElements;
+
+		if (cadet_unlikely(secIdx >= nSec))
+			throw InvalidParameterException("Field FLOW_DIRECTION has " + std::to_string(nSec) + " sections, but section " + std::to_string(secIdx) + " is reached; state one block of " + std::to_string(nElements) + " for all sections or one block per section");
+
+		return direction.data() + nElements * secIdx;
+	}
+
+	/**
+	 * @brief Selects the flow direction of one section, refusing an array that does not reach it
+	 * @details For a unit whose flow direction is a single number, see the overload above.
+	 */
+	inline double sectionFlowDirection(const std::vector<double>& direction, unsigned int secIdx)
+	{
+		return sectionFlowDirection(direction, 1u, secIdx)[0];
+	}
+
+/**
+ * @brief Grid a discretized direction is laid out on
+ */
+enum class GridType : int
+{
+	Equidistant, //!< Cells or elements of equal extent
+	Equivolume, //!< Cells or elements of equal volume
+	UserDefined //!< Faces prescribed by GRID_FACES
+};
+
+/**
+ * @brief Reads the grid type of one discretized direction
+ * @details Every direction that is discretized states its grid the same way: DISC_TYPE, carrying
+ *          the direction's prefix where a unit operation has more than one of them, takes
+ *          EQUIDISTANT, which is the default, EQUIVOLUME, or USER_DEFINED, in which case
+ *          GRID_FACES holds the faces. Whether a direction can be laid out a given way is for the
+ *          caller to decide, since that depends on its geometry.
+ *
+ * @param [in] paramProvider Parameter provider, scoped to the discretization group
+ * @param [in] prefix Prefix of the field, empty where the unit has a single discretized direction
+ * @param [in] what What the grid belongs to, for the error message
+ * @return The grid type the field names
+ */
+inline GridType readGridType(IParameterProvider& paramProvider, const std::string& prefix, const std::string& what)
+{
+	const std::string field = prefix + "DISC_TYPE";
+	const std::string type = paramProvider.exists(field) ? paramProvider.getString(field) : "EQUIDISTANT";
+
+	if (type == "EQUIDISTANT")
+		return GridType::Equidistant;
+	if (type == "EQUIVOLUME")
+		return GridType::Equivolume;
+	if (type == "USER_DEFINED")
+		return GridType::UserDefined;
+
+	throw InvalidParameterException("Unknown " + field + " \"" + type + "\" " + what + ", allowed values are EQUIDISTANT, EQUIVOLUME and USER_DEFINED");
+}
+
+/**
+ * @brief Rejects a grid the caller does not implement
+ * @details A grid that is well defined but not implemented is a missing feature, not a mistake in
+ *          the input, so it is reported as one.
+ *
+ * @param [in] type Grid type the input asked for
+ * @param [in] prefix Prefix of the field, empty where the unit has a single discretized direction
+ * @param [in] what What the grid belongs to, for the error message
+ */
+inline void rejectUnimplementedGrid(GridType type, const std::string& prefix, const std::string& what)
+{
+	const std::string name = (type == GridType::Equivolume) ? "EQUIVOLUME" : "USER_DEFINED";
+	throw InvalidParameterException(prefix + "DISC_TYPE = " + name + " is not yet supported " + what + ", please open a feature request");
+}
+
+/**
+ * @brief Reads the faces of a user defined grid
+ * @details The faces are given in the normalized interval [0, 1], so that they say how the
+ *          direction is divided without repeating how far it reaches. Where that is a length,
+ *          0 is its start and 1 its end; where it is a radius, 0 is the inner and 1 the outer one.
+ *
+ * @param [in] paramProvider Parameter provider, scoped to the discretization group
+ * @param [in] prefix Prefix of the field, empty where the unit has a single discretized direction
+ * @param [in] nFaces Number of faces the direction has, one more than its cells or elements
+ * @param [in] what What the grid belongs to, for the error message
+ * @return The faces, ascending from 0 to 1
+ */
+inline std::vector<double> readGridFaces(IParameterProvider& paramProvider, const std::string& prefix, unsigned int nFaces, const std::string& what)
+{
+	const std::string field = prefix + "GRID_FACES";
+
+	if (!paramProvider.exists(field))
+		throw InvalidParameterException("Field " + field + " is required " + what + ", because " + prefix + "DISC_TYPE is USER_DEFINED");
+
+	const std::vector<double> faces = paramProvider.getDoubleArray(field);
+
+	if (faces.size() != nFaces)
+		throw InvalidParameterException("Field " + field + " must have " + std::to_string(nFaces) + " entries " + what + ", but has " + std::to_string(faces.size()));
+
+	if (std::abs(faces.front()) > 1e-14)
+		throw InvalidParameterException("Field " + field + " is given in the normalized interval [0, 1] " + what + ", so its first entry must be 0, but is " + std::to_string(faces.front()));
+
+	if (std::abs(faces.back() - 1.0) > 1e-14)
+		throw InvalidParameterException("Field " + field + " is given in the normalized interval [0, 1] " + what + ", so its last entry must be 1, but is " + std::to_string(faces.back()));
+
+	for (std::size_t i = 1; i < faces.size(); ++i)
+	{
+		if (faces[i] <= faces[i - 1])
+			throw InvalidParameterException("Field " + field + " must be strictly increasing " + what + ", but entry " + std::to_string(i) + " is not greater than the one before it");
+	}
+
+	return faces;
+}
 
 } // namespace cadet
 
