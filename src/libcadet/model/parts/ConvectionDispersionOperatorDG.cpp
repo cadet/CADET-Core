@@ -173,9 +173,7 @@ bool AxialConvectionDispersionOperatorBaseCollocationDG::configure(UnitOpIdx uni
 
 	// Read section dependent parameters (transport)
 	_dir.clear();
-	const std::vector<double> fwdFlow = paramProvider.getDoubleArray("FORWARD_FLOW");
-	for (std::size_t i = 0; i < fwdFlow.size(); ++i)
-		_dir.push_back(fwdFlow[i] ? 1.0 : -1.0);
+	_dir = readFlowDirection(paramProvider, unitOpIdx);
 
 	readScalarParameterOrArray(_colDispersion, paramProvider, "COL_DISPERSION", 1);
 	checkColDispersion(_colDispersion);
@@ -270,6 +268,16 @@ double AxialConvectionDispersionOperatorBaseCollocationDG::effectiveDispersion(c
  * @param [in] secIdx Index of the new section that is about to be integrated
  * @return @c true if flow direction has changed, otherwise @c false
  */
+/**
+ * @brief Checks the parameters that are given per section against the number of sections
+ * @param [in] nSections Number of sections
+ * @param [in] unitOpIdx Index of the owning unit operation
+ */
+void AxialConvectionDispersionOperatorBaseCollocationDG::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
+{
+	validateFlowDirectionSections(_dir, 1u, nSections, unitOpIdx);
+}
+
 bool AxialConvectionDispersionOperatorBaseCollocationDG::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, MatrixXd& jacInlet)
 {
 	_curSection = secIdx;
@@ -278,8 +286,8 @@ bool AxialConvectionDispersionOperatorBaseCollocationDG::notifyDiscontinuousSect
 	// setFlowRates() was called before, applying the flow direction _curDir of the previous section.
 	// Correct the sign if the new section flows the other way, and remember the new direction so that
 	// the setFlowRates() calls of this section (dynamic flow rates) sign the velocity correctly.
-	const double curDir = getSectionDependentScalar(_dir, secIdx);
-	const bool changedDirection = secIdx > 0 ? (getSectionDependentScalar(_dir, secIdx - 1) * curDir < 0) : false;
+	const double curDir = sectionFlowDirection(_dir, secIdx);
+	const bool changedDirection = secIdx > 0 ? (sectionFlowDirection(_dir, secIdx - 1) * curDir < 0) : false;
 	if (_curDir * curDir < 0.0)
 		_curVelocity *= -1.0;
 
@@ -901,8 +909,8 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configure(UnitOpIdx
 	readScalarParameterOrArray(_colDispersion, paramProvider, "COL_DISPERSION", 1);
 	checkColDispersion(_colDispersion);
 
-	readScalarParameterOrArray(_forwardFlow, paramProvider, "FORWARD_FLOW", 1);
-	_curFwdFlow = internalForwardFlow(_forwardFlow[0]);
+	_flowDirection = readFlowDirection(paramProvider, unitOpIdx);
+	_curFwdFlow = internalForwardFlow(_flowDirection[0]);
 
 	if (paramProvider.exists("COL_DISPERSION_MULTIPLEX"))
 	{
@@ -977,14 +985,24 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configure(UnitOpIdx
 	return true;
 }
 
+/**
+ * @brief Checks the parameters that are given per section against the number of sections
+ * @param [in] nSections Number of sections
+ * @param [in] unitOpIdx Index of the owning unit operation
+ */
+void VariableCrossSectionConvectionDispersionOperatorBaseDG::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
+{
+	validateFlowDirectionSections(_flowDirection, 1u, nSections, unitOpIdx);
+}
+
 bool VariableCrossSectionConvectionDispersionOperatorBaseDG::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, Eigen::MatrixXd& jacInlet)
 {
 	_curSection = secIdx;
 	_newStaticJac = true;
 
 	const bool prevFwdFlow = _curFwdFlow;
-	_curFwdFlow = internalForwardFlow(getSectionDependentScalar(_forwardFlow, secIdx));
-	const bool changedDirection = secIdx > 0 ? (internalForwardFlow(getSectionDependentScalar(_forwardFlow, secIdx - 1)) != _curFwdFlow) : false;
+	_curFwdFlow = internalForwardFlow(sectionFlowDirection(_flowDirection, secIdx));
+	const bool changedDirection = secIdx > 0 ? (internalForwardFlow(sectionFlowDirection(_flowDirection, secIdx - 1)) != _curFwdFlow) : false;
 
 	// setFlowRates() is called before this and signed _QOverEps with the flow direction of the
 	// previous section, so the sign has to be corrected if the new section flows the other way.

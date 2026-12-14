@@ -643,6 +643,7 @@
       }
     },
     "unit_001": {
+      "FLOW_DIRECTION": 1,
       "CHANNEL_CROSS_SECTION_AREAS": [
         1,
         1

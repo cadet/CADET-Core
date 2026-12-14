@@ -630,7 +630,7 @@ namespace column
 			++level;
 		}
 
-		jpp.set("FORWARD_FLOW", static_cast<int>(!jpp.getBool("FORWARD_FLOW")));
+		jpp.set("FLOW_DIRECTION", -jpp.getDouble("FLOW_DIRECTION"));
 
 		for (int l = 0; l < level; ++l)
 			jpp.popScope();
@@ -651,7 +651,11 @@ namespace column
 			++level;
 		}
 
-		const double vel = jpp.getDouble("VELOCITY");
+		// The interstitial velocity is not an input any more: it follows from the volumetric flow
+		// rate and the area, which is what this helper sets. The value below is the one the
+		// benchmarks were built around, so the area it yields is the historical one.
+		const double velocity = 5.75e-4;
+
 		double por = 0.0;
 		if (useTotalPorosity && (jpp.exists("TOTAL_POROSITY")))
 			por = jpp.getDouble("TOTAL_POROSITY");
@@ -659,12 +663,9 @@ namespace column
 			por = jpp.getDouble("COL_POROSITY");
 
 		// Assume a volumetric flow rate of 1.0 m^3/s
-		jpp.set("CROSS_SECTION_AREA", 1.0 / (vel * por));
+		jpp.set("CROSS_SECTION_AREA", 1.0 / (velocity * por));
 
-		if (dir > 0)
-			jpp.set("FORWARD_FLOW", 1);
-		else
-			jpp.set("FORWARD_FLOW", 0);
+		jpp.set("FLOW_DIRECTION", (dir > 0) ? 1.0 : -1.0);
 
 		for (int l = 0; l < level; ++l)
 			jpp.popScope();

@@ -318,12 +318,10 @@ TEST_CASE("GRM2D with 1 radial zone matches GRM", "[GRM],[GRM2D],[FV],[UnitOp],[
 	// is only used below to synthesize a matching flow rate for both units via setFlowRates(), so
 	// the historical literal value (what used to be set directly as VELOCITY) is used here.
 	const double velocity = 5.75e-4;
-	const double colRadius = jpp.getDouble("COL_RADIUS");
 	const double colPorosity = jpp.getDouble("COL_POROSITY");
-	const double crossSectionArea = 3.1415926535897932384626434 * (colRadius * colRadius - 0.0 * 0.0);
+	const double crossSectionArea = jpp.getDouble("CROSS_SECTION_AREA");
 
 	jpp.set("COL_DISPERSION_RADIAL", 0.0);
-	jpp.set("CROSS_SECTION_AREA", crossSectionArea);
 
 	jpp.pushScope("discretization");
 	jpp.set("SPATIAL_SCHEME", "FV");

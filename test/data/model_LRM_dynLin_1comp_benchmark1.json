@@ -55,7 +55,7 @@
       "unit_001": {
         "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CYLINDER",
-        "FORWARD_FLOW": 1,
+        "FLOW_DIRECTION": 1,
         "CROSS_SECTION_AREA": 0.003,
         "NCOMP": 1,
         "TOTAL_POROSITY": 0.6,

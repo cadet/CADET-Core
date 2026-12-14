@@ -108,13 +108,16 @@
     - **Length:** 1
   ```
 
-`FORWARD_FLOW`
+`FLOW_DIRECTION`
 
-: Flow direction of the column. If set to 1, the flow is from the outer radius to the inner radius.
+: Direction the flow runs in, independently of the volumetric flow rate of the connection, which
+  is a magnitude and must not be negative. $1$ is the default direction, in which the fluid runs
+  from the larger towards the smaller cross section area, i.e. from the outer towards the inner
+  radius; $-1$ swaps the two ends.
 
   ```{list-table}
 
-  * - **Type:** bool
+  * - **Type:** int
     - **Range:** $\{-1,1\}$
     - **Length:** 1 or NSEC
   ```

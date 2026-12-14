@@ -128,7 +128,7 @@ public:
 	virtual unsigned int localInletComponentStride(unsigned int port) const CADET_NOEXCEPT;
 
 	virtual void setExternalFunctions(IExternalFunction** extFuns, unsigned int size);
-	virtual void setSectionTimes(double const* secTimes, bool const* secContinuity, unsigned int nSections) { }
+	virtual void setSectionTimes(double const* secTimes, bool const* secContinuity, unsigned int nSections) { _convDispOp.checkSectionDependentParameters(nSections, _unitOpIdx); }
 
 	virtual void expandErrorTol(double const* errorSpec, unsigned int errorSpecSize, double* expandOut);
 

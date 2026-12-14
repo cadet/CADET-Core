@@ -222,7 +222,7 @@
         "NREAC_LIQUID": 1,
         "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CYLINDER",
-        "FORWARD_FLOW": 1,
+        "FLOW_DIRECTION": 1,
         "discretization": {
           "SPATIAL_METHOD": "FV",
           "GS_TYPE": 1,

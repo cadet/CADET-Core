@@ -82,6 +82,7 @@ namespace parts
 
 		bool configureModelDiscretization(IParameterProvider& paramProvider, const IConfigHelper& helper, unsigned int nComp, unsigned int nelements, unsigned int polyDeg, unsigned int strideNode);
 		bool configure(UnitOpIdx unitOpIdx, IParameterProvider& paramProvider, std::unordered_map<ParameterId, active*>& parameters);
+		void checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const;
 		bool notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, Eigen::MatrixXd& jacInlet);
 
 		int residual(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, Eigen::SparseMatrix<double, Eigen::RowMajor>& jac);
@@ -895,6 +896,7 @@ namespace parts
 
 		bool configureModelDiscretization(IParameterProvider& paramProvider, const IConfigHelper& helper, unsigned int nComp, unsigned int nelements, unsigned int polyDeg, unsigned int strideNode);
 		bool configure(UnitOpIdx unitOpIdx, IParameterProvider& paramProvider, std::unordered_map<ParameterId, active*>& parameters);
+		void checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const;
 		bool notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, Eigen::MatrixXd& jacInlet);
 
 		int residual(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, Eigen::SparseMatrix<double, Eigen::RowMajor>& jac);
@@ -1027,7 +1029,7 @@ namespace parts
 		active _radiusXEnd;					    //!< radius at domain end
 		std::vector<double> _crossSectionArea;	//!< geometric cross section area A(x) at each node
 		std::vector<double> _flowArea;			//!< flow through area w(x) = eps_c(x) * A(x) at each node, i.e. the weight the DG operators are built with. Equals _crossSectionArea for a constant porosity, which is then carried by _QOverEps instead
-		std::vector<double> _userCrossSectionArea;	//!< user-supplied cross section area at each node (CROSS_SECTIONAL_AREA_AT_NODES), only applicable for SMOOTHLY_VARYING geometry
+		std::vector<double> _userCrossSectionArea;	//!< user-supplied cross section area at each node (CROSS_SECTIONAL_AREA_AT_NODES), only applicable for USER_DEFINED geometry
 		double _flowFraction;					//!< through-flow cross-sectional area fraction excluding column porosity
 
 		// Bulk porosity, which may vary along the column for every geometry
@@ -1062,24 +1064,24 @@ namespace parts
 		active _flowRate;
 		active _QOverEps;	//!< flow rate divided by porosity (Q/eps)
 		double _operatorQOverEps;	//!< value of _QOverEps the operators and Jacobian blocks were last built with, see updateVelocityDependentOperators()
-		std::vector<int> _forwardFlow; // 1 for forward flow, 0 and other for backward flow, per time section
+		std::vector<double> _flowDirection; // 1 for the default flow direction, -1 for the reverse one, per time section
 		bool _curFwdFlow; // whether the flow runs towards increasing x, see internalForwardFlow()
 
 		/**
-		 * @brief Maps the FORWARD_FLOW input to the internal flow direction
+		 * @brief Maps the FLOW_DIRECTION input to the internal flow direction
 		 * @details The internal direction refers to the transport coordinate x, i.e. it is
 		 *          true if the flow runs towards increasing x (and thus increasing element
 		 *          index). For the axial cylinder and the frustum, x runs along the flow path
-		 *          and x = 0 is the inlet under forward flow. For the radial cylinder shell,
-		 *          x is the radius itself and increases from the inner to the outer radius,
-		 *          whereas the default (forward) flow direction runs from the larger to the
-		 *          smaller radius, i.e. towards decreasing x.
-		 * @param [in] fwdFlow Value of the FORWARD_FLOW field of the current section
+		 *          and x = 0 is the inlet under the default direction. For the radial cylinder
+		 *          shell, x is the radius itself and increases from the inner to the outer
+		 *          radius, whereas the default direction runs from the larger to the smaller
+		 *          radius, i.e. towards decreasing x.
+		 * @param [in] flowDirection Value of the FLOW_DIRECTION field of the current section
 		 * @return @c true if the flow runs towards increasing x
 		 */
-		inline bool internalForwardFlow(int fwdFlow) const CADET_NOEXCEPT
+		inline bool internalForwardFlow(double flowDirection) const CADET_NOEXCEPT
 		{
-			const bool fwd = static_cast<bool>(fwdFlow);
+			const bool fwd = (flowDirection > 0.0);
 			return (_geometryType == GeometryType::RadialFlowCylinderShell) ? !fwd : fwd;
 		}
 

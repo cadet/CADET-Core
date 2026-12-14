@@ -63,7 +63,7 @@
           1e-06
         ],
         "UNIT_TYPE": "COLUMN",
-        "FORWARD_FLOW": 1,
+        "FLOW_DIRECTION": 1,
         "COL_POROSITY": 1.0,
         "GEOMETRY": "CYLINDER_ANNULUS",
         "CYLINDER_HEIGHT": 3183.098861837907,

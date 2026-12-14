@@ -107,7 +107,7 @@
         "NPARTYPE": 1,
         "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CYLINDER",
-        "FORWARD_FLOW": 1,
+        "FLOW_DIRECTION": 1,
         "discretization": {
           "NELEM": 16,
           "POLYDEG": 5,
@@ -155,7 +155,7 @@
         "NPARTYPE": 1,
         "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CYLINDER",
-        "FORWARD_FLOW": 1,
+        "FLOW_DIRECTION": 1,
         "discretization": {
           "NELEM": 16,
           "POLYDEG": 5,
@@ -203,7 +203,7 @@
         "NPARTYPE": 1,
         "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CYLINDER",
-        "FORWARD_FLOW": 1,
+        "FLOW_DIRECTION": 1,
         "discretization": {
           "NELEM": 16,
           "POLYDEG": 5,
@@ -251,7 +251,7 @@
         "NPARTYPE": 1,
         "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CYLINDER",
-        "FORWARD_FLOW": 1,
+        "FLOW_DIRECTION": 1,
         "discretization": {
           "NELEM": 16,
           "POLYDEG": 5,

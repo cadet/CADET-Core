@@ -2703,3 +2703,41 @@ TEST_CASE("Column_1D LRMP and GRM keep bound states without adsorption model", "
 		cadet::test::unitoperation::testJacobianAD(jpp);
 	}
 }
+
+TEST_CASE("Column_1D rejects a section dependent FLOW_DIRECTION that does not cover the sections", "[Column_1D],[DG],[Simulation],[CI]")
+{
+	// A direction for two or for four of the three sections used to pass as long as no section
+	// looked beyond the array, which depends on where the simulation stops and is therefore no
+	// property of the input, see https://github.com/cadet/CADET-Core/issues/871
+	const std::vector<std::vector<double>> directions = { { 1.0, -1.0 }, { 1.0, -1.0, 1.0, -1.0 } };
+
+	for (const std::vector<double>& direction : directions)
+	{
+		INFO("FLOW_DIRECTION of " << direction.size() << " entries");
+
+		cadet::JsonParameterProvider jpp = createLWE("COLUMN_MODEL_1D_LRMP", "DG");
+		jpp.pushScope("model");
+		jpp.pushScope("unit_000");
+		jpp.set("FLOW_DIRECTION", direction);
+		jpp.popScope();
+		jpp.popScope();
+
+		cadet::Driver drv;
+		REQUIRE_THROWS_WITH([&]() { drv.configure(jpp); drv.run(); }(), Catch::Contains("Field FLOW_DIRECTION of unit 0 has " + std::to_string(direction.size()) + " entries") && Catch::Contains("neither one block of 1 for all 3 sections nor one block per section"));
+	}
+}
+
+TEST_CASE("Column_1D takes a FLOW_DIRECTION of one block per section", "[Column_1D],[DG],[Simulation],[CI]")
+{
+	// One block per section is the second of the two forms the field takes
+	cadet::JsonParameterProvider jpp = createLWE("COLUMN_MODEL_1D_LRMP", "DG");
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	jpp.set("FLOW_DIRECTION", std::vector<double>{ 1.0, 1.0, 1.0 });
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	drv.configure(jpp);
+	REQUIRE_NOTHROW(drv.run());
+}

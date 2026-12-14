@@ -86,6 +86,7 @@ public:
 
 	bool configure(UnitOpIdx unitOpIdx, IParameterProvider& paramProvider, std::unordered_map<ParameterId, active*>& parameters);
 
+	void checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const;
 	bool notifyDiscontinuousSectionTransition(double t, unsigned int secIdx);
 	bool notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, Eigen::MatrixXd& jacInlet)
 	{
@@ -232,6 +233,7 @@ public:
 		return configureModelDiscretization(paramProvider, helper, nComp, nCol, strideCell);
 	}
 	bool configure(UnitOpIdx unitOpIdx, IParameterProvider& paramProvider, std::unordered_map<ParameterId, active*>& parameters);
+	void checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const;
 	bool notifyDiscontinuousSectionTransition(double t, unsigned int secIdx);
 	bool notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, Eigen::MatrixXd& jacInlet)
 	{
@@ -396,6 +398,7 @@ public:
 		return configureModelDiscretization(paramProvider, helper, nComp, nCol, strideCell);
 	}
 	bool configure(UnitOpIdx unitOpIdx, IParameterProvider& paramProvider, std::unordered_map<ParameterId, active*>& parameters);
+	void checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const;
 	bool notifyDiscontinuousSectionTransition(double t, unsigned int secIdx);
 	bool notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, Eigen::MatrixXd& jacInlet)
 	{
@@ -551,6 +554,7 @@ public:
 	bool configureModelDiscretization(IParameterProvider& paramProvider, const IConfigHelper& helper, unsigned int nComp, unsigned int nCol);
 	bool configure(UnitOpIdx unitOpIdx, IParameterProvider& paramProvider, std::unordered_map<ParameterId, active*>& parameters);
 	bool notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, const AdJacobianParams& adJac);
+	inline void checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const { _baseOp.checkSectionDependentParameters(nSections, unitOpIdx); }
 
 	int residual(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, bool wantJac, WithoutParamSensitivity);
 	int residual(const IModel& model, double t, unsigned int secIdx, active const* y, double const* yDot, active* res, bool wantJac, WithParamSensitivity);

@@ -201,10 +201,7 @@ void configureParticles(cadet::io::HDF5Writer& writer, const int nParType, const
 
 void configureFlowDirection(cadet::io::HDF5Writer& writer, bool reverseFlow)
 {
-    if (!reverseFlow)
-        writer.scalar<int>("FORWARD_FLOW", 1);
-    else
-        writer.scalar<int>("FORWARD_FLOW", 0);
+    writer.scalar<int>("FLOW_DIRECTION", reverseFlow ? -1 : 1);
 }
 
 void configureUnitSolver(cadet::io::HDF5Writer& writer)
@@ -335,7 +332,7 @@ void configure2DGRM(cadet::io::HDF5Writer& writer, ProgramOptions& opts, int nCo
 {
     writer.scalar<std::string>("GEOMETRY", "CYLINDER");
     writer.scalar<double>("BED_LENGTH", 0.014);
-    writer.scalar<double>("COL_RADIUS", 0.01);
+    writer.scalar<double>("CROSS_SECTION_AREA", 3.1415926535897932384626434 * 0.01 * 0.01);
 
     writer.scalar<double>("COL_DISPERSION_AXIAL", 5.75e-8);
     if (opts.velocityDependence)

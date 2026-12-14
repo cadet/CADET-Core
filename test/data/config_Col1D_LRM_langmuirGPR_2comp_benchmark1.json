@@ -72,7 +72,7 @@
         "BED_LENGTH": 1.0,
         "CROSS_SECTION_AREA": 0.5,
         "GEOMETRY": "CYLINDER",
-        "FORWARD_FLOW": 1,
+        "FLOW_DIRECTION": 1,
         "INIT_C": [
           0.0,
           0.0

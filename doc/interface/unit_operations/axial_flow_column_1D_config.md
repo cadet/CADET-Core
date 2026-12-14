@@ -79,13 +79,15 @@
     - **Length:** 1
   ```
 
-`FORWARD_FLOW`
+`FLOW_DIRECTION`
 
-: Flow direction of the column.
+: Direction the flow runs in, independently of the volumetric flow rate of the connection, which
+  is a magnitude and must not be negative. $1$ is the default direction, in which the fluid enters
+  at $x = 0$ and leaves at $x = \texttt{BED_LENGTH}$; $-1$ swaps the two ends.
 
   ```{list-table}
 
-  * - **Type:** bool
+  * - **Type:** int
     - **Range:** $\{-1,1\}$
     - **Length:** 1 or NSEC
   ```

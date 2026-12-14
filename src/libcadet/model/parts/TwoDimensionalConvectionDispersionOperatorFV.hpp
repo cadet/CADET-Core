@@ -77,6 +77,7 @@ public:
 
 	bool configureModelDiscretization(IParameterProvider& paramProvider, const IConfigHelper& helper, unsigned int nComp, unsigned int nCol, unsigned int nRad, bool dynamicReactions);
 	bool configure(UnitOpIdx unitOpIdx, IParameterProvider& paramProvider, std::unordered_map<ParameterId, active*>& parameters);
+	void checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const;
 	bool notifyDiscontinuousSectionTransition(double t, unsigned int secIdx);
 
 	int residual(const IModel& model, double t, unsigned int secIdx, double const* y, double const* yDot, double* res, bool wantJac, WithoutParamSensitivity);

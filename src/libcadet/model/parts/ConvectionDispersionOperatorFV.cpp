@@ -248,9 +248,7 @@ bool AxialConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, IPa
 
 	// Read section dependent parameters (transport)
 	_dir.clear();
-	const std::vector<double> fwdFlow = paramProvider.getDoubleArray("FORWARD_FLOW");
-	for (std::size_t i = 0; i < fwdFlow.size(); ++i)
-		_dir.push_back(fwdFlow[i] ? 1.0 : -1.0);
+	_dir = readFlowDirection(paramProvider, unitOpIdx);
 
 	readScalarParameterOrArray(_colDispersion, paramProvider, "COL_DISPERSION", 1);
 	checkColDispersion(_colDispersion);
@@ -336,13 +334,23 @@ bool AxialConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, IPa
  * @param [in] secIdx Index of the new section that is about to be integrated
  * @return @c true if flow direction has changed, otherwise @c false
  */
+/**
+ * @brief Checks the parameters that are given per section against the number of sections
+ * @param [in] nSections Number of sections
+ * @param [in] unitOpIdx Index of the owning unit operation
+ */
+void AxialConvectionDispersionOperatorBaseFV::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
+{
+	validateFlowDirectionSections(_dir, 1u, nSections, unitOpIdx);
+}
+
 bool AxialConvectionDispersionOperatorBaseFV::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx)
 {
 	// setFlowRates() was called before, applying the flow direction _curDir of the previous section.
 	// Correct the sign if the new section flows the other way, and remember the new direction so that
 	// the setFlowRates() calls of this section (dynamic flow rates) sign the velocity correctly.
-	const double curDir = getSectionDependentScalar(_dir, secIdx);
-	const bool changedDirection = secIdx > 0 ? (getSectionDependentScalar(_dir, secIdx - 1) * curDir < 0) : false;
+	const double curDir = sectionFlowDirection(_dir, secIdx);
+	const bool changedDirection = secIdx > 0 ? (sectionFlowDirection(_dir, secIdx - 1) * curDir < 0) : false;
 	if (_curDir * curDir < 0.0)
 		_curVelCoeff *= -1.0;
 
@@ -1058,14 +1066,13 @@ bool RadialConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, IP
 {
 	// Read section dependent parameters (transport)
 	_dir.clear();
-	const std::vector<double> fwdFlow = paramProvider.getDoubleArray("FORWARD_FLOW");
 	// In contrast to the axial and frustum operators, whose transport coordinate runs
 	// along the flow path, the transport coordinate of the radial operator is the radius
-	// itself and increases with the cell index. The default (forward) flow direction runs
-	// from the larger to the smaller radius, i.e. from the last cell towards the first
-	// one, which is represented internally by a negative velocity coefficient.
-	for (std::size_t i = 0; i < fwdFlow.size(); ++i)
-		_dir.push_back(fwdFlow[i] ? -1.0 : 1.0);
+	// itself and increases with the cell index. The default flow direction runs from the
+	// larger to the smaller radius, i.e. from the last cell towards the first one, which
+	// is represented internally by a negative velocity coefficient.
+	for (const double dir : readFlowDirection(paramProvider, unitOpIdx))
+		_dir.push_back(-dir);
 
 	readScalarParameterOrArray(_colDispersion, paramProvider, "COL_DISPERSION", 1);
 	checkColDispersion(_colDispersion);
@@ -1153,13 +1160,23 @@ bool RadialConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, IP
  * @param [in] secIdx Index of the new section that is about to be integrated
  * @return @c true if flow direction has changed, otherwise @c false
  */
+/**
+ * @brief Checks the parameters that are given per section against the number of sections
+ * @param [in] nSections Number of sections
+ * @param [in] unitOpIdx Index of the owning unit operation
+ */
+void RadialConvectionDispersionOperatorBaseFV::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
+{
+	validateFlowDirectionSections(_dir, 1u, nSections, unitOpIdx);
+}
+
 bool RadialConvectionDispersionOperatorBaseFV::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx)
 {
 	// setFlowRates() was called before, applying the flow direction _curDir of the previous section.
 	// Correct the sign if the new section flows the other way, and remember the new direction so that
 	// the setFlowRates() calls of this section (dynamic flow rates) sign the velocity correctly.
-	const double curDir = getSectionDependentScalar(_dir, secIdx);
-	const bool changedDirection = secIdx > 0 ? (getSectionDependentScalar(_dir, secIdx - 1) * curDir < 0) : false;
+	const double curDir = sectionFlowDirection(_dir, secIdx);
+	const bool changedDirection = secIdx > 0 ? (sectionFlowDirection(_dir, secIdx - 1) * curDir < 0) : false;
 	if (_curDir * curDir < 0.0)
 		_curVelCoeff *= -1.0;
 
@@ -1894,9 +1911,7 @@ bool FrustumConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, I
 
 	// Read section dependent parameters (transport)
 	_dir.clear();
-	const std::vector<double> fwdFlow = paramProvider.getDoubleArray("FORWARD_FLOW");
-	for (std::size_t i = 0; i < fwdFlow.size(); ++i)
-		_dir.push_back(fwdFlow[i] ? 1.0 : -1.0);
+	_dir = readFlowDirection(paramProvider, unitOpIdx);
 
 	readScalarParameterOrArray(_colDispersion, paramProvider, "COL_DISPERSION", 1);
 	checkColDispersion(_colDispersion);
@@ -1981,13 +1996,23 @@ bool FrustumConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, I
  * @param [in] secIdx Index of the new section that is about to be integrated
  * @return @c true if flow direction has changed, otherwise @c false
  */
+/**
+ * @brief Checks the parameters that are given per section against the number of sections
+ * @param [in] nSections Number of sections
+ * @param [in] unitOpIdx Index of the owning unit operation
+ */
+void FrustumConvectionDispersionOperatorBaseFV::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
+{
+	validateFlowDirectionSections(_dir, 1u, nSections, unitOpIdx);
+}
+
 bool FrustumConvectionDispersionOperatorBaseFV::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx)
 {
 	// setFlowRates() was called before, applying the flow direction _curDir of the previous section.
 	// Correct the sign if the new section flows the other way, and remember the new direction so that
 	// the setFlowRates() calls of this section (dynamic flow rates) sign the velocity correctly.
-	const double curDir = getSectionDependentScalar(_dir, secIdx);
-	const bool changedDirection = secIdx > 0 ? (getSectionDependentScalar(_dir, secIdx - 1) * curDir < 0) : false;
+	const double curDir = sectionFlowDirection(_dir, secIdx);
+	const bool changedDirection = secIdx > 0 ? (sectionFlowDirection(_dir, secIdx - 1) * curDir < 0) : false;
 	if (_curDir * curDir < 0.0)
 		_curVelCoeff *= -1.0;
 

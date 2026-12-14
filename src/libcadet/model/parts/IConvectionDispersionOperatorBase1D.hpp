@@ -77,6 +77,17 @@
 			virtual bool configure(UnitOpIdx unitOpIdx, IParameterProvider& paramProvider, std::unordered_map<ParameterId, active*>& parameters) = 0;
 
 			/**
+			* @brief Checks the parameters that are given per section against the number of sections
+			* @details Which sections a simulation stops at is not known before it runs, and a
+			*          section that is not stopped at never looks its parameters up. An array that
+			*          covers only some of the sections is therefore caught here, where the number
+			*          of sections is known, rather than wherever the lookup happens to fall.
+			* @param [in] nSections Number of sections
+			* @param [in] unitOpIdx Index of the owning unit operation
+			*/
+			virtual void checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const = 0;
+
+			/**
 			* @brief Notifies the operator of a discontinuous section transition
 			* @param [in] t Current time
 			* @param [in] secIdx New section index
