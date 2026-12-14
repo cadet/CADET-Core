@@ -72,7 +72,7 @@
         "FORWARD_FLOW": 1,
         "COL_RADIUS": 55.0,
         "CROSS_SECTION_AREA": 19006.63555421825,
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
+        "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CONICAL_FRUSTUM",
         "discretization": {
           "NELEM": 8,

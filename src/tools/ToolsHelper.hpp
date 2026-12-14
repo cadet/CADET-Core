@@ -64,6 +64,11 @@ inline void addUnitTypeToCmdLine(TCLAP::CmdLine& cmd, std::string& unitType)
 	cmd >> (new TCLAP::ValueArg<std::string>("u", "unit", "Unit operation (default: GRM)", false, "GRM", "Unit"))->storeIn(&unitType);
 }
 
+inline bool isTwoDimensionalUnitType(const std::string& unitType)
+{
+	return (unitType == "GRM2D") || (unitType == "grm2d");
+}
+
 inline void parseUnitType(std::string& unitType)
 {
 	if ((unitType == "GRM") || (unitType == "grm"))
@@ -72,16 +77,12 @@ inline void parseUnitType(std::string& unitType)
 		unitType = "LUMPED_RATE_MODEL_WITH_PORES";
 	else if ((unitType == "LRM") || (unitType == "lrm"))
 		unitType = "LUMPED_RATE_MODEL_WITHOUT_PORES";
-	else if ((unitType == "GRM2D") || (unitType == "grm2d"))
-		unitType = "GENERAL_RATE_MODEL_2D";
-}
-
-inline void parseUnitType(std::string& unitType, bool radialFlow)
-{
-	parseUnitType(unitType);
-	
-	if (radialFlow)
-		unitType = "RADIAL_" + unitType;
+	else if ((unitType == "CSTR") || (unitType == "cstr"))
+		unitType = "STIRRED_TANK";
+	else if (isTwoDimensionalUnitType(unitType))
+		// The model names are shorthands for a one dimensional column, so a two dimensional bulk
+		// is written as the generic column plus SPATIAL_RESOLUTION_BULK
+		unitType = "COLUMN";
 }
 
 inline void addSensitivitiyParserToCmdLine(TCLAP::CmdLine& cmd, std::vector<std::string>& sensitivities)

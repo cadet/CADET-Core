@@ -1,7 +1,7 @@
 (axial-flow-column-2d-config)=
 # Axial Flow Column 2D
 
-## Group /input/model/unit_XXX - UNIT_TYPE - COLUMN_MODEL_2D
+## Group /input/model/unit_XXX - UNIT_TYPE - COLUMN
 
 `UNIT_TYPE`
 
@@ -164,7 +164,7 @@
 
   * - **Type:** int
     - **Range:** $\{0, \dots, 3 \}$
-    - **Length:** 1
+    - **Length:** 1, $\texttt{RAD_NELEM}$, or $\texttt{RAD_NELEM} \cdot \texttt{NSEC}$ (section-major)
   ```
 
 `COL_DISPERSION_AXIAL`
@@ -279,7 +279,7 @@ Each reaction is specified in another subgroup `liquid_reaction_YYY`, see {ref}`
 
 Each particle type is specified in another subgroup `particle_type_XXX`, see {ref}`particle-model-config`.
 
-## Group /input/model/unit_XXX/discretization - UNIT_TYPE - COLUMN_MODEL_2D
+## Group /input/model/unit_XXX/discretization - UNIT_TYPE - COLUMN
 
 `USE_ANALYTIC_JACOBIAN`
 

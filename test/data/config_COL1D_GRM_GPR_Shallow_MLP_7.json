@@ -70,7 +70,7 @@
         ],
         "NCOMP": 1,
         "NPARTYPE": 1,
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
+        "UNIT_TYPE": "COLUMN",
         "discretization": {
           "GS_TYPE": 1,
           "MAX_KRYLOV": 0,

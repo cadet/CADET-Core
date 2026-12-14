@@ -360,8 +360,13 @@ namespace column
 
 		if (pp.getString("UNIT_TYPE") != "OUTLET")
 		{
-			// new interface for generalized 1D unit but reference file is with old unit
-			if (setupJson["model"]["unit_" + unitID]["UNIT_TYPE"] == "COLUMN_MODEL_1D" && pp.getString("UNIT_TYPE") != "COLUMN_MODEL_1D")
+			// new interface for generalized 1D unit but reference file is with old unit.
+			// A two dimensional bulk is a COLUMN as well, so the resolution decides, not the name.
+			const nlohmann::json& setupUnitJson = setupJson["model"]["unit_" + unitID];
+			const bool setupIsOneDimensionalColumn = (setupUnitJson["UNIT_TYPE"] == "COLUMN")
+				&& ((setupUnitJson.find("SPATIAL_RESOLUTION_BULK") == setupUnitJson.end()) || (setupUnitJson["SPATIAL_RESOLUTION_BULK"] == "1D"));
+
+			if (setupIsOneDimensionalColumn && pp.getString("UNIT_TYPE") != "COLUMN")
 			{
 				// The number of particle types is the one the setup prescribes, not the one of the
 				// reference file. Writing a particle group back creates it, so a column without
@@ -415,7 +420,11 @@ namespace column
 			}
 			else
 			{
-				if (pp.getString("UNIT_TYPE") != "CSTR") // check for units that dont have a spatial discretization
+				// Check for units that dont have a spatial discretization. The reference files
+				// predate the interface update, so the stirred tank is recognized under the name
+				// it carried then as well.
+				const std::string refUnitType = pp.getString("UNIT_TYPE");
+				if ((refUnitType != "STIRRED_TANK") && (refUnitType != "CSTR"))
 				{
 					pp.pushScope("discretization");
 					nlohmann::json discretization = setupJson["model"]["unit_" + unitID]["discretization"];

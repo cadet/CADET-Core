@@ -61,8 +61,8 @@ namespace
 	}
 }
 
-StirredTankModel::StirredTankModel(UnitOpIdx unitOpIdx) : UnitOperationBase(unitOpIdx),
-	_linearSolver(nullptr), _initLiquidVolume(0.0), _constSolidVolume(0.0), _constantVolume(false),
+StirredTankModel::StirredTankModel(UnitOpIdx unitOpIdx, bool requireConstantVolume) : UnitOperationBase(unitOpIdx),
+	_linearSolver(nullptr), _initLiquidVolume(0.0), _constSolidVolume(0.0), _constantVolume(false), _requireConstantVolume(requireConstantVolume),
 	_flowRateIn(0.0), _flowRateOut(0.0), _curFlowRateFilter(0.0),
 	_analyticJac(true), _jacobianAdDirs(0), _factorizeJacobian(false), _tempState(nullptr)
 {
@@ -320,6 +320,11 @@ bool StirredTankModel::configure(IParameterProvider& paramProvider)
 	_flowRateFilter.clear();
 	if (paramProvider.exists("FLOWRATE_FILTER"))
 	{
+		// Liquid drawn without components is what a vessel does, not a column: a column of zero
+		// spatial resolution is still a column, and all of what flows into it flows out again
+		if (_requireConstantVolume)
+			throw InvalidParameterException("Field FLOWRATE_FILTER is not available for a column with SPATIAL_RESOLUTION_BULK = 0D; use UNIT_TYPE = STIRRED_TANK");
+
 		readScalarParameterOrArray(_flowRateFilter, paramProvider, "FLOWRATE_FILTER", 1);
 
 		for (std::size_t i = 0; i < _flowRateFilter.size(); ++i)
@@ -351,6 +356,12 @@ bool StirredTankModel::configure(IParameterProvider& paramProvider)
 
 	if (hasVariableVolume && hasConstantVolume)
 		throw InvalidParameterException("Fields LIQUID_VOLUME and " + std::string(porosityField) + " must not be combined with INIT_LIQUID_VOLUME or CONST_SOLID_VOLUME");
+
+	// A column of zero spatial resolution is a well mixed vessel whose volume the column geometry
+	// fixes, so it cannot let the volume follow the net flow rate. UNIT_TYPE = STIRRED_TANK is the
+	// unit operation that offers the variable volume vessel.
+	if (_requireConstantVolume && hasVariableVolume)
+		throw InvalidParameterException("Fields INIT_LIQUID_VOLUME and CONST_SOLID_VOLUME are not available for a column with SPATIAL_RESOLUTION_BULK = 0D, which holds a constant volume; use LIQUID_VOLUME and " + std::string(porosityField) + ", or UNIT_TYPE = STIRRED_TANK");
 
 	if (!hasVariableVolume && !hasConstantVolume)
 		throw InvalidParameterException("Field INIT_LIQUID_VOLUME or LIQUID_VOLUME required");

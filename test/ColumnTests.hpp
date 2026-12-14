@@ -177,7 +177,7 @@ namespace column
 			if (nAxCells_) jpp.set("NCOL", nAxCells_);
 
 			if (nRadCells_) {
-				if (unitType == "MULTI_CHANNEL_TRANSPORT") {
+				if (unitType == "MULTICHANNEL") {
 					manager.exitDiscretization();
 					jpp.set("NCHANNEL", nRadCells_);
 					manager.enterDiscretization();

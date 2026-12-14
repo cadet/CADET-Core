@@ -71,7 +71,7 @@
         "BED_LENGTH": 0.09,
         "COL_RADIUS_SMALL_END": 30.0,
         "COL_RADIUS_LARGE_END": 79.78845608028653,
-        "UNIT_TYPE": "FRUSTUM_COLUMN_MODEL_1D",
+        "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CONICAL_FRUSTUM",
         "FORWARD_FLOW": 1,
         "discretization": {

@@ -108,7 +108,7 @@
             },
             "particle_type_000": {
                 "HAS_FILM_DIFFUSION": 1,
-                "HAS_PORE_DIFFUSION": 0,
+                "HAS_PORE_DIFFUSION": 1,
                 "HAS_SURFACE_DIFFUSION": 0,
                 "FILM_DIFFUSION": 0.0001,
                 "PAR_POROSITY": 0.5,

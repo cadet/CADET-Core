@@ -21,7 +21,7 @@
             }
         },
         "unit_001": {
-            "UNIT_TYPE": "COLUMN_MODEL_1D",
+            "UNIT_TYPE": "COLUMN",
             "GEOMETRY": "USER_DEFINED",
             "BED_LENGTH": 0.014,
             "FORWARD_FLOW": 1,

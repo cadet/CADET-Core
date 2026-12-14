@@ -680,3 +680,22 @@ TEST_CASE("CSTR rejects section continuity with too few entries", "[CSTR],[Simul
 	cadet::Driver drv;
 	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("SECTION_CONTINUITY has 1 entries, but there are 2 section transitions"));
 }
+
+TEST_CASE("Column_0D rejects a filter flow rate", "[CSTR],[Column_1D],[Simulation],[CI]")
+{
+	// Liquid drawn without components is what a vessel does, not a column: all of what flows into
+	// a column flows out of it again, whatever its spatial resolution
+	cadet::JsonParameterProvider jpp = createConstantVolumeTestCase();
+	setConstantVolume(jpp, 1.0, 2.0);
+
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	jpp.set("UNIT_TYPE", std::string("COLUMN"));
+	jpp.set("SPATIAL_RESOLUTION_BULK", std::string("0D"));
+	jpp.set("FLOWRATE_FILTER", std::vector<double>{ 0.0 });
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("FLOWRATE_FILTER is not available for a column"));
+}

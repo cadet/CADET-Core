@@ -91,7 +91,7 @@ class StirredTankModel : public UnitOperationBase
 {
 public:
 
-	StirredTankModel(UnitOpIdx unitOpIdx);
+	StirredTankModel(UnitOpIdx unitOpIdx, bool requireConstantVolume = false);
 	virtual ~StirredTankModel() CADET_NOEXCEPT;
 
 	virtual unsigned int numDofs() const CADET_NOEXCEPT;
@@ -321,6 +321,7 @@ protected:
 	active _initLiquidVolume; //!< Initial volume of the bulk liquid \f$ V^\ell \f$, which is a state of the model
 	active _constSolidVolume; //!< Constant volume of the particles \f$ V^p \f$, including their pore liquid
 	bool _constantVolume; //!< Determines whether the liquid volume was prescribed instead of its initial value
+	bool _requireConstantVolume; //!< Whether the variable volume parameterization is rejected, which a column of zero spatial resolution does, see selectColumnUnitOperation()
 	bulkFilmTransfer _bulkFilmTransfer; //!< Bulk side operator of the film transfer term, see filmTransferOperator()
 	std::vector<active> _parTypeVolFrac; //!< Volume fraction of each particle type
 

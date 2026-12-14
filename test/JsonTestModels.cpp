@@ -57,18 +57,30 @@ bool isTwoDimensionalBulk(const std::string& uoType)
 // GEOMETRY and the particle group, so most of them map onto the generic column.
 std::string columnUnitType(const std::string& uoType)
 {
-	std::string type = uoType;
-	if (type.size() >= 4 && type.compare(type.size() - 4, 4, "_GRM") == 0)
-		type = type.substr(0, type.size() - 4);
-	else if (type.size() >= 5 && type.compare(type.size() - 5, 5, "_LRMP") == 0)
-		type = type.substr(0, type.size() - 5);
+	if (uoType == "MULTI_CHANNEL_TRANSPORT")
+		return "MULTICHANNEL";
 
+	// The model names are shorthands for a one dimensional column, so a two dimensional bulk is
+	// always the generic column
+	if ((uoType.find("COLUMN_MODEL_") != std::string::npos) || isTwoDimensionalBulk(uoType))
+		return "COLUMN";
+
+	std::string type = uoType;
 	if (type.compare(0, 7, "RADIAL_") == 0)
 		type = type.substr(7);
 	else if (type.compare(0, 8, "FRUSTUM_") == 0)
 		type = type.substr(8);
 
 	return type;
+}
+
+// Writes the unit type and, for a two dimensional bulk, the spatial resolution that goes with it
+void setColumnUnitType(json& config, const std::string& uoType)
+{
+	config["UNIT_TYPE"] = columnUnitType(uoType);
+
+	if (isTwoDimensionalBulk(uoType))
+		config["SPATIAL_RESOLUTION_BULK"] = "2D";
 }
 
 json createColumnWithSMAJson(const std::string& uoType, const std::string& spatialMethod)
@@ -80,7 +92,7 @@ json createColumnWithSMAJson(const std::string& uoType, const std::string& spati
 	json config;
 	json particle;
 
-	config["UNIT_TYPE"] = columnUnitType(uoType);
+	setColumnUnitType(config, uoType);
 	config["NCOMP"] = 4;
 	config["NPARTYPE"] = 1;
 	if (uoType.find("_2D") != std::string::npos || uoType.find("2D_") != std::string::npos)
@@ -303,7 +315,7 @@ json createColumn2ParType1GeneralRate1HomoParticleBothWithTwoCompLinearJson(cons
 	getSpatialMethods(spatialMethod, bulkMethod, parMethod);
 
 	json config;
-	config["UNIT_TYPE"] = columnUnitType(uoType);
+	setColumnUnitType(config, uoType);
 	config["NCOMP"] = 2;
 	config["NPARTYPE"] = 2;
 	config["PAR_TYPE_VOLFRAC"] = { 0.6, 0.4 };
@@ -455,7 +467,7 @@ json createColumnWithTwoCompLinearJson(const std::string& uoType, const std::str
 
 	json config;
 	json particle;
-	config["UNIT_TYPE"] = columnUnitType(uoType);
+	setColumnUnitType(config, uoType);
 	config["NCOMP"] = 2;
 	config["NPARTYPE"] = 1;
 	if (uoType.find("_2D") != std::string::npos || uoType.find("2D_") != std::string::npos)
@@ -876,7 +888,7 @@ cadet::JsonParameterProvider createPulseInjectionColumn(const std::string& uoTyp
 		{
 			json grm;
 			json particle;
-			grm["UNIT_TYPE"] = columnUnitType(uoType);
+			setColumnUnitType(grm, uoType);
 			grm["NCOMP"] = 1;
 			grm["NPARTYPE"] = 1;
 			if (uoType.find("_2D") != std::string::npos || uoType.find("2D_") != std::string::npos)
@@ -1201,7 +1213,7 @@ json createLinearBenchmarkColumnJson(bool dynamicBinding, bool nonBinding, const
 
 	json grm;
 	json particle;
-	grm["UNIT_TYPE"] = columnUnitType(uoType);
+	setColumnUnitType(grm, uoType);
 	grm["NCOMP"] = 1;
 	grm["NPARTYPE"] = 1;
 	if (uoType.find("_2D") != std::string::npos || uoType.find("2D_") != std::string::npos)
@@ -1561,7 +1573,7 @@ cadet::JsonParameterProvider createLinearBenchmark(bool dynamicBinding, bool non
 json createCSTRJson(unsigned int nComp)
 {
 	json config;
-	config["UNIT_TYPE"] = std::string("CSTR");
+	config["UNIT_TYPE"] = std::string("STIRRED_TANK");
 	config["NCOMP"] = static_cast<int>(nComp);
 	config["INIT_LIQUID_VOLUME"] = 1.0;
 	config["INIT_C"] = std::vector<double>(nComp, 0.0);
@@ -1756,7 +1768,7 @@ cadet::JsonParameterProvider createCSTRBenchmark(unsigned int nSec, double endTi
 json createFiniteBathJson(const std::string& particleType, const std::string& parMethod, bool binding)
 {
 	json config;
-	config["UNIT_TYPE"] = std::string("CSTR");
+	config["UNIT_TYPE"] = std::string("STIRRED_TANK");
 	config["NCOMP"] = 2;
 	config["NPARTYPE"] = 1;
 

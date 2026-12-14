@@ -42,7 +42,7 @@ namespace
 	json createMCTModelJson(const std::vector<double>& crossSectionAreas, const std::vector<double>& velocity, const std::vector<double>& exchangeMatrix, const double colDisp = 5.75e-8, const double colLength = 200, const int nCol = 16)
 	{
 		json config;
-		config["UNIT_TYPE"] = "MULTI_CHANNEL_TRANSPORT";
+		config["UNIT_TYPE"] = "MULTICHANNEL";
 		config["NCOMP"] = 1;
 		config["COL_DISPERSION"] = colDisp;
 		config["EXCHANGE_MATRIX"] = exchangeMatrix;

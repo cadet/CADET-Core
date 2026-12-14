@@ -62,7 +62,7 @@
         "COL_DISPERSION": [
           1e-06
         ],
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
+        "UNIT_TYPE": "COLUMN",
         "FORWARD_FLOW": 1,
         "COL_POROSITY": 1.0,
         "GEOMETRY": "CYLINDER_ANNULUS",

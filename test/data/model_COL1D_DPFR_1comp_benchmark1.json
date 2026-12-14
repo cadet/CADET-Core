@@ -57,7 +57,7 @@
       "COL_DISPERSION": [
         0.0001
       ],
-      "UNIT_TYPE": "COLUMN_MODEL_1D",
+      "UNIT_TYPE": "COLUMN",
       "GEOMETRY": "CYLINDER",
       "CROSS_SECTION_AREA": 0.003,
       "BED_LENGTH": 1.0,

@@ -21,7 +21,7 @@
             ],
             "INIT_LIQUID_VOLUME": 1000,
             "NCOMP": 2,
-          "UNIT_TYPE": "CSTR",
+          "UNIT_TYPE": "STIRRED_TANK",
             "NREAC_LIQUID": 1,
           "liquid_reaction_000": {
             "TYPE": "MICHAELIS_MENTEN",
