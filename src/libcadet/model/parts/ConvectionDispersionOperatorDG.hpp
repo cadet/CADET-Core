@@ -1002,22 +1002,22 @@ namespace parts
 
 		GeometryType geometryTypeFromString(const std::string& str)
 		{
-			if (str == "AXIAL_FLOW_CYLINDER")
+			if (str == "CYLINDER")
 				return GeometryType::AxialFlowCylinder;
 
-			if (str == "RADIAL_FLOW_CYLINDER_SHELL")
+			if (str == "CYLINDER_ANNULUS")
 				return GeometryType::RadialFlowCylinderShell;
 
-			if (str == "RADIAL_FLOW_CYLINDER_SHELL_WEDGE")
+			if (str == "CYLINDER_ANNULUS_WEDGE")
 				return GeometryType::RadialFlowCylinderShell;
 
-			if (str == "AXIAL_FLOW_FRUSTUM")
+			if (str == "CONICAL_FRUSTUM")
 				return GeometryType::AxialFlowFrustum;
 
-			if (str == "SMOOTHLY_VARYING")
+			if (str == "USER_DEFINED")
 				return GeometryType::SmoothlyVaryingCrossSection;
 
-			throw std::invalid_argument("Unknown GeometryType: " + str + " (valid options are: AXIAL_FLOW_CYLINDER, RADIAL_FLOW_CYLINDER_SHELL, RADIAL_FLOW_CYLINDER_SHELL_WEDGE, AXIAL_FLOW_FRUSTUM, SMOOTHLY_VARYING)");
+			throw std::invalid_argument("Unknown GeometryType: " + str + " (valid options are: CYLINDER, CYLINDER_ANNULUS, CYLINDER_ANNULUS_WEDGE, CONICAL_FRUSTUM, USER_DEFINED)");
 		}
 
 		GeometryType _geometryType;				//!< column geometry type
@@ -1109,7 +1109,7 @@ namespace parts
 		 * @brief Assembles the operators from the nodal values of the weight alone
 		 * @details General fallback that only needs the flow through area at the nodes and
 		 *          evaluates the weighted mass matrices by Gauss quadrature. Used for the
-		 *          SMOOTHLY_VARYING geometry, where the area has no closed form, and for every
+		 *          USER_DEFINED geometry, where the area has no closed form, and for every
 		 *          geometry combined with an axially varying bulk porosity, where the product
 		 *          eps_c(x) A(x) is not the closed-form polynomial the analytic routines assume.
 		 */

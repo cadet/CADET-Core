@@ -71,10 +71,9 @@
         ],
         "NCOMP": 1,
         "NPARTYPE": 0,
-        "TOTAL_POROSITY": 0.37,
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
-        "GEOMETRY": "AXIAL_FLOW_FRUSTUM",
-        "FORWARD_FLOW": 1,
+        "UNIT_TYPE": "COLUMN",
+        "GEOMETRY": "CONICAL_FRUSTUM",
+        "FLOW_DIRECTION": 1,
         "discretization": {
           "GRID_FACES": [
             1.3473580395936362e-16,

@@ -713,17 +713,17 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configureModelDiscr
 		_colHeight = _bedLength;
 
 		if (!(crossSection > 0.0 && static_cast<double>(_bedLength) > 0.0))
-			throw InvalidParameterException("Geometry parameters for AXIAL_FLOW_CYLINDER must satisfy CROSS_SECTION_AREA > 0.0, BED_LENGTH > 0.0");
+			throw InvalidParameterException("Geometry parameters for CYLINDER must satisfy CROSS_SECTION_AREA > 0.0, BED_LENGTH > 0.0");
 
 		break;
 	}
 	case GeometryType::RadialFlowCylinderShell:
 	{
-		if (paramProvider.getString("GEOMETRY") == "RADIAL_FLOW_CYLINDER_SHELL_WEDGE")
+		if (paramProvider.getString("GEOMETRY") == "CYLINDER_ANNULUS_WEDGE")
 		{
-			_flowFraction = paramProvider.getDouble("CIRCLE_FRACTION");
+			_flowFraction = paramProvider.getDouble("WEDGE_FRACTION");
 			if (!(_flowFraction > 0.0) || (_flowFraction > 1.0))
-				throw InvalidParameterException("Field CIRCLE_FRACTION has to be in (0.0, 1.0], but is " + std::to_string(_flowFraction));
+				throw InvalidParameterException("Field WEDGE_FRACTION has to be in (0.0, 1.0], but is " + std::to_string(_flowFraction));
 		}
 
 		const double areaOuter = paramProvider.getDouble("CROSS_SECTION_AREA_OUTER");
@@ -743,7 +743,7 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configureModelDiscr
 		}
 
 		if (!(static_cast<double>(_radiusXStart) > 0.0 && static_cast<double>(_radiusXEnd) >= static_cast<double>(_radiusXStart) && static_cast<double>(_colHeight) > 0.0))
-			throw InvalidParameterException("Geometry parameters for RADIAL_FLOW_CYLINDER_SHELL must satisfy CROSS_SECTION_AREA_OUTER > 0.0, CYLINDER_HEIGHT > 0.0, 0 < BED_LENGTH < outer radius, i.e. a positive inner radius");
+			throw InvalidParameterException("Geometry parameters for CYLINDER_ANNULUS must satisfy CROSS_SECTION_AREA_OUTER > 0.0, CYLINDER_HEIGHT > 0.0, 0 < BED_LENGTH < outer radius, i.e. a positive inner radius");
 
 		break;
 	}
@@ -761,7 +761,7 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configureModelDiscr
 		if (!(static_cast<double>(_radiusXStart) > 0.0 &&
 			static_cast<double>(_radiusXStart) >= static_cast<double>(_radiusXEnd) &&
 			static_cast<double>(_bedLength) > 0.0))
-			throw InvalidParameterException("Geometry parameters for AXIAL_FLOW_FRUSTUM must satisfy 0 < CROSS_SECTION_AREA_SMALL_END <= CROSS_SECTION_AREA_LARGE_END, BED_LENGTH > 0.0");
+			throw InvalidParameterException("Geometry parameters for CONICAL_FRUSTUM must satisfy 0 < CROSS_SECTION_AREA_SMALL_END <= CROSS_SECTION_AREA_LARGE_END, BED_LENGTH > 0.0");
 
 		break;
 	}
@@ -771,7 +771,7 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configureModelDiscr
 		_colHeight = _bedLength;
 
 		if (!(static_cast<double>(_bedLength) > 0.0))
-			throw InvalidParameterException("Geometry parameters for SMOOTHLY_VARYING must satisfy BED_LENGTH > 0.0");
+			throw InvalidParameterException("Geometry parameters for USER_DEFINED must satisfy BED_LENGTH > 0.0");
 
 		_userCrossSectionArea = paramProvider.getDoubleArray("CROSS_SECTIONAL_AREA_AT_NODES");
 
@@ -807,7 +807,7 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configureModelDiscr
 		break;
 	}
 	default:
-		throw InvalidParameterException("Unsupported geometry type " + paramProvider.getString("COL_GEOMETRY"));
+		throw InvalidParameterException("Unsupported geometry type " + paramProvider.getString("GEOMETRY"));
 		break;
 	}
 

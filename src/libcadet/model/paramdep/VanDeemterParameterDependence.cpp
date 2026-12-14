@@ -35,7 +35,7 @@ namespace model
  *   a genuine A + B/v + C*v flow-rate dependence (as opposed to the single
  *   monomial v^k achievable with POWER_LAW) to be used with
  *   COL_DISPERSION_DEP for velocity-varying bulk transport models
- *   (e.g. GEOMETRY=AXIAL_FLOW_FRUSTUM/RADIAL_FLOW_CYLINDER_SHELL).
+ *   (e.g. GEOMETRY=CONICAL_FRUSTUM/CYLINDER_ANNULUS).
  *   A, B, and C are (meta-)parameters.
  */
 class VanDeemterParameterParameterDependence : public ParameterParameterDependenceBase

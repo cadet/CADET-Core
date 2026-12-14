@@ -211,8 +211,10 @@
       }
     },
     "unit_001": {
-      "UNIT_TYPE": "COLUMN_MODEL_2D",
-      "VELOCITY": 0.000575,
+      "UNIT_TYPE": "COLUMN",
+      "SPATIAL_RESOLUTION_BULK": "2D",
+      "GEOMETRY": "CYLINDER",
+      "FLOW_DIRECTION": 1,
       "COL_DISPERSION_AXIAL": 5.75e-08,
       "COL_DISPERSION_RADIAL": 0.0,
       "BED_LENGTH": 0.014,

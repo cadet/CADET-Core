@@ -63,7 +63,7 @@
         "BED_LENGTH": 0.1,
         "COL_POROSITY": 0.25,
         "CROSS_SECTION_AREA": 9.503317777109126e-05,
-        "GEOMETRY": "AXIAL_FLOW_CYLINDER",
+        "GEOMETRY": "CYLINDER",
         "FORWARD_FLOW": 1,
         "INIT_C": [
           0.0

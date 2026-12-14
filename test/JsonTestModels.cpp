@@ -46,7 +46,15 @@ void getSpatialMethods(const std::string& spatialMethod, std::string& bulkMethod
 		throw std::invalid_argument("Invalid spatial method length: " + spatialMethod);
 }
 
-// Derives the UNIT_TYPE string from a test uoType tag such as
+// Whether a test uoType tag such as COLUMN_MODEL_2D_GRM asks for a two dimensional bulk
+bool isTwoDimensionalBulk(const std::string& uoType)
+{
+	return (uoType.find("_2D") != std::string::npos) || (uoType.find("2D_") != std::string::npos);
+}
+
+// Derives the UNIT_TYPE string from a test uoType tag such as RADIAL_COLUMN_MODEL_1D_GRM.
+// The tags carry the geometry and the particle model, which the interface states through
+// GEOMETRY and the particle group, so most of them map onto the generic column.
 std::string columnUnitType(const std::string& uoType)
 {
 	std::string type = uoType;
@@ -99,21 +107,20 @@ json createColumnWithSMAJson(const std::string& uoType, const std::string& spati
 	if (uoType.substr(0, 6) == "RADIAL")
 	{
 		const double height = inletA / 2.0 / pi / 0.024; // assuming an outer radius of 0.024m, we get H = A / 2 / pi / r ~ 0.00208333
-		config["GEOMETRY"] = "RADIAL_FLOW_CYLINDER_SHELL";
+		config["GEOMETRY"] = "CYLINDER_ANNULUS";
 		config["CYLINDER_HEIGHT"] = height;
 		config["CROSS_SECTION_AREA_OUTER"] = inletA;
 		config["CROSS_SECTION_AREA_INNER"] = height * 2.0 * pi * (0.024 - 0.014); // optional and only used to double-check the geometry
 	}
 	else if (uoType.substr(0, 7) == "FRUSTUM")
 	{
-		config["GEOMETRY"] = "AXIAL_FLOW_FRUSTUM";
+		config["GEOMETRY"] = "CONICAL_FRUSTUM";
 		config["CROSS_SECTION_AREA_LARGE_END"] = inletA;
 		config["CROSS_SECTION_AREA_SMALL_END"] = inletA * 0.75;
 	}
 	else
 	{
-		config["GEOMETRY"] = "AXIAL_FLOW_CYLINDER";
-		config["COL_RADIUS"] = 0.01;
+		config["GEOMETRY"] = "CYLINDER";
 		config["CROSS_SECTION_AREA"] = inletA;
 	}
 	config["BED_LENGTH"] = 0.014;
@@ -315,7 +322,7 @@ json createColumn2ParType1GeneralRate1HomoParticleBothWithTwoCompLinearJson(cons
 	const double pi = 3.14159265358979323846;
 	if (uoType.substr(0, 6) == "RADIAL")
 	{
-		config["GEOMETRY"] = "RADIAL_FLOW_CYLINDER_SHELL";
+		config["GEOMETRY"] = "CYLINDER_ANNULUS";
 		const double flowRate = 5.75e-4 * (pi * 0.01 * 0.01) * 0.37;
 		// A = 2.0 * pi * H * r_outer = flowRate / (v*eps) -> H = flowRate / (v*eps) / (2 pi r_outer)
 		const double radCylinderHeight = flowRate / (5.75e-4 * 0.37) / (2.0 * pi * 0.024);
@@ -325,14 +332,13 @@ json createColumn2ParType1GeneralRate1HomoParticleBothWithTwoCompLinearJson(cons
 	}
 	else if (uoType.substr(0, 7) == "FRUSTUM")
 	{
-		config["GEOMETRY"] = "AXIAL_FLOW_FRUSTUM";
+		config["GEOMETRY"] = "CONICAL_FRUSTUM";
 		config["CROSS_SECTION_AREA_LARGE_END"] = pi * 0.01 * 0.01;
 		config["CROSS_SECTION_AREA_SMALL_END"] = pi * 0.005 * 0.005;
 	}
 	else
 	{
-		config["GEOMETRY"] = "AXIAL_FLOW_CYLINDER";
-		config["COL_RADIUS"] = 0.01;
+		config["GEOMETRY"] = "CYLINDER";
 		config["CROSS_SECTION_AREA"] = pi * 0.01 * 0.01;
 	}
 	config["BED_LENGTH"] = 0.014;
@@ -470,7 +476,7 @@ json createColumnWithTwoCompLinearJson(const std::string& uoType, const std::str
 	const double pi = 3.14159265358979323846;
 	if (uoType.substr(0, 6) == "RADIAL")
 	{
-		config["GEOMETRY"] = "RADIAL_FLOW_CYLINDER_SHELL";
+		config["GEOMETRY"] = "CYLINDER_ANNULUS";
 		const double flowRate = 5.75e-4 * (pi * 0.01 * 0.01) * 0.37;
 		// A = 2.0 * pi * H * r_outer = flowRate / (v*eps) -> H = flowRate / (v*eps) / (2 pi r_outer)
 		const double radCylinderHeight = flowRate / (5.75e-4 * 0.37) / (2.0 * pi * 0.024);
@@ -480,15 +486,13 @@ json createColumnWithTwoCompLinearJson(const std::string& uoType, const std::str
 	}
 	else if (uoType.substr(0, 7) == "FRUSTUM")
 	{
-		config["GEOMETRY"] = "AXIAL_FLOW_FRUSTUM";
+		config["GEOMETRY"] = "CONICAL_FRUSTUM";
 		config["CROSS_SECTION_AREA_LARGE_END"] = pi * 0.01 * 0.01;
 		config["CROSS_SECTION_AREA_SMALL_END"] = pi * 0.005 * 0.005;
 	}
 	else
 	{
-		config["GEOMETRY"] = "AXIAL_FLOW_CYLINDER";
-		// needed in 2D models
-		config["COL_RADIUS"] = 0.01;
+		config["GEOMETRY"] = "CYLINDER";
 		config["CROSS_SECTION_AREA"] = pi * 0.01 * 0.01;
 	}
 	config["BED_LENGTH"] = 0.014;
@@ -893,7 +897,7 @@ cadet::JsonParameterProvider createPulseInjectionColumn(const std::string& uoTyp
 			const double pi = 3.14159265358979323846;
 			if (uoType.substr(0, 6) == "RADIAL")
 			{
-				grm["GEOMETRY"] = "RADIAL_FLOW_CYLINDER_SHELL";
+				grm["GEOMETRY"] = "CYLINDER_ANNULUS";
 				// Historically v(r) = VELOCITY_COEFF / r, i.e. Q / (2*pi*H*eps) = VELOCITY_COEFF, so
 				// H = Q / (2*pi*eps*VELOCITY_COEFF); A(r) = 2*pi*r*H for r_inner = 0.001, r_outer = 0.004.
 				const double radCylinderHeight = 1.0 / (2.0 * pi * 0.37 * 5.75e-4);
@@ -904,14 +908,14 @@ cadet::JsonParameterProvider createPulseInjectionColumn(const std::string& uoTyp
 			}
 			else if (uoType.substr(0, 7) == "FRUSTUM")
 			{
-				grm["GEOMETRY"] = "AXIAL_FLOW_FRUSTUM";
+				grm["GEOMETRY"] = "CONICAL_FRUSTUM";
 				grm["BED_LENGTH"] = 0.01;
 				grm["CROSS_SECTION_AREA_SMALL_END"] = pi * 0.001 * 0.001;
 				grm["CROSS_SECTION_AREA_LARGE_END"] = pi * 0.004 * 0.004;
 			}
 			else
 			{
-				grm["GEOMETRY"] = "AXIAL_FLOW_CYLINDER";
+				grm["GEOMETRY"] = "CYLINDER";
 				grm["BED_LENGTH"] = 0.014;
 				// A = Q / (v*eps) = 1.0 / (5.75e-4 * 0.37) = 4700.3525264395
 				const double crossSectionArea = 1.0 / (5.75e-4 * 0.37);
@@ -1217,7 +1221,7 @@ json createLinearBenchmarkColumnJson(bool dynamicBinding, bool nonBinding, const
 	const double pi = 3.141592653589793235923;
 	if (uoType.substr(0, 6) == "RADIAL")
 	{
-		grm["GEOMETRY"] = "RADIAL_FLOW_CYLINDER_SHELL";
+		grm["GEOMETRY"] = "CYLINDER_ANNULUS";
 		// Historically v(r) = VELOCITY_COEFF / r, i.e. Q / (2*pi*H*eps) = VELOCITY_COEFF, so
 		// H = Q / (2*pi*eps*VELOCITY_COEFF); A(r) = 2*pi*r*H for r_inner = 0.001, r_outer = 0.004.
 		const double radCylinderHeight = 1.0 / (2.0 * pi * 0.4 * 5.75e-4);
@@ -1228,14 +1232,14 @@ json createLinearBenchmarkColumnJson(bool dynamicBinding, bool nonBinding, const
 	}
 	else if (uoType.substr(0, 7) == "FRUSTUM")
 	{
-		grm["GEOMETRY"] = "AXIAL_FLOW_FRUSTUM";
+		grm["GEOMETRY"] = "CONICAL_FRUSTUM";
 		grm["BED_LENGTH"] = 0.017;
 		grm["CROSS_SECTION_AREA_LARGE_END"] = 4347.826086956522;
 		grm["CROSS_SECTION_AREA_SMALL_END"] = 0.75 * 4347.826086956522;
 	}
 	else
 	{
-		grm["GEOMETRY"] = "AXIAL_FLOW_CYLINDER";
+		grm["GEOMETRY"] = "CYLINDER";
 		grm["BED_LENGTH"] = 0.017;
 		// LumpedRateModelWithoutPores uses TOTAL_POROSITY (not COL_POROSITY) as the
 		// porosity for interstitial velocity whenever NPARTYPE > 0 (which it is here),

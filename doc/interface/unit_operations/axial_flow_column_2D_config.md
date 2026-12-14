@@ -10,7 +10,31 @@
   ```{list-table}
 
   * - **Type:** string
-    - **Range:** $\texttt{COLUMN_MODEL_2D}$
+    - **Range:** $\texttt{COLUMN}$
+    - **Length:** 1
+  ```
+
+`SPATIAL_RESOLUTION_BULK`
+
+: Spatial resolution of the bulk phase. Required here, since the column defaults to
+  $\texttt{1D}$, see {ref}`axial-flow-column-1d-config`.
+
+  ```{list-table}
+
+  * - **Type:** string
+    - **Range:** $\texttt{2D}$
+    - **Length:** 1
+  ```
+
+`GEOMETRY`
+
+: Column geometry. A two dimensional bulk is resolved on a cylinder alone, but the field is
+  stated so that every column carries the same geometry description.
+
+  ```{list-table}
+
+  * - **Type:** string
+    - **Range:** $\texttt{CYLINDER}$
     - **Length:** 1
   ```
 

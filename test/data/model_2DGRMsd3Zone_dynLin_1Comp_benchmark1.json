@@ -185,7 +185,9 @@
             "SCHUR_SAFETY": 1e-08
         },
       "unit_000": {
-        "UNIT_TYPE": "GENERAL_RATE_MODEL_2D",
+        "UNIT_TYPE": "COLUMN",
+        "SPATIAL_RESOLUTION_BULK": "2D",
+        "GEOMETRY": "CYLINDER",
         "COL_DISPERSION_AXIAL": 5.75e-08,
         "COL_DISPERSION_RADIAL": 5e-08,
         "BED_LENGTH": 0.014,

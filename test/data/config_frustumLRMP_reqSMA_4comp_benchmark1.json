@@ -39,7 +39,7 @@
         "NCOMP": 4,
         "NPARTYPE": 1,
         "TOTAL_POROSITY": 0.8425,
-        "GEOMETRY": "AXIAL_FLOW_FRUSTUM",
+        "GEOMETRY": "CONICAL_FRUSTUM",
         "UNIT_TYPE": "COLUMN_MODEL_1D",
         "discretization": {
           "NELEM": 8,
