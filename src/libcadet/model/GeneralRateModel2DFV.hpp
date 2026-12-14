@@ -300,7 +300,8 @@ protected:
 	std::vector<active> _parTypeVolFrac; //!< Volume fraction of each particle type
 	MultiplexMode _parTypeVolFracMode; //!< Multiplexing mode of particle volume fractions
 	std::vector<ParticleDiscretizationMode> _parDiscType; //!< Particle discretization mode
-	std::vector<double> _parDiscVector; //!< Particle discretization shell edges
+	std::vector<double> _parDiscVector; //!< Particle discretization shell edges, of the particle types that prescribe them
+	std::vector<unsigned int> _parDiscVectorOffset; //!< Index into _parDiscVector where the faces of each particle type begin
 	std::vector<double> _parGeomSurfToVol; //!< Particle surface to volume ratio factor (i.e., 3.0 for spherical, 2.0 for cylindrical, 1.0 for hexahedral)
 
 	// Vectorial parameters

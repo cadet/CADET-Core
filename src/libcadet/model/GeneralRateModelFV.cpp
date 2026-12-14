@@ -215,6 +215,10 @@ bool GeneralRateModelFV<ConvDispOperator>::configureModelDiscretization(IParamet
 	// configure particles
 	_disc.nParCell = new unsigned int[_disc.nParType];
 	_parDiscType = std::vector<ParticleDiscretizationMode>(_disc.nParType, ParticleDiscretizationMode::Equidistant);
+	// Only a particle type that prescribes its faces puts any into _parDiscVector, so where a
+	// type's faces begin does not follow from its cell count, and is remembered here
+	_parDiscVector.clear();
+	_parDiscVectorOffset = std::vector<unsigned int>(_disc.nParType, 0);
 	_parGeomSurfToVol = std::vector<double>(_disc.nParType, SurfVolRatioSphere);
 	clearBindingModels();
 	_binding = std::vector<IBindingModel*>(_disc.nParType, nullptr);
@@ -246,8 +250,9 @@ bool GeneralRateModelFV<ConvDispOperator>::configureModelDiscretization(IParamet
 					_parDiscType[parType] = ParticleDiscretizationMode::UserDefined;
 					const std::vector<double> faces = readGridFaces(paramProvider, "", _disc.nParCell[parType] + 1, whatGrid);
 
-					// The grids of all particle types are held one after another
+					// The grids of the particle types that prescribe one are held one after another
 					const int oldVecSize = _parDiscVector.size();
+					_parDiscVectorOffset[parType] = oldVecSize;
 					_parDiscVector.resize(oldVecSize + _disc.nParCell[parType] + 1);
 					std::copy_n(faces.begin(), _disc.nParCell[parType] + 1, _parDiscVector.begin() + oldVecSize);
 					break;
@@ -2948,8 +2953,8 @@ void GeneralRateModelFV<ConvDispOperator>::setUserdefinedRadialDisc(unsigned int
 	active* const ptrInnerSurfAreaPerVolume = _parInnerSurfAreaPerVolume.data() + _disc.nParCellsBeforeType[parType];
 
 	// Care for the right ordering and include 0.0 / 1.0 if not already in the vector.
-	std::vector<active> orderedInterfaces = std::vector<active>(_parDiscVector.begin() + _disc.nParCellsBeforeType[parType] + parType,
-		_parDiscVector.begin() + _disc.nParCellsBeforeType[parType] + parType + _disc.nParCell[parType] + 1);
+	std::vector<active> orderedInterfaces = std::vector<active>(_parDiscVector.begin() + _parDiscVectorOffset[parType],
+		_parDiscVector.begin() + _parDiscVectorOffset[parType] + _disc.nParCell[parType] + 1);
 
 	// Sort in descending order
 	std::sort(orderedInterfaces.begin(), orderedInterfaces.end(), std::greater<active>());

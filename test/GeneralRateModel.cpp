@@ -568,6 +568,45 @@ TEST_CASE("Column units with FV particles map USER_DEFINED particle cells to the
 	}
 }
 
+TEST_CASE("Column units with FV particles read the grid of the particle type that prescribes one", "[GRM],[FV],[GRM2D],[ParticleType],[UnitOp],[Residual],[CI]")
+{
+	// Only a particle type that prescribes its faces puts any into the vector that holds them, so
+	// where a type's faces begin does not follow from the cell counts of the types before it. A
+	// second type whose grid is the equidistant one it would get anyway therefore has to leave the
+	// discretization where it is, rather than read what is not there
+	const std::vector<std::pair<std::string, std::string>> units = { { "GENERAL_RATE_MODEL", "FV" }, { "COLUMN_MODEL_2D_GRM", "FV" } };
+	const double volFrac[] = { 0.3, 0.7 };
+
+	for (const auto& unit : units)
+	{
+		INFO("Unit " << unit.first << " (" << unit.second << ")");
+
+		cadet::JsonParameterProvider jppRef = createColumnWithTwoCompLinearBinding(unit.first, unit.second);
+		cadet::test::particle::extendModelToManyParticleTypes(jppRef, 2, volFrac);
+		const std::vector<double> resRef = residualAtSampleState(jppRef);
+
+		cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding(unit.first, unit.second);
+		cadet::test::particle::extendModelToManyParticleTypes(jpp, 2, volFrac);
+
+		jpp.pushScope("particle_type_001");
+		jpp.pushScope("discretization");
+		const unsigned int nCells = jpp.getInt("NCELLS");
+		std::vector<double> relEquidistant(nCells + 1);
+		for (unsigned int k = 0; k <= nCells; ++k)
+			relEquidistant[k] = static_cast<double>(k) / nCells;
+		jpp.set("DISC_TYPE", "USER_DEFINED");
+		jpp.set("GRID_FACES", relEquidistant);
+		jpp.popScope();
+		jpp.popScope();
+
+		const std::vector<double> res = residualAtSampleState(jpp);
+
+		const double deviation = relativeResidualDeviation(resRef, res);
+		CAPTURE(deviation);
+		CHECK(deviation <= 1e-10);
+	}
+}
+
 TEST_CASE("Unknown DISC_TYPE is rejected", "[GRM],[FV],[DG],[DGFV],[GRM2D],[UnitOp],[CI]")
 {
 	// Unknown values used to fall back to EQUIDISTANT silently, e.g. the legacy EQUIVOLUME_PAR
