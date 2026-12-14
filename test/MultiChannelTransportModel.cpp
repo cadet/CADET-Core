@@ -26,6 +26,7 @@
 #include "ModelBuilderImpl.hpp"
 #include "cadet/FactoryFuncs.hpp"
 #include "UnitOperationTests.hpp"
+#include "ParallelSupport.hpp"
 
 /**
  * @brief Returns the absolute path to the test/ folder of the project
@@ -540,6 +541,63 @@ TEST_CASE("MCT compare AD with analytical Jacobian for 2 channels with opposing 
 	jpp.pushScope("model");
 	jpp.pushScope("unit_000");
 	cadet::test::column::testJacobianAD(jpp, std::numeric_limits<float>::epsilon());
+}
+
+TEST_CASE("MCT inlet analytical Jacobian vs FD for 2 channels with opposing flow directions", "[MCT],[UnitOp],[Jacobian],[Inlet],[FD],[CI]")
+{
+	cadet::JsonParameterProvider jpp = createMCTModelJson({ 1.0, 1.0 }, { 1.0, -1.0 }, { 0.0, 0.01, 0.0, 0.0 });
+
+	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+	REQUIRE(nullptr != mb);
+	cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
+
+	// Without flow rates, the velocity and hence the inlet coupling vanish
+	std::vector<cadet::active> rates{ 1.0, 1.0 };
+	unit->setFlowRates(rates.data(), rates.data());
+
+	const unsigned int nDofs = unit->numDofs();
+	const unsigned int nInletDofs = nDofs - unit->numPureDofs();
+	std::vector<double> y(nDofs, 0.0);
+	std::vector<double> dir(nDofs, 0.0);
+	std::vector<double> colFD(nDofs, 0.0);
+	std::vector<double> colJac(nDofs, 0.0);
+	cadet::test::util::populate(y.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, nDofs);
+
+	cadet::util::ThreadLocalStorage tls;
+	tls.resize(unit->threadLocalMemorySize());
+	const cadet::AdJacobianParams noAdParams{ nullptr, nullptr, 0u };
+	const cadet::SimulationTime simTime{ 0.0, 0u };
+	unit->notifyDiscontinuousSectionTransition(0.0, 0u, { y.data(), nullptr }, noAdParams);
+	unit->residualWithJacobian(simTime, { y.data(), nullptr }, colJac.data(), noAdParams, tls);
+
+	// Each inlet port (channel) has to act on the first (forward flow) or last (backward flow) cell of its own channel
+	const double h = 1e-6;
+	for (unsigned int col = 0; col < nInletDofs; ++col)
+	{
+		// Central finite difference of the residual
+		dir = y;
+		dir[col] = y[col] + h;
+		unit->residual(simTime, { dir.data(), nullptr }, colFD.data(), tls);
+		dir[col] = y[col] - h;
+		unit->residual(simTime, { dir.data(), nullptr }, colJac.data(), tls);
+		for (unsigned int row = 0; row < nDofs; ++row)
+			colFD[row] = (colFD[row] - colJac[row]) / (2.0 * h);
+
+		// Analytic Jacobian column
+		std::fill(dir.begin(), dir.end(), 0.0);
+		dir[col] = 1.0;
+		unit->multiplyWithJacobian(simTime, { y.data(), nullptr }, dir.data(), 1.0, 0.0, colJac.data());
+
+		for (unsigned int row = 0; row < nDofs; ++row)
+		{
+			CAPTURE(row);
+			CAPTURE(col);
+			CHECK(colJac[row] == cadet::test::makeApprox(colFD[row], 1e-5, 1e-7));
+		}
+	}
+
+	mb->destroyUnitOperation(unit);
+	destroyModelBuilder(mb);
 }
 
 TEST_CASE("MCT Jacobian follows a dynamic flow rate", "[MCT],[UnitOp],[Jacobian],[Inlet],[CI]")
