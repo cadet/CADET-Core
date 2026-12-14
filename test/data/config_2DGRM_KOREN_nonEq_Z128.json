@@ -83,8 +83,8 @@
             ],
             "FLOW_DIRECTION": 1,
             "discretization": {
-                "NCOL": 128,
-                "NRAD": 3,
+                "AXIAL_NCOL": 128,
+                "RADIAL_NCOL": 3,
                 "RADIAL_DISC_TYPE": "EQUIDISTANT",
                 "SPATIAL_METHOD": "FV",
                 "USE_ANALYTIC_JACOBIAN": 1,

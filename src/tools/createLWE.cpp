@@ -78,7 +78,8 @@ void configureBulkDiscretization(cadet::io::HDF5Writer& writer, int polyDeg, int
     if (polyDeg == 0)
     {
         writer.scalar<std::string>("SPATIAL_METHOD", "FV");
-        writer.scalar<int>("NCOL", nCol); // 64
+        // The two dimensional unit names the direction of each of its counts
+        writer.scalar<int>((nRad > 1) ? "AXIAL_NCOL" : "NCOL", nCol); // 64
         // WENO
         {
             Scope<cadet::io::HDF5Writer> s3(writer, "weno");
@@ -94,7 +95,7 @@ void configureBulkDiscretization(cadet::io::HDF5Writer& writer, int polyDeg, int
 
         if (nRad > 1)
         {
-            writer.scalar<int>("NRAD", nRad);
+            writer.scalar<int>("RADIAL_NCOL", nRad);
             writer.scalar("RADIAL_DISC_TYPE", std::string("EQUIDISTANT"));
         }
     }
@@ -108,9 +109,9 @@ void configureBulkDiscretization(cadet::io::HDF5Writer& writer, int polyDeg, int
 
         if (nRad > 1)
         {
-            writer.scalar<int>("AX_NELEM", nCol);
-            writer.scalar<int>("RAD_NELEM", nRad);
-            writer.scalar<int>("RAD_POLYDEG", polyDeg);
+            writer.scalar<int>("AXIAL_NELEM", nCol);
+            writer.scalar<int>("RADIAL_NELEM", nRad);
+            writer.scalar<int>("RADIAL_POLYDEG", polyDeg);
             writer.scalar("RADIAL_DISC_TYPE", std::string("EQUIDISTANT"));
         }
     }

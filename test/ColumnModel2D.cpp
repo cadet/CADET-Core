@@ -48,11 +48,11 @@ void test2DColumnJacobian(const std::string relModelFilePath, const int maxAxEle
 	jpp.pushScope("unit_" + unitID);
 	jpp.pushScope("discretization");
 
-	const int nRad = (jpp.getInt("RAD_POLYDEG") + 1) * jpp.getInt("RAD_NELEM"); // original number of radial points from file
+	const int nRad = (jpp.getInt("RADIAL_POLYDEG") + 1) * jpp.getInt("RADIAL_NELEM"); // original number of radial points from file
 
 	// make sure we have enough flow rate entries
 	if (radPolyDeg == 0)
-		REQUIRE(maxRadElem <= jpp.getInt("RAD_NELEM"));
+		REQUIRE(maxRadElem <= jpp.getInt("RADIAL_NELEM"));
 	else
 		REQUIRE((radPolyDeg + 1) * maxRadElem <= nRad);
 
@@ -61,9 +61,9 @@ void test2DColumnJacobian(const std::string relModelFilePath, const int maxAxEle
 		flowRate.push_back(connections[i * 7 - 1]);
 
 	if (axPolyDeg > 0)
-		jpp.set("AX_POLYDEG", axPolyDeg);
+		jpp.set("AXIAL_POLYDEG", axPolyDeg);
 	if (radPolyDeg > 0)
-		jpp.set("RAD_POLYDEG", radPolyDeg);
+		jpp.set("RADIAL_POLYDEG", radPolyDeg);
 	jpp.popScope();
 
 	// This test might run out of memory due to the required AD directions:
@@ -73,8 +73,8 @@ void test2DColumnJacobian(const std::string relModelFilePath, const int maxAxEle
 		for (int rElem = minRadElem; rElem <= maxRadElem; rElem++)
 		{
 			jpp.pushScope("discretization");
-			jpp.set("AX_NELEM", zElem);
-			jpp.set("RAD_NELEM", rElem);
+			jpp.set("AXIAL_NELEM", zElem);
+			jpp.set("RADIAL_NELEM", rElem);
 			jpp.popScope();
 
 			cadet::test::column::testJacobianAD(jpp, 1e10, std::numeric_limits<float>::epsilon() * 100.0, flowRate);

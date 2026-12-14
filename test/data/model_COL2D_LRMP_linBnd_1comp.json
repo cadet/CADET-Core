@@ -90,11 +90,11 @@
       "GEOMETRY": "CYLINDER",
       "FLOW_DIRECTION": 1,
       "discretization": {
-        "AX_NELEM": 7,
-        "AX_POLYDEG": 2,
+        "AXIAL_NELEM": 7,
+        "AXIAL_POLYDEG": 2,
         "RADIAL_DISC_TYPE": "EQUIDISTANT",
-        "RAD_NELEM": 4,
-        "RAD_POLYDEG": 1,
+        "RADIAL_NELEM": 4,
+        "RADIAL_POLYDEG": 1,
         "SPATIAL_METHOD": "DG",
         "USE_ANALYTIC_JACOBIAN": true
       },

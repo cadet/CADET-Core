@@ -1524,14 +1524,18 @@ namespace
 	 * @brief Creates a 2D column (LRMP) with the reaction A <-> B in rapid equilibrium in the bulk liquid
 	 * @details The equilibrium of the mass action law reads c_B = 2 c_A, so the conserved moiety
 	 *          c_A + c_B = 3 of INIT_C = (2.7, 0.3) is split into c = (1, 2).
+	 *          Without film coupling the particle is still there and still binds, it just
+	 *          exchanges nothing with the bulk, which leaves the bulk reaction on its own
+	 *          while the column keeps the porosity a column without particles could not have.
 	 */
-	cadet::JsonParameterProvider create2DColumnWithBulkLiquidEquilibrium(bool withParticles)
+	cadet::JsonParameterProvider create2DColumnWithBulkLiquidEquilibrium(bool withFilmCoupling)
 	{
 		cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_2D_LRMP", "DG");
-		if (!withParticles)
+		if (!withFilmCoupling)
 		{
-			jpp.set("NPARTYPE", 0);
-			jpp.remove("particle_type_000");
+			jpp.pushScope("particle_type_000");
+			jpp.set("FILM_DIFFUSION", std::vector<double>{0.0, 0.0});
+			jpp.popScope();
 		}
 		jpp.set("INIT_C", std::vector<double>{2.7, 0.3});
 
@@ -1552,11 +1556,11 @@ namespace
 
 TEST_CASE("2D column liquid equilibrium MAL Jacobian vs AD", "[Column_2D],[MassActionLaw],[ReactionModel],[Jacobian],[AD],[CI],[ConservedMoieties]")
 {
-	for (int withParticles = 0; withParticles < 2; ++withParticles)
+	for (int withFilmCoupling = 0; withFilmCoupling < 2; ++withFilmCoupling)
 	{
-		SECTION(withParticles ? "With bulk-to-particle film coupling" : "Without particles")
+		SECTION(withFilmCoupling ? "With bulk-to-particle film coupling" : "Without bulk-to-particle film coupling")
 		{
-			cadet::JsonParameterProvider jpp = create2DColumnWithBulkLiquidEquilibrium(withParticles);
+			cadet::JsonParameterProvider jpp = create2DColumnWithBulkLiquidEquilibrium(withFilmCoupling);
 			cadet::test::column::testJacobianAD(jpp, 1e10, std::numeric_limits<float>::epsilon() * 100.0, flowRates2D);
 		}
 	}
@@ -1564,11 +1568,11 @@ TEST_CASE("2D column liquid equilibrium MAL Jacobian vs AD", "[Column_2D],[MassA
 
 TEST_CASE("2D column liquid equilibrium MAL time derivative Jacobian vs FD", "[Column_2D],[MassActionLaw],[ReactionModel],[Jacobian],[FD],[CI],[ConservedMoieties]")
 {
-	for (int withParticles = 0; withParticles < 2; ++withParticles)
+	for (int withFilmCoupling = 0; withFilmCoupling < 2; ++withFilmCoupling)
 	{
-		SECTION(withParticles ? "With particles" : "Without particles")
+		SECTION(withFilmCoupling ? "With bulk-to-particle film coupling" : "Without bulk-to-particle film coupling")
 		{
-			cadet::JsonParameterProvider jpp = create2DColumnWithBulkLiquidEquilibrium(withParticles);
+			cadet::JsonParameterProvider jpp = create2DColumnWithBulkLiquidEquilibrium(withFilmCoupling);
 			cadet::test::unitoperation::testTimeDerivativeJacobianFD(jpp, 1e-6, 0.0, 9e-4);
 		}
 	}
@@ -1576,13 +1580,13 @@ TEST_CASE("2D column liquid equilibrium MAL time derivative Jacobian vs FD", "[C
 
 TEST_CASE("2D column liquid equilibrium MAL consistent initialization", "[Column_2D],[MassActionLaw],[ReactionModel],[ConsistentInit],[CI],[ConservedMoieties]")
 {
-	for (int withParticles = 0; withParticles < 2; ++withParticles)
+	for (int withFilmCoupling = 0; withFilmCoupling < 2; ++withFilmCoupling)
 	{
 		for (int adMode = 0; adMode < 2; ++adMode)
 		{
-			SECTION(std::string(withParticles ? "With particles" : "Without particles") + ", AD " + (adMode ? "enabled" : "disabled"))
+			SECTION(std::string(withFilmCoupling ? "With bulk-to-particle film coupling" : "Without bulk-to-particle film coupling") + ", AD " + (adMode ? "enabled" : "disabled"))
 			{
-				cadet::JsonParameterProvider jpp = create2DColumnWithBulkLiquidEquilibrium(withParticles);
+				cadet::JsonParameterProvider jpp = create2DColumnWithBulkLiquidEquilibrium(withFilmCoupling);
 				cadet::IModelBuilder* const mb = cadet::createModelBuilder();
 				REQUIRE(nullptr != mb);
 				cadet::ad::setDirections(cadet::ad::getMaxDirections());
@@ -1593,7 +1597,7 @@ TEST_CASE("2D column liquid equilibrium MAL consistent initialization", "[Column
 				const unsigned int nComp = unit->numComponents();
 				const unsigned int inletDofs = nComp * unit->numInletPorts();
 				jpp.pushScope("discretization");
-				const unsigned int nBulkPoints = (jpp.getInt("AX_POLYDEG") + 1) * jpp.getInt("AX_NELEM") * (jpp.getInt("RAD_POLYDEG") + 1) * jpp.getInt("RAD_NELEM");
+				const unsigned int nBulkPoints = (jpp.getInt("AXIAL_POLYDEG") + 1) * jpp.getInt("AXIAL_NELEM") * (jpp.getInt("RADIAL_POLYDEG") + 1) * jpp.getInt("RADIAL_NELEM");
 				jpp.popScope();
 
 				std::vector<double> y(unit->numDofs(), 0.0);
@@ -1621,11 +1625,11 @@ TEST_CASE("2D column liquid equilibrium MAL consistent initialization", "[Column
 
 TEST_CASE("2D column liquid equilibrium MAL initial concentration sensitivity", "[Column_2D],[MassActionLaw],[ReactionModel],[Sensitivity],[ConsistentInit],[CI],[ConservedMoieties]")
 {
-	for (int withParticles = 0; withParticles < 2; ++withParticles)
+	for (int withFilmCoupling = 0; withFilmCoupling < 2; ++withFilmCoupling)
 	{
-		SECTION(withParticles ? "With particles" : "Without particles")
+		SECTION(withFilmCoupling ? "With bulk-to-particle film coupling" : "Without bulk-to-particle film coupling")
 		{
-			cadet::JsonParameterProvider jpp = create2DColumnWithBulkLiquidEquilibrium(withParticles);
+			cadet::JsonParameterProvider jpp = create2DColumnWithBulkLiquidEquilibrium(withFilmCoupling);
 			cadet::IModelBuilder* const mb = cadet::createModelBuilder();
 			REQUIRE(nullptr != mb);
 			cadet::ad::setDirections(cadet::ad::getMaxDirections());
@@ -1665,7 +1669,7 @@ TEST_CASE("2D column liquid equilibrium MAL initial concentration sensitivity", 
 			const unsigned int nComp = unit->numComponents();
 			const unsigned int inletDofs = nComp * unit->numInletPorts();
 			jpp.pushScope("discretization");
-			const unsigned int nBulkPoints = (jpp.getInt("AX_POLYDEG") + 1) * jpp.getInt("AX_NELEM") * (jpp.getInt("RAD_POLYDEG") + 1) * jpp.getInt("RAD_NELEM");
+			const unsigned int nBulkPoints = (jpp.getInt("AXIAL_POLYDEG") + 1) * jpp.getInt("AXIAL_NELEM") * (jpp.getInt("RADIAL_POLYDEG") + 1) * jpp.getInt("RADIAL_NELEM");
 			jpp.popScope();
 			for (unsigned int point = 0; point < nBulkPoints; ++point)
 			{
@@ -1696,11 +1700,11 @@ TEST_CASE("2D column liquid equilibrium MAL initial concentration sensitivity", 
 
 TEST_CASE("2D column liquid equilibrium MAL repeated analytic Jacobian", "[Column_2D],[MassActionLaw],[ReactionModel],[Jacobian],[CI],[ConservedMoieties]")
 {
-	for (int withParticles = 0; withParticles < 2; ++withParticles)
+	for (int withFilmCoupling = 0; withFilmCoupling < 2; ++withFilmCoupling)
 	{
-		SECTION(withParticles ? "With particles" : "Without particles")
+		SECTION(withFilmCoupling ? "With bulk-to-particle film coupling" : "Without bulk-to-particle film coupling")
 		{
-			cadet::JsonParameterProvider jpp = create2DColumnWithBulkLiquidEquilibrium(withParticles);
+			cadet::JsonParameterProvider jpp = create2DColumnWithBulkLiquidEquilibrium(withFilmCoupling);
 			cadet::IModelBuilder* const mb = cadet::createModelBuilder();
 			REQUIRE(nullptr != mb);
 			cadet::ad::setDirections(cadet::ad::getMaxDirections());

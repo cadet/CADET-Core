@@ -171,13 +171,6 @@ json createColumnWithSMAJson(const std::string& uoType)
 		disc["SPATIAL_METHOD"] = std::string("FV");
 		disc["NCOL"] = 16;
 
-		if (uoType == "GENERAL_RATE_MODEL_2D")
-		{
-			disc["NCOL"] = 8;
-			disc["NRAD"] = 3;
-			disc["RADIAL_DISC_TYPE"] = "EQUIDISTANT";
-		}
-
 		disc["USE_ANALYTIC_JACOBIAN"] = true;
 		disc["MAX_KRYLOV"] = 0;
 		disc["GS_TYPE"] = 1;
@@ -264,30 +257,14 @@ json createLWEJson(const std::string& uoType)
 				// This switch occurs at beginning of section 0 (initial configuration)
 				sw["SECTION"] = 0;
 
-				if (uoType == "GENERAL_RATE_MODEL_2D")
-				{
-					// Connection list is 3x7 since we have 1 connection between
-					// the two unit operations with 3 ports (and we need to have 7 columns)
-					sw["CONNECTIONS"] = {1.0, 0.0, 0.0, 0.0, -1.0, -1.0, 7.42637597e-09,
-					                     1.0, 0.0, 0.0, 1.0, -1.0, -1.0, 2.22791279e-08,
-					                     1.0, 0.0, 0.0, 2.0, -1.0, -1.0, 3.71318798e-08};
-					// Connections: From unit operation 1 port 0
-					//              to unit operation 0 port 0,
-					//              connect component -1 (i.e., all components)
-					//              to component -1 (i.e., all components) with
-					//              volumetric flow rate 7.42637597e-09 m^3/s
-				}
-				else
-				{
-					// Connection list is 1x7 since we have 1 connection between
-					// the two unit operations (and we need to have 7 columns)
-					sw["CONNECTIONS"] = {1.0, 0.0, -1.0, -1.0, -1.0, -1.0, 1.0};
-					// Connections: From unit operation 1 port -1 (i.e., all ports) 
-					//              to unit operation 0 port -1 (i.e., all ports),
-					//              connect component -1 (i.e., all components)
-					//              to component -1 (i.e., all components) with
-					//              volumetric flow rate 1.0 m^3/s
-				}
+				// Connection list is 1x7 since we have 1 connection between
+				// the two unit operations (and we need to have 7 columns)
+				sw["CONNECTIONS"] = {1.0, 0.0, -1.0, -1.0, -1.0, -1.0, 1.0};
+				// Connections: From unit operation 1 port -1 (i.e., all ports) 
+				//              to unit operation 0 port -1 (i.e., all ports),
+				//              connect component -1 (i.e., all components)
+				//              to component -1 (i.e., all components) with
+				//              volumetric flow rate 1.0 m^3/s
 
 				con["switch_000"] = sw;
 			}

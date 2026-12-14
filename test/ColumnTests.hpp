@@ -156,7 +156,7 @@ namespace column
 		void setDiscParam(const std::string& name, int value) {
 			if (name == "WENO_ORDER")
 				wenoOrder_ = value;
-			else if (name == "NCHANNEL" || name == "NRAD")
+			else if (name == "NCHANNEL" || name == "RADIAL_NCOL")
 				nRadCells_ = value;
 			else if (name == "NCOL")
 				nRadCells_ = value;
@@ -174,7 +174,8 @@ namespace column
 
 			jpp.set("SPATIAL_METHOD", "FV");
 
-			if (nAxCells_) jpp.set("NCOL", nAxCells_);
+			// A two dimensional bulk takes its axial count under the direction it belongs to
+			if (nAxCells_) jpp.set(jpp.exists("AXIAL_NCOL") ? "AXIAL_NCOL" : "NCOL", nAxCells_);
 
 			if (nRadCells_) {
 				if (unitType == "MULTICHANNEL") {
@@ -183,7 +184,7 @@ namespace column
 					manager.enterDiscretization();
 				}
 				else {
-					jpp.set("NRAD", nRadCells_);
+					jpp.set("RADIAL_NCOL", nRadCells_);
 				}
 			}
 
@@ -221,9 +222,9 @@ namespace column
 				polyDeg_ = value;
 			else if (name == "NELEM")
 				nElem_ = value;
-			else if (name == "RAD_POLYDEG")
+			else if (name == "RADIAL_POLYDEG")
 				radPolyDeg_ = value;
-			else if (name == "RAD_NELEM")
+			else if (name == "RADIAL_NELEM")
 				radNelem_ = value;
 			else
 				BulkDiscretization::setDiscParam(name, value);
@@ -240,10 +241,10 @@ namespace column
 			jpp.set("SPATIAL_METHOD", "DG");
 
 			if (radPolyDeg_) {
-				jpp.set("RAD_POLYDEG", radPolyDeg_);
-				if (radNelem_) jpp.set("RAD_NELEM", radNelem_);
-				if (polyDeg_) jpp.set("AX_POLYDEG", polyDeg_);
-				if (nElem_) jpp.set("AX_NELEM", nElem_);
+				jpp.set("RADIAL_POLYDEG", radPolyDeg_);
+				if (radNelem_) jpp.set("RADIAL_NELEM", radNelem_);
+				if (polyDeg_) jpp.set("AXIAL_POLYDEG", polyDeg_);
+				if (nElem_) jpp.set("AXIAL_NELEM", nElem_);
 			}
 			else {
 				if (useColllocation_ > -1) jpp.set("USE_COLLOCATION_DG", useColllocation_);

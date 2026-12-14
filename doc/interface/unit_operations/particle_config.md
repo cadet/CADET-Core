@@ -212,7 +212,7 @@
 
 : Initial concentrations for each component in the bead liquid phase (optional, $\texttt{INIT_C}$ is used if left out).
   The length of this field is $\texttt{NCOMP}$.
-  Only in case of a 2D bulk model, the field length *can* also be $\texttt{NCOMP} \cdot \texttt{NRAD}$ to specify radial dependence, in which case the ordering is radial position major.
+  Only in case of a 2D bulk model, the field length *can* also be $\texttt{NCOMP} \cdot \texttt{RADIAL_NCOL}$ to specify radial dependence, in which case the ordering is radial position major.
   If $\texttt{BINDING_PARTYPE_DEPENDENT}$ is $0$, the values across different particle types (if multiple particle types are being used) must be the same.
 
   **Unit:** $\mathrm{mol}\,\mathrm{m}_{\mathrm{MP}}^{-3}$
@@ -228,7 +228,7 @@
 
 : Initial concentrations for each bound state of each component in the bead solid phase.
   The length of this field is $\texttt{NBOUND}$.
-  Only in case of a 2D bulk model, the field length *can* also be $\texttt{NBOUND} \cdot \texttt{NRAD}$ to specify radial dependence, in which case the ordering is radial position major.
+  Only in case of a 2D bulk model, the field length *can* also be $\texttt{NBOUND} \cdot \texttt{RADIAL_NCOL}$ to specify radial dependence, in which case the ordering is radial position major.
   If $\texttt{BINDING_PARTYPE_DEPENDENT}$ is $0$, the values across different particle types (if multiple particle types are being used) must be the same.
 
   **Unit:** $\mathrm{mol}\,\mathrm{m}_{\mathrm{SP}}^{-3}$
