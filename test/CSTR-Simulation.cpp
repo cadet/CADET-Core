@@ -681,6 +681,67 @@ TEST_CASE("CSTR rejects section continuity with too few entries", "[CSTR],[Simul
 	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("SECTION_CONTINUITY has 1 entries, but there are 2 section transitions"));
 }
 
+TEST_CASE("Well mixed units without particles reject a porosity they would otherwise ignore", "[CSTR],[Column_1D],[Simulation],[CI]")
+{
+	// A vessel without particles holds no solid for the porosity to account for, so every porosity
+	// it states is one. Which of the two fields it reads depends on its particles, and with none
+	// of them it reads COL_POROSITY, which used to leave a TOTAL_POROSITY ignored without a word
+	for (const std::string resolution : { "0D", "" })
+	{
+		for (const std::string field : { "COL_POROSITY", "TOTAL_POROSITY" })
+		{
+			INFO("Unit " << (resolution.empty() ? "STIRRED_TANK" : "COLUMN " + resolution) << ", field " << field);
+
+			cadet::JsonParameterProvider jpp = createCSTRBenchmark(1, 100.0, 1.0);
+			cadet::test::setSectionTimes(jpp, { 0.0, 100.0 });
+			cadet::test::setInitialConditions(jpp, { 0.0 }, {}, 1.0);
+			cadet::test::setInletProfile(jpp, 0, 0, 1.0, 0.0, 0.0, 0.0);
+			cadet::test::setFlowRates(jpp, 0, 0.1, 0.1, 0.0);
+
+			jpp.pushScope("model");
+			jpp.pushScope("unit_000");
+			jpp.remove("INIT_LIQUID_VOLUME");
+			jpp.remove("CONST_SOLID_VOLUME");
+			jpp.remove("FLOWRATE_FILTER");
+			jpp.set("LIQUID_VOLUME", 1.0);
+			jpp.set("NPARTYPE", 0);
+			jpp.set(field, 0.37);
+
+			if (!resolution.empty())
+			{
+				jpp.set("UNIT_TYPE", std::string("COLUMN"));
+				jpp.set("SPATIAL_RESOLUTION_BULK", resolution);
+			}
+
+			jpp.popScope();
+			jpp.popScope();
+
+			cadet::Driver drv;
+			REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("Field " + field + " must be 1.0") && Catch::Contains("without particles (NPARTYPE = 0)"));
+		}
+	}
+
+	// A vessel whose volume follows the net flow rate states its solid volume outright and reads
+	// no porosity at all, which used to leave a TOTAL_POROSITY ignored there as well
+	INFO("Unit STIRRED_TANK of variable volume, field TOTAL_POROSITY");
+
+	cadet::JsonParameterProvider jpp = createCSTRBenchmark(1, 100.0, 1.0);
+	cadet::test::setSectionTimes(jpp, { 0.0, 100.0 });
+	cadet::test::setInitialConditions(jpp, { 0.0 }, {}, 1.0);
+	cadet::test::setInletProfile(jpp, 0, 0, 1.0, 0.0, 0.0, 0.0);
+	cadet::test::setFlowRates(jpp, 0, 0.1, 0.1, 0.0);
+
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	jpp.set("NPARTYPE", 0);
+	jpp.set("TOTAL_POROSITY", 0.37);
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("Field TOTAL_POROSITY must be 1.0") && Catch::Contains("without particles (NPARTYPE = 0)"));
+}
+
 TEST_CASE("Column_0D rejects a filter flow rate", "[CSTR],[Column_1D],[Simulation],[CI]")
 {
 	// Liquid drawn without components is what a vessel does, not a column: all of what flows into

@@ -80,6 +80,12 @@
 : Column porosity, either constant (length is 1) or for each radial zone (length is $\texttt{RAD_NELEM}$).
   In case of a spatially inhomogeneous setting, the $\texttt{SENS_PARTYPE}$ field is used for indexing the radial zone when specifying parameter sensitivities.
 
+  A column without particles (`NPARTYPE` $= 0$) has no packing for the bulk liquid to flow
+  around: the field may then be left out, and the only value it may take is $1.0$. A radially
+  varying porosity therefore needs a particle type, which may be an inert one whose
+  `FILM_DIFFUSION` is zero. The same holds for `TOTAL_POROSITY`, which the two dimensional
+  column does not read but refuses where it contradicts a column without particles.
+
   ```{list-table}
 
   * - **Type:** double

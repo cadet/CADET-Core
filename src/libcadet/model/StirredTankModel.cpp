@@ -351,6 +351,12 @@ bool StirredTankModel::configure(IParameterProvider& paramProvider)
 	const bool usesColPorosity = (_disc.nParType == 0) || (_disc.strideParLiquid != 0);
 	const char* const porosityField = usesColPorosity ? "COL_POROSITY" : "TOTAL_POROSITY";
 
+	// TOTAL_POROSITY says the same of a vessel whose particles are lumped into the bulk liquid.
+	// This unit does not read it where COL_POROSITY applies, but a value that contradicts
+	// NPARTYPE = 0 is a statement all the same, and one the user means
+	if (_disc.nParType == 0)
+		rejectPorosityWithoutParticles(paramProvider, "TOTAL_POROSITY");
+
 	const bool hasVariableVolume = paramProvider.exists("INIT_LIQUID_VOLUME") || paramProvider.exists("CONST_SOLID_VOLUME");
 	const bool hasConstantVolume = paramProvider.exists("LIQUID_VOLUME") || paramProvider.exists(porosityField);
 
@@ -385,6 +391,10 @@ bool StirredTankModel::configure(IParameterProvider& paramProvider)
 
 		if ((porosity <= 0.0) || (porosity > 1.0))
 			throw InvalidParameterException("Field " + std::string(porosityField) + " has to be in (0, 1]");
+
+		// A vessel without particles holds no solid for the porosity to account for
+		if ((_disc.nParType == 0) && (porosity != 1.0))
+			throw InvalidParameterException("Field " + std::string(porosityField) + " must be 1.0 without particles (NPARTYPE = 0), but is " + std::to_string(porosity));
 
 		// V^p = (V^l + V^p) * (1 - eps) -> V^p = V^l * (1 - eps) / eps
 		_constSolidVolume = static_cast<double>(_initLiquidVolume) * (1.0 - porosity) / porosity;

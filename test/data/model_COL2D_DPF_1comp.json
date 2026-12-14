@@ -110,7 +110,8 @@
         0
       ],
       "NCOMP": 1,
-      "NPARTYPE": 0,
+      "NPARTYPE": 1,
+      "PAR_TYPE_VOLFRAC": [ 1.0 ],
       "PORTS": 12,
       "UNIT_TYPE": "COLUMN",
       "SPATIAL_RESOLUTION_BULK": "2D",

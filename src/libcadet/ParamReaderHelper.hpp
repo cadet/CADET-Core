@@ -847,6 +847,30 @@ namespace cadet
 		return sectionFlowDirection(direction, 1u, secIdx)[0];
 	}
 
+	/**
+	 * @brief Refuses a porosity that contradicts a unit operation without particles
+	 * @details A unit operation without particles has nothing for the bulk liquid to flow around,
+	 *          so every porosity it states is one. A unit reads the field it uses itself; this is
+	 *          for the one it does not, which would otherwise be ignored without a word.
+	 *
+	 * @param [in] paramProvider Parameter provider, scoped to the unit operation
+	 * @param [in] field Name of the porosity field
+	 */
+	inline void rejectPorosityWithoutParticles(IParameterProvider& paramProvider, const std::string& field)
+	{
+		if (!paramProvider.exists(field))
+			return;
+
+		std::vector<double> porosity;
+		readScalarParameterOrArray(porosity, paramProvider, field, 1);
+
+		for (std::size_t i = 0; i < porosity.size(); ++i)
+		{
+			if (porosity[i] != 1.0)
+				throw InvalidParameterException("Field " + field + " must be 1.0 without particles (NPARTYPE = 0), but entry " + std::to_string(i) + " is " + std::to_string(porosity[i]));
+		}
+	}
+
 /**
  * @brief Grid a discretized direction is laid out on
  */

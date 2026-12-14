@@ -10,12 +10,12 @@
                     1.0,
                     -1.0,
                     -1.0,
-                    6e-05,
+                    0.00016216216216216218,
                     1.0,
                     2.0,
                     -1.0,
                     -1.0,
-                    6e-05
+                    0.00016216216216216218
                 ],
                 "SECTION": 0
             }
@@ -27,8 +27,6 @@
             "FLOW_DIRECTION": 1,
             "NCOMP": 1,
             "COL_DISPERSION": 5.75e-08,
-            "COL_POROSITY": 0.37,
-            "TOTAL_POROSITY": 0.37,
             "NPARTYPE": 0,
             "discretization": {
                 "SPATIAL_METHOD": "DG",

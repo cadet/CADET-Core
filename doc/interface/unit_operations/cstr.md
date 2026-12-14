@@ -104,7 +104,7 @@ Without particles, $\texttt{NPARTYPE} = 0$, the field is $\texttt{COL_POROSITY}$
   ```
 
 `COL_POROSITY` / `TOTAL_POROSITY`
-: Ratio of the bulk liquid volume to the total volume, $\varepsilon = V^{\ell} / (V^{\ell} + V^{p})$, where $V^{p}$ is the total volume of the particles including their pore liquid. Which of the two names applies is described above. Only used together with $\texttt{LIQUID_VOLUME}$ and fixes the particle volume to $V^{p} = V^{\ell} (1 - \varepsilon) / \varepsilon$. Required if $\texttt{NPARTYPE} \geq 1$, otherwise optional and defaulting to 1.
+: Ratio of the bulk liquid volume to the total volume, $\varepsilon = V^{\ell} / (V^{\ell} + V^{p})$, where $V^{p}$ is the total volume of the particles including their pore liquid. Which of the two names applies is described above. Only used together with $\texttt{LIQUID_VOLUME}$ and fixes the particle volume to $V^{p} = V^{\ell} (1 - \varepsilon) / \varepsilon$. Required if $\texttt{NPARTYPE} \geq 1$. A vessel without particles holds no solid for the porosity to account for, so there the field is optional, defaults to 1 and may take no other value.
 
   ```{list-table}
 
