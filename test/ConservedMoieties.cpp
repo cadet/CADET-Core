@@ -1810,21 +1810,19 @@ TEST_CASE("MCT liquid equilibrium MAL Jacobian vs AD", "[MCT],[MassActionLaw],[R
 	{
 		SECTION(opposingFlow ? "Opposing flow" : "Forward flow")
 		{
-			// The FD pattern check is skipped, since the inlet Jacobian couples all channels to the inlet of the first one
 			cadet::JsonParameterProvider jpp = createMCTWithBulkLiquidEquilibrium(2, opposingFlow);
-			cadet::test::column::testJacobianAD(jpp, 1e10, std::numeric_limits<float>::epsilon() * 100.0, {1.0, 1.0});
+			cadet::test::column::testJacobianAD(jpp, std::numeric_limits<float>::epsilon(), std::numeric_limits<float>::epsilon() * 100.0, {1.0, 1.0});
 		}
 	}
 }
 
-TEST_CASE("MCT liquid equilibrium MAL Jacobian vs FD including inlet", "[MCT],[MassActionLaw],[ReactionModel],[Jacobian],[FD],[Inlet],[CI],[ConservedMoieties]")
+TEST_CASE("MCT liquid equilibrium MAL Jacobian vs FD", "[MCT],[MassActionLaw],[ReactionModel],[Jacobian],[FD],[Inlet],[CI],[ConservedMoieties]")
 {
-	// One channel only, since the inlet Jacobian couples all channels to the inlet of the first one
 	for (int opposingFlow = 0; opposingFlow < 2; ++opposingFlow)
 	{
-		SECTION(opposingFlow ? "Backward flow" : "Forward flow")
+		SECTION(opposingFlow ? "Opposing flow" : "Forward flow")
 		{
-			cadet::JsonParameterProvider jpp = createMCTWithBulkLiquidEquilibrium(1, opposingFlow);
+			cadet::JsonParameterProvider jpp = createMCTWithBulkLiquidEquilibrium(2, opposingFlow);
 			cadet::IModelBuilder* const mb = cadet::createModelBuilder();
 			REQUIRE(nullptr != mb);
 			cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);

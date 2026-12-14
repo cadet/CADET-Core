@@ -567,7 +567,7 @@ void MultiChannelTransportModel::updateInletJacobian() CADET_NOEXCEPT
 				for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
 				{
 					if (L(moiety, comp) != 0.0)
-						_jacInlet.addElement(offset + moiety * idxr.strideColComp() + rad * idxr.strideChannelCell(), comp, L(moiety, comp) * f);
+						_jacInlet.addElement(offset + moiety * idxr.strideColComp() + rad * idxr.strideChannelCell(), rad * _disc.nComp + comp, L(moiety, comp) * f);
 				}
 			}
 		}
