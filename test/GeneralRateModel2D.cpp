@@ -119,7 +119,7 @@ TEST_CASE("GRM2D initial condition sensitivities with a single radial zone", "[G
 	cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_2D_GRM", "FV");
 
 	jpp.pushScope("discretization");
-	jpp.set("NRAD", 1);
+	jpp.set("RADIAL_NCOL", 1);
 	jpp.popScope();
 
 	cadet::test::column::testInitialConditionSensitivities(jpp);
@@ -325,7 +325,10 @@ TEST_CASE("GRM2D with 1 radial zone matches GRM", "[GRM],[GRM2D],[FV],[UnitOp],[
 
 	jpp.pushScope("discretization");
 	jpp.set("SPATIAL_SCHEME", "FV");
-	jpp.set("NRAD", 1);
+	// One config serves both units, so the axial count is there under the name each of them
+	// takes it under: the 1D unit reads NCOL, the 2D unit the direction it belongs to
+	jpp.set("AXIAL_NCOL", jpp.getInt("NCOL"));
+	jpp.set("RADIAL_NCOL", 1);
 	jpp.set("RADIAL_DISC_TYPE", "EQUIDISTANT");
 	jpp.set("LINEAR_SOLVER_BULK", "DENSE");
 	jpp.popScope();
@@ -509,8 +512,8 @@ TEST_CASE("2D column units apply the particle geometry", "[GRM2D],[FV],[DG2D],[U
 
 				cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_2D_GRM", "FV");
 				jpp.pushScope("discretization");
-				const unsigned int nCol = jpp.getInt("NCOL");
-				const unsigned int nRad = jpp.getInt("NRAD");
+				const unsigned int nCol = jpp.getInt("AXIAL_NCOL");
+				const unsigned int nRad = jpp.getInt("RADIAL_NCOL");
 				jpp.popScope();
 				jpp.pushScope("particle_type_000");
 				const double parRadius = jpp.getDouble("PAR_RADIUS");
@@ -588,7 +591,7 @@ TEST_CASE("GRM2D rejects a section dependent film diffusion with too few section
 	config["solver"]["sections"]["SECTION_TIMES"] = {0.0, 10.0, 20.0, 30.0};
 	config["solver"]["sections"]["SECTION_CONTINUITY"] = {0, 0};
 	config["solver"]["USER_SOLUTION_TIMES"] = {0.0, 10.0, 20.0, 30.0};
-	config["model"]["unit_000"]["discretization"]["NCOL"] = 4;
+	config["model"]["unit_000"]["discretization"]["AXIAL_NCOL"] = 4;
 	config["model"]["unit_000"]["particle_type_000"]["discretization"]["NCELLS"] = 2;
 	config["model"]["unit_000"]["particle_type_000"]["FILM_DIFFUSION"] = {6.9e-6, 6.9e-6};
 

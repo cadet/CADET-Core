@@ -566,7 +566,7 @@
   ```{list-table}
 
   * - **Type:** double
-    - **Length:** $\texttt{NRAD}$
+    - **Length:** $\texttt{RADIAL_NCOL}$
   ```
 
 `PARTICLE_COORDINATES_XXX`

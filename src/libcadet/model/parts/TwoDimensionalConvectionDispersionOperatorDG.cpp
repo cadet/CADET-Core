@@ -569,11 +569,11 @@ bool TwoDimensionalConvectionDispersionOperatorDG::configureModelDiscretization(
 
 	// The counts below are unsigned, so a negative value read from the input has to be rejected
 	// before the assignment, where it would turn into a huge number of nodes or elements
-	if (paramProvider.exists("AX_POLYDEG"))
+	if (paramProvider.exists("AXIAL_POLYDEG"))
 	{
-		const int axPolyDeg = paramProvider.getInt("AX_POLYDEG");
+		const int axPolyDeg = paramProvider.getInt("AXIAL_POLYDEG");
 		if (axPolyDeg < 1)
-			throw InvalidParameterException("Axial polynomial degree (AX_POLYDEG) must be at least 1, but is " + std::to_string(axPolyDeg));
+			throw InvalidParameterException("Axial polynomial degree (AXIAL_POLYDEG) must be at least 1, but is " + std::to_string(axPolyDeg));
 
 		_axPolyDeg = static_cast<unsigned int>(axPolyDeg);
 	}
@@ -581,36 +581,36 @@ bool TwoDimensionalConvectionDispersionOperatorDG::configureModelDiscretization(
 		_axPolyDeg = 4u; // default value
 
 	if (_axPolyDeg < 3u)
-		LOG(Warning) << "Polynomial degree > 2 in axial bulk discretization (cf. AX_POLYDEG) is always recommended for performance reasons.";
+		LOG(Warning) << "Polynomial degree > 2 in axial bulk discretization (cf. AXIAL_POLYDEG) is always recommended for performance reasons.";
 
 	_axNNodes = _axPolyDeg + 1u;
 
-	if (paramProvider.exists("AX_NELEM"))
+	if (paramProvider.exists("AXIAL_NELEM"))
 	{
-		const int axNElem = paramProvider.getInt("AX_NELEM");
+		const int axNElem = paramProvider.getInt("AXIAL_NELEM");
 		if (axNElem < 1)
-			throw InvalidParameterException("Field AX_NELEM has to be at least 1, but is " + std::to_string(axNElem));
+			throw InvalidParameterException("Field AXIAL_NELEM has to be at least 1, but is " + std::to_string(axNElem));
 
 		_axNElem = static_cast<unsigned int>(axNElem);
 	}
-	else if (paramProvider.exists("NCOL"))
+	else if (paramProvider.exists("AXIAL_NCOL"))
 	{
-		const int nCol = paramProvider.getInt("NCOL");
+		const int nCol = paramProvider.getInt("AXIAL_NCOL");
 		if (nCol < 1)
-			throw InvalidParameterException("Field NCOL has to be at least 1, but is " + std::to_string(nCol));
+			throw InvalidParameterException("Field AXIAL_NCOL has to be at least 1, but is " + std::to_string(nCol));
 
 		_axNElem = std::max(1u, static_cast<unsigned int>(nCol) / _axNNodes); // number of elements is rounded down
 	}
 	else
-		throw InvalidParameterException("Specify field AX_NELEM (or NCOL)");
+		throw InvalidParameterException("Specify field AXIAL_NELEM (or AXIAL_NCOL)");
 
 	_axNPoints = _axNNodes * _axNElem;
 
-	if (paramProvider.exists("RAD_POLYDEG"))
+	if (paramProvider.exists("RADIAL_POLYDEG"))
 	{
-		const int radPolyDeg = paramProvider.getInt("RAD_POLYDEG");
+		const int radPolyDeg = paramProvider.getInt("RADIAL_POLYDEG");
 		if (radPolyDeg < 1)
-			throw InvalidParameterException("Radial polynomial degree (RAD_POLYDEG) must be at least 1, but is " + std::to_string(radPolyDeg));
+			throw InvalidParameterException("Radial polynomial degree (RADIAL_POLYDEG) must be at least 1, but is " + std::to_string(radPolyDeg));
 
 		_radPolyDeg = static_cast<unsigned int>(radPolyDeg);
 	}
@@ -619,24 +619,24 @@ bool TwoDimensionalConvectionDispersionOperatorDG::configureModelDiscretization(
 
 	_radNNodes = _radPolyDeg + 1;
 
-	if (paramProvider.exists("RAD_NELEM"))
+	if (paramProvider.exists("RADIAL_NELEM"))
 	{
-		const int radNElem = paramProvider.getInt("RAD_NELEM");
+		const int radNElem = paramProvider.getInt("RADIAL_NELEM");
 		if (radNElem < 1)
-			throw InvalidParameterException("Field RAD_NELEM has to be at least 1, but is " + std::to_string(radNElem));
+			throw InvalidParameterException("Field RADIAL_NELEM has to be at least 1, but is " + std::to_string(radNElem));
 
 		_radNElem = static_cast<unsigned int>(radNElem);
 	}
-	else if (paramProvider.exists("NRAD"))
+	else if (paramProvider.exists("RADIAL_NCOL"))
 	{
-		const int nRad = paramProvider.getInt("NRAD");
+		const int nRad = paramProvider.getInt("RADIAL_NCOL");
 		if (nRad < 1)
-			throw InvalidParameterException("Field NRAD has to be at least 1, but is " + std::to_string(nRad));
+			throw InvalidParameterException("Field RADIAL_NCOL has to be at least 1, but is " + std::to_string(nRad));
 
 		_radNElem = std::max(1u, static_cast<unsigned int>(nRad) / _radNNodes); // number of elements is rounded down
 	}
 	else
-		throw InvalidParameterException("Specify field RAD_NELEM (or NRAD)");
+		throw InvalidParameterException("Specify field RADIAL_NELEM (or RADIAL_NCOL)");
 
 	_radNPoints = _radNNodes * _radNElem;
 	_elemNPoints = _axNNodes * _radNNodes;

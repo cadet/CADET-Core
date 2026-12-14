@@ -77,7 +77,7 @@
 
 `COL_POROSITY`
 
-: Column porosity, either constant (length is 1) or for each radial zone (length is $\texttt{RAD_NELEM}$).
+: Column porosity, either constant (length is 1) or for each radial zone (length is $\texttt{RADIAL_NELEM}$).
   In case of a spatially inhomogeneous setting, the $\texttt{SENS_PARTYPE}$ field is used for indexing the radial zone when specifying parameter sensitivities.
 
   A column without particles (`NPARTYPE` $= 0$) has no packing for the bulk liquid to flow
@@ -90,7 +90,7 @@
 
   * - **Type:** double
     - **Range:** $(0,1]$
-    - **Length:** $1 / \texttt{RAD_NELEM}$
+    - **Length:** $1 / \texttt{RADIAL_NELEM}$
   ```
 
 `NPARTYPE`
@@ -122,9 +122,9 @@
   This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{PAR_TYPE_VOLFRAC}$. Valid modes are:
 
   0. Radial-independent, axial-independent; length of $\texttt{PAR_TYPE_VOLFRAC}$ is $\texttt{NPARTYPE}$
-  1. Radial-dependent, axial-independent; length of $\texttt{PAR_TYPE_VOLFRAC}$ is $\texttt{RAD_NELEM} \cdot \texttt{NPARTYPE}$; ordering is radial-major
-  2. Axial-dependent; length of $\texttt{PAR_TYPE_VOLFRAC}$ is $\texttt{NCOL} \cdot \texttt{NPARTYPE}$; ordering is axial-major
-  3. Radial-dependent, axial-dependent; length of $\texttt{PAR_TYPE_VOLFRAC}$ is $\texttt{NCOL} \cdot \texttt{RAD_NELEM} \cdot \texttt{NPARTYPE}$; ordering is axial-radial-major
+  1. Radial-dependent, axial-independent; length of $\texttt{PAR_TYPE_VOLFRAC}$ is $\texttt{RADIAL_NELEM} \cdot \texttt{NPARTYPE}$; ordering is radial-major
+  2. Axial-dependent; length of $\texttt{PAR_TYPE_VOLFRAC}$ is $\texttt{AXIAL_NCOL} \cdot \texttt{NPARTYPE}$; ordering is axial-major
+  3. Radial-dependent, axial-dependent; length of $\texttt{PAR_TYPE_VOLFRAC}$ is $\texttt{AXIAL_NCOL} \cdot \texttt{RADIAL_NELEM} \cdot \texttt{NPARTYPE}$; ordering is axial-radial-major
 
   ```{list-table}
 
@@ -155,7 +155,7 @@
 
   * - **Type:** int
     - **Range:** $\{-1,1\}$
-    - **Length:** 1, $\texttt{RAD_NELEM}$, or $\texttt{RAD_NELEM} \cdot \texttt{NSEC}$ (section-major)
+    - **Length:** 1, $\texttt{RADIAL_NELEM}$, or $\texttt{RADIAL_NELEM} \cdot \texttt{NSEC}$ (section-major)
   ```
 
 `COL_DISPERSION_AXIAL`
@@ -176,13 +176,13 @@
 : Multiplexing mode of $\texttt{COL_DISPERSION_AXIAL}$. Determines whether $\texttt{COL_DISPERSION_AXIAL}$ is treated as component-, radial-, and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{COL_DISPERSION_AXIAL}$. Valid modes are:
 
   0. Component-independent, radial-independent, section-independent; length of $\texttt{COL_DISPERSION_AXIAL}$ is 1
-  1. Component-independent, radial-dependent, section-independent; length of $\texttt{COL_DISPERSION_AXIAL}$ is $\texttt{RAD_NELEM}$
+  1. Component-independent, radial-dependent, section-independent; length of $\texttt{COL_DISPERSION_AXIAL}$ is $\texttt{RADIAL_NELEM}$
   2. Component-dependent, radial-independent, section-independent; length of $\texttt{COL_DISPERSION_AXIAL}$ is $\texttt{NCOMP}$
-  3. Component-dependent, radial-dependent, section-independent; length of $\texttt{COL_DISPERSION_AXIAL}$ is $\texttt{NCOMP} \cdot \texttt{RAD_NELEM}$; ordering is radial-major
+  3. Component-dependent, radial-dependent, section-independent; length of $\texttt{COL_DISPERSION_AXIAL}$ is $\texttt{NCOMP} \cdot \texttt{RADIAL_NELEM}$; ordering is radial-major
   4. Component-independent, radial-independent, section-dependent; length of $\texttt{COL_DISPERSION_AXIAL}$ is $\texttt{NSEC}$
-  5. Component-independent, radial-dependent, section-dependent; length of $\texttt{COL_DISPERSION_AXIAL}$ is $\texttt{RAD_NELEM} \cdot \texttt{NSEC}$; ordering is section-major
+  5. Component-independent, radial-dependent, section-dependent; length of $\texttt{COL_DISPERSION_AXIAL}$ is $\texttt{RADIAL_NELEM} \cdot \texttt{NSEC}$; ordering is section-major
   6. Component-dependent, radial-independent, section-dependent; length of $\texttt{COL_DISPERSION_AXIAL}$ is $\texttt{NCOMP} \cdot \texttt{NSEC}$; ordering is section-major
-  7. Component-dependent, radial-dependent, section-dependent; length of $\texttt{COL_DISPERSION_AXIAL}$ is $\texttt{NCOMP} \cdot \texttt{RAD_NELEM} \cdot \texttt{NSEC}$; ordering is section-radial-major
+  7. Component-dependent, radial-dependent, section-dependent; length of $\texttt{COL_DISPERSION_AXIAL}$ is $\texttt{NCOMP} \cdot \texttt{RADIAL_NELEM} \cdot \texttt{NSEC}$; ordering is section-radial-major
 
   ```{list-table}
 
@@ -209,13 +209,13 @@
 : Multiplexing mode of $\texttt{COL_DISPERSION_RADIAL}$. Determines whether $\texttt{COL_DISPERSION_RADIAL}$ is treated as component-, radial-, and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{COL_DISPERSION_RADIAL}$. Valid modes are:
 
   0. Component-independent, radial-independent, section-independent; length of $\texttt{COL_DISPERSION_RADIAL}$ is 1
-  1. Component-independent, radial-dependent, section-independent; length of $\texttt{COL_DISPERSION_RADIAL}$ is $\texttt{RAD_NELEM}$
+  1. Component-independent, radial-dependent, section-independent; length of $\texttt{COL_DISPERSION_RADIAL}$ is $\texttt{RADIAL_NELEM}$
   2. Component-dependent, radial-independent, section-independent; length of $\texttt{COL_DISPERSION_RADIAL}$ is $\texttt{NCOMP}$
-  3. Component-dependent, radial-dependent, section-independent; length of $\texttt{COL_DISPERSION_RADIAL}$ is $\texttt{NCOMP} \cdot \texttt{RAD_NELEM}$; ordering is radial-major
+  3. Component-dependent, radial-dependent, section-independent; length of $\texttt{COL_DISPERSION_RADIAL}$ is $\texttt{NCOMP} \cdot \texttt{RADIAL_NELEM}$; ordering is radial-major
   4. Component-independent, radial-independent, section-dependent; length of $\texttt{COL_DISPERSION_RADIAL}$ is $\texttt{NSEC}$
-  5. Component-independent, radial-dependent, section-dependent; length of $\texttt{COL_DISPERSION_RADIAL}$ is $\texttt{RAD_NELEM} \cdot \texttt{NSEC}$; ordering is section-major
+  5. Component-independent, radial-dependent, section-dependent; length of $\texttt{COL_DISPERSION_RADIAL}$ is $\texttt{RADIAL_NELEM} \cdot \texttt{NSEC}$; ordering is section-major
   6. Component-dependent, radial-independent, section-dependent; length of $\texttt{COL_DISPERSION_RADIAL}$ is $\texttt{NCOMP} \cdot \texttt{NSEC}$; ordering is section-major
-  7. Component-dependent, radial-dependent, section-dependent; length of $\texttt{COL_DISPERSION_RADIAL}$ is $\texttt{NCOMP} \cdot \texttt{RAD_NELEM} \cdot \texttt{NSEC}$; ordering is section-radial-major
+  7. Component-dependent, radial-dependent, section-dependent; length of $\texttt{COL_DISPERSION_RADIAL}$ is $\texttt{NCOMP} \cdot \texttt{RADIAL_NELEM} \cdot \texttt{NSEC}$; ordering is section-radial-major
 
   ```{list-table}
 
@@ -226,7 +226,7 @@
 
 `INIT_C`
 
-: Initial concentrations for each component in all radial zones of the bulk mobile phase (length $\texttt{NCOMP}$), or for each component in each radial zone (length $\texttt{NCOMP} \cdot \texttt{RAD_NELEM}$, ordering radial-major)
+: Initial concentrations for each component in all radial zones of the bulk mobile phase (length $\texttt{NCOMP}$), or for each component in each radial zone (length $\texttt{NCOMP} \cdot \texttt{RADIAL_NELEM}$, ordering radial-major)
 
   **Unit:** $\mathrm{mol}\,\mathrm{m}_{\mathrm{IV}}^{-3}$
 
@@ -234,7 +234,7 @@
 
   * - **Type:** double
     - **Range:** $\geq 0$
-    - **Length:** $\texttt{NCOMP} / \texttt{NCOMP} \cdot \texttt{RAD_NELEM}$
+    - **Length:** $\texttt{NCOMP} / \texttt{NCOMP} \cdot \texttt{RADIAL_NELEM}$
   ```
 
 `INIT_STATE`
@@ -326,7 +326,7 @@ For further information on the choice of discretization methods and their parame
 
   * - **Type:** double
     - **Range:** $[0, 1]$
-    - **Length:** $\texttt{NCOL} + 1$
+    - **Length:** $\texttt{AXIAL_NCOL} + 1$
   ```
 
 `RADIAL_DISC_TYPE`
@@ -351,15 +351,15 @@ For further information on the choice of discretization methods and their parame
 
   * - **Type:** double
     - **Range:** $[0, 1]$
-    - **Length:** $\texttt{RAD_NELEM} + 1$
+    - **Length:** $\texttt{RADIAL_NELEM} + 1$
   ```
 
 ## Discontinuous Galerkin
 
-`AX_POLYDEG`
+`AXIAL_POLYDEG`
 
 : DG polynomial degree for axial discretization. Optional, defaults to 4 and $N^z_d \in \{3, 4, 5\}$ is recommended.
-  The total number of axial discrete points is given by (`AX_POLYDEG` + 1 ) * `AX_NELEM`
+  The total number of axial discrete points is given by (`AXIAL_POLYDEG` + 1 ) * `AXIAL_NELEM`
 
   ```{list-table}
 
@@ -368,9 +368,9 @@ For further information on the choice of discretization methods and their parame
     - **Length:** 1
   ```
 
-`AX_NELEM`
+`AXIAL_NELEM`
 
-: Number of axial column discretization DG elements. Optional and inferred from `NCOL` if left out. The total number of axial discrete points is given by (`AX_POLYDEG` + 1 ) * `AX_NELEM`
+: Number of axial column discretization DG elements. Optional and inferred from `AXIAL_NCOL` if left out. The total number of axial discrete points is given by (`AXIAL_POLYDEG` + 1 ) * `AXIAL_NELEM`
 
   ```{list-table}
 
@@ -379,10 +379,10 @@ For further information on the choice of discretization methods and their parame
     - **Length:** 1
   ```
 
-`RAD_POLYDEG`
+`RADIAL_POLYDEG`
 
 : DG polynomial degree for radial discretization. Optional, defaults to 4 and $N^r_d \in \{3, 4, 5\}$ is recommended, and should generally be the same as the axial degree.
-  The total number of radial discrete points is given by (`RAD_POLYDEG` + 1 ) * `RAD_NELEM`
+  The total number of radial discrete points is given by (`RADIAL_POLYDEG` + 1 ) * `RADIAL_NELEM`
 
   ```{list-table}
 
@@ -391,11 +391,11 @@ For further information on the choice of discretization methods and their parame
     - **Length:** 1
   ```
 
-`RAD_NELEM`
+`RADIAL_NELEM`
 
 : Number of radial column discretization DG elements.
-  Optional and inferred from `NRAD` if left out.
-  The total number of radial discrete points is given by (`RAD_POLYDEG` + 1 ) * `RAD_NELEM`.
+  Optional and inferred from `RADIAL_NCOL` if left out.
+  The total number of radial discrete points is given by (`RADIAL_POLYDEG` + 1 ) * `RADIAL_NELEM`.
 
   ```{list-table}
 
@@ -419,7 +419,7 @@ For further information on the choice of discretization methods and their parame
 
 ## Finite Volumes
 
-`NCOL`
+`AXIAL_NCOL`
 
 : Number of axial column discretization cells
 
@@ -430,10 +430,10 @@ For further information on the choice of discretization methods and their parame
     - **Length:** 1
   ```
 
-`NRAD`
+`RADIAL_NCOL`
 
 : Number of radial column discretization cells.
-  Replaces the `RAD_NELEM` field in the length specification of parameters.
+  Replaces the `RADIAL_NELEM` field in the length specification of parameters.
 
   ```{list-table}
 
@@ -487,12 +487,12 @@ identically named fields in {ref}`ffmodelsolver`, which size the GMRES of the ne
 
 `MAX_KRYLOV`
 
-: Defines the size of the Krylov subspace in the iterative linear GMRES solver (0: $\texttt{MAX_KRYLOV} = \texttt{NCOL} \cdot \texttt{NRAD} \cdot \texttt{NCOMP} \cdot \texttt{NPARTYPE}$)
+: Defines the size of the Krylov subspace in the iterative linear GMRES solver (0: $\texttt{MAX_KRYLOV} = \texttt{NCOL} \cdot \texttt{RADIAL_NCOL} \cdot \texttt{NCOMP} \cdot \texttt{NPARTYPE}$)
 
   ```{list-table}
 
   * - **Type:** int
-    - **Range:** $\{0, \dots, \texttt{NCOL} \cdot \texttt{NRAD} \cdot \texttt{NCOMP} \cdot \texttt{NPARTYPE} \}$
+    - **Range:** $\{0, \dots, \texttt{NCOL} \cdot \texttt{RADIAL_NCOL} \cdot \texttt{NCOMP} \cdot \texttt{NPARTYPE} \}$
     - **Length:** 1
   ```
 

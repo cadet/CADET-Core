@@ -193,19 +193,19 @@ namespace particle
 
 			if (DGmethod)
 			{
-				if (jpp.exists("AX_POLYDEG"))
+				if (jpp.exists("AXIAL_POLYDEG"))
 				{
-					nCol = (jpp.getInt("AX_POLYDEG") + 1) * jpp.getInt("AX_NELEM");
-					nRad = (jpp.getInt("RAD_NELEM"));
+					nCol = (jpp.getInt("AXIAL_POLYDEG") + 1) * jpp.getInt("AXIAL_NELEM");
+					nRad = (jpp.getInt("RADIAL_NELEM"));
 				}
 				else
 					nCol = (jpp.getInt("POLYDEG") + 1) * jpp.getInt("NELEM");
 			}
 			else
 			{
-				nCol = jpp.getInt("NCOL");
-				if (jpp.exists("NRAD"))
-					nRad = jpp.getInt("NRAD");
+				nCol = jpp.getInt(jpp.exists("AXIAL_NCOL") ? "AXIAL_NCOL" : "NCOL");
+				if (jpp.exists("RADIAL_NCOL"))
+					nRad = jpp.getInt("RADIAL_NCOL");
 			}
 		}
 		

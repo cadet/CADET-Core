@@ -52,6 +52,13 @@ bool isTwoDimensionalBulk(const std::string& uoType)
 	return (uoType.find("_2D") != std::string::npos) || (uoType.find("2D_") != std::string::npos);
 }
 
+// The field that states how many cells the bulk holds along the flow path. A two dimensional
+// bulk names the direction of each of its counts, a one dimensional one has only the one
+const char* axialCellCount(const std::string& uoType)
+{
+	return isTwoDimensionalBulk(uoType) ? "AXIAL_NCOL" : "NCOL";
+}
+
 // Derives the UNIT_TYPE string from a test uoType tag such as RADIAL_COLUMN_MODEL_1D_GRM.
 // The tags carry the geometry and the particle model, which the interface states through
 // GEOMETRY and the particle group, so most of them map onto the generic column.
@@ -175,7 +182,7 @@ json createColumnWithSMAJson(const std::string& uoType, const std::string& spati
 
 		if (bulkMethod == "FV")
 		{
-			disc["NCOL"] = 16;
+			disc[axialCellCount(uoType)] = 16;
 			disc["MAX_KRYLOV"] = 0;
 			disc["GS_TYPE"] = 1;
 			disc["MAX_RESTARTS"] = 10;
@@ -190,8 +197,8 @@ json createColumnWithSMAJson(const std::string& uoType, const std::string& spati
 
 			if (uoType.find("_2D") != std::string::npos || uoType.find("2D_") != std::string::npos)
 			{
-				disc["NCOL"] = 8;
-				disc["NRAD"] = 3;
+				disc[axialCellCount(uoType)] = 8;
+				disc["RADIAL_NCOL"] = 3;
 				discPar["NCELLS"] = 3;
 				disc["RADIAL_DISC_TYPE"] = "EQUIDISTANT";
 			}
@@ -200,10 +207,10 @@ json createColumnWithSMAJson(const std::string& uoType, const std::string& spati
 		{
 			if (uoType.find("_2D") != std::string::npos || uoType.find("2D_") != std::string::npos)
 			{
-				disc["AX_POLYDEG"] = 2;
-				disc["AX_NELEM"] = 2;
-				disc["RAD_POLYDEG"] = 2;
-				disc["RAD_NELEM"] = 1;
+				disc["AXIAL_POLYDEG"] = 2;
+				disc["AXIAL_NELEM"] = 2;
+				disc["RADIAL_POLYDEG"] = 2;
+				disc["RADIAL_NELEM"] = 1;
 				discPar["PAR_POLYDEG"] = 1;
 				discPar["PAR_NELEM"] = 1;
 				disc["RADIAL_DISC_TYPE"] = "EQUIDISTANT";
@@ -228,7 +235,7 @@ json createColumnWithSMAJson(const std::string& uoType, const std::string& spati
 
 		if (uoType == "MULTI_CHANNEL_TRANSPORT")
 		{
-			disc["NCOL"] = 16;
+			disc[axialCellCount(uoType)] = 16;
 		}
 
 		discPar["DISC_TYPE"] = std::string("EQUIDISTANT");
@@ -388,7 +395,7 @@ json createColumn2ParType1GeneralRate1HomoParticleBothWithTwoCompLinearJson(cons
 
 		if (bulkMethod == "FV")
 		{
-			disc["NCOL"] = 15;
+			disc[axialCellCount(uoType)] = 15;
 
 			disc["MAX_KRYLOV"] = 0;
 			disc["GS_TYPE"] = 1;
@@ -415,15 +422,15 @@ json createColumn2ParType1GeneralRate1HomoParticleBothWithTwoCompLinearJson(cons
 
 			if (bulkMethod == "DG")
 			{
-				disc["AX_POLYDEG"] = 4;
-				disc["AX_NELEM"] = 2;
-				disc["RAD_POLYDEG"] = 2;
-				disc["RAD_NELEM"] = 1;
+				disc["AXIAL_POLYDEG"] = 4;
+				disc["AXIAL_NELEM"] = 2;
+				disc["RADIAL_POLYDEG"] = 2;
+				disc["RADIAL_NELEM"] = 1;
 			}
 			else if (bulkMethod == "FV")
 			{
-				disc["NCOL"] = 8;
-				disc["NRAD"] = 3;
+				disc[axialCellCount(uoType)] = 8;
+				disc["RADIAL_NCOL"] = 3;
 			}
 		}
 
@@ -439,7 +446,7 @@ json createColumn2ParType1GeneralRate1HomoParticleBothWithTwoCompLinearJson(cons
 			parDisc["NCELLS"] = 3;
 
 		if (uoType == "MULTI_CHANNEL_TRANSPORT")
-			disc["NCOL"] = 8;
+			disc[axialCellCount(uoType)] = 8;
 
 		disc["USE_ANALYTIC_JACOBIAN"] = true;
 
@@ -545,7 +552,7 @@ json createColumnWithTwoCompLinearJson(const std::string& uoType, const std::str
 
 		if (bulkMethod == "FV")
 		{
-			disc["NCOL"] = 15;
+			disc[axialCellCount(uoType)] = 15;
 
 			disc["MAX_KRYLOV"] = 0;
 			disc["GS_TYPE"] = 1;
@@ -581,21 +588,21 @@ json createColumnWithTwoCompLinearJson(const std::string& uoType, const std::str
 
 			if (bulkMethod == "DG")
 			{
-				disc["AX_POLYDEG"] = 4;
-				disc["AX_NELEM"] = 2;
-				disc["RAD_POLYDEG"] = 2;
-				disc["RAD_NELEM"] = 1;
+				disc["AXIAL_POLYDEG"] = 4;
+				disc["AXIAL_NELEM"] = 2;
+				disc["RADIAL_POLYDEG"] = 2;
+				disc["RADIAL_NELEM"] = 1;
 			}
 			else if (bulkMethod == "FV")
 			{
-				disc["NCOL"] = 8;
-				disc["NRAD"] = 3;
+				disc[axialCellCount(uoType)] = 8;
+				disc["RADIAL_NCOL"] = 3;
 				parDisc["NCELLS"] = 3;
 			}
 		}
 
 		if (uoType == "MULTI_CHANNEL_TRANSPORT")
-			disc["NCOL"] = 8;
+			disc[axialCellCount(uoType)] = 8;
 
 		parDisc["DISC_TYPE"] = std::string("EQUIDISTANT");
 
@@ -973,11 +980,11 @@ cadet::JsonParameterProvider createPulseInjectionColumn(const std::string& uoTyp
 				{
 					if (uoType.find("_2D") != std::string::npos || uoType.find("2D_") != std::string::npos)
 					{
-						disc["NRAD"] = 3;
+						disc["RADIAL_NCOL"] = 3;
 						disc["RADIAL_DISC_TYPE"] = "EQUIDISTANT";
 					}
 
-					disc["NCOL"] = 10;
+					disc[axialCellCount(uoType)] = 10;
 					parDisc["NCELLS"] = 4;
 					parDisc["SPATIAL_METHOD"] = parMethod;
 
@@ -998,10 +1005,10 @@ cadet::JsonParameterProvider createPulseInjectionColumn(const std::string& uoTyp
 					if (uoType.find("_2D") != std::string::npos || uoType.find("2D_") != std::string::npos)
 					{
 						disc["RADIAL_DISC_TYPE"] = "EQUIDISTANT";
-						disc["AX_POLYDEG"] = 3;
-						disc["AX_NELEM"] = 2;
-						disc["RAD_POLYDEG"] = 2;
-						disc["RAD_NELEM"] = 1;
+						disc["AXIAL_POLYDEG"] = 3;
+						disc["AXIAL_NELEM"] = 2;
+						disc["RADIAL_POLYDEG"] = 2;
+						disc["RADIAL_NELEM"] = 1;
 					}
 					else
 					{
@@ -1302,9 +1309,9 @@ json createLinearBenchmarkColumnJson(bool dynamicBinding, bool nonBinding, const
 
 		if (bulkMethod == "FV")
 		{
-			disc["NCOL"] = 512;
+			disc[axialCellCount(uoType)] = 512;
 			if (model2D)
-				disc["NRAD"] = 3;
+				disc["RADIAL_NCOL"] = 3;
 
 			disc["MAX_KRYLOV"] = 0;
 			disc["GS_TYPE"] = 1;
@@ -1322,10 +1329,10 @@ json createLinearBenchmarkColumnJson(bool dynamicBinding, bool nonBinding, const
 		{
 			if (model2D)
 			{
-				disc["AX_POLYDEG"] = 1;
-				disc["AX_NELEM"] = 1;
-				disc["RAD_POLYDEG"] = 2;
-				disc["RAD_NELEM"] = 1;
+				disc["AXIAL_POLYDEG"] = 1;
+				disc["AXIAL_NELEM"] = 1;
+				disc["RADIAL_POLYDEG"] = 2;
+				disc["RADIAL_NELEM"] = 1;
 			}
 			else
 			{

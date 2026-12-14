@@ -591,7 +591,7 @@ bool ColumnModel2D::configure(IParameterProvider& paramProvider)
 	}
 
 	if (_disc.nParType * _disc.axNPoints * _disc.radNPoints != _parTypeVolFrac.size())
-		throw InvalidParameterException("Number of elements in field PAR_TYPE_VOLFRAC does not match number of particle types times (RAD_POLYDEG+1)*RAD_NELEM * (AX_POLYDEG+1)*AX_NELEM");
+		throw InvalidParameterException("Number of elements in field PAR_TYPE_VOLFRAC does not match number of particle types times (RADIAL_POLYDEG+1)*RADIAL_NELEM * (AXIAL_POLYDEG+1)*AXIAL_NELEM");
 
 	// A single volume fraction is a fraction of the solid phase, so it is in [0, 1] on its own.
 	// The sum below does not imply this, since it is also met by entries that cancel each other.

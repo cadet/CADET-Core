@@ -56,7 +56,7 @@ $$ (BCRadial2DOuter)
 While the inner condition Eq.{eq}`BCRadial2DInner` represents symmetry at the column center, the outer condition Eq. {eq}`BCRadial2DOuter` is a no-flux condition.
 
 Using the inlet boundary condition Eq. {eq}`BCInlet2D`, each radial zone is equipped with its own inlet and outlet port.
-That is, this unit operation has as many inlet and outlet ports as it has radial zones (parameter `NRAD` in the `discretization` group).
+That is, this unit operation has as many inlet and outlet ports as it has radial zones (parameter `RADIAL_NCOL` in the `discretization` group).
 This allows each radial zone to have its own inlet profile, which enables modeling of flow distribution in the frits by sending the feed through varying hold-up volumes before injecting it into a radial zone.
 
 (muopgrmflow2d)=

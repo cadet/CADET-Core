@@ -206,7 +206,8 @@ namespace column
 
 		jpp.pushScope("discretization");
 
-		jpp.set("NCOL", static_cast<int>(nCol));
+		// A two dimensional bulk takes its axial count under the direction it belongs to
+		jpp.set(jpp.exists("AXIAL_NCOL") ? "AXIAL_NCOL" : "NCOL", static_cast<int>(nCol));
 
 		jpp.popScope();
 	
@@ -291,7 +292,7 @@ namespace column
 			jpp.pushScope("discretization");
 		}
 		else
-			jpp.set("NRAD", static_cast<int>(nRad));
+			jpp.set("RADIAL_NCOL", static_cast<int>(nRad));
 
 		jpp.popScope();
 

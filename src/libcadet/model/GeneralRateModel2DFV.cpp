@@ -413,13 +413,13 @@ bool GeneralRateModel2DFV::configureModelDiscretization(IParameterProvider& para
 
 	paramProvider.pushScope("discretization");
 
-	const int nCol = paramProvider.getInt("NCOL");
+	const int nCol = paramProvider.getInt("AXIAL_NCOL");
 	if (nCol < 1)
-		throw InvalidParameterException("Field NCOL has to be at least 1, but is " + std::to_string(nCol));
+		throw InvalidParameterException("Field AXIAL_NCOL has to be at least 1, but is " + std::to_string(nCol));
 
-	const int nRad = paramProvider.getInt("NRAD");
+	const int nRad = paramProvider.getInt("RADIAL_NCOL");
 	if (nRad < 1)
-		throw InvalidParameterException("Field NRAD has to be at least 1, but is " + std::to_string(nRad));
+		throw InvalidParameterException("Field RADIAL_NCOL has to be at least 1, but is " + std::to_string(nRad));
 
 	_disc.nCol = static_cast<unsigned int>(nCol);
 	_disc.nRad = static_cast<unsigned int>(nRad);

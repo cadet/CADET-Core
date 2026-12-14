@@ -233,10 +233,10 @@
         }
       },
       "discretization": {
-        "AX_POLYDEG": 3,
-        "AX_NELEM": 8,
-        "RAD_POLYDEG": 3,
-        "RAD_NELEM": 3,
+        "AXIAL_POLYDEG": 3,
+        "AXIAL_NELEM": 8,
+        "RADIAL_POLYDEG": 3,
+        "RADIAL_NELEM": 3,
         "RADIAL_DISC_TYPE": "EQUIDISTANT",
         "SPATIAL_METHOD": "DG",
         "USE_ANALYTIC_JACOBIAN": true

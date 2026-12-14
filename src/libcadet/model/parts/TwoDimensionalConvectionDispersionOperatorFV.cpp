@@ -85,7 +85,7 @@ cadet::model::MultiplexMode readAndRegisterMultiplexParam(cadet::IParameterProvi
 		{
 			mode = cadet::model::MultiplexMode::RadialSection;
 			if (values.size() % nRad != 0)
-				throw cadet::InvalidParameterException("Number of elements in field " + name + " is not a positive multiple of NRAD (" + std::to_string(nRad) + ")");
+				throw cadet::InvalidParameterException("Number of elements in field " + name + " is not a positive multiple of RADIAL_NCOL (" + std::to_string(nRad) + ")");
 
 			nSec = values.size() / nRad;
 		}
@@ -101,7 +101,7 @@ cadet::model::MultiplexMode readAndRegisterMultiplexParam(cadet::IParameterProvi
 		{
 			mode = cadet::model::MultiplexMode::ComponentRadialSection;
 			if (values.size() % (nComp * nRad) != 0)
-				throw cadet::InvalidParameterException("Number of elements in field " + name + " is not a positive multiple of NCOMP * NRAD (" + std::to_string(nComp * nRad) + ")");
+				throw cadet::InvalidParameterException("Number of elements in field " + name + " is not a positive multiple of NCOMP * RADIAL_NCOL (" + std::to_string(nComp * nRad) + ")");
 
 			nSec = values.size() / (nComp * nRad);
 		}
@@ -867,7 +867,7 @@ bool TwoDimensionalConvectionDispersionOperatorFV::configure(UnitOpIdx unitOpIdx
 		readScalarParameterOrArray(_colPorosities, paramProvider, "COL_POROSITY", 1);
 
 	if ((_colPorosities.size() != 1) && (_colPorosities.size() != _nRad))
-		throw InvalidParameterException("Number of elements in field COL_POROSITY is neither 1 nor NRAD (" + std::to_string(_nRad) + ")");
+		throw InvalidParameterException("Number of elements in field COL_POROSITY is neither 1 nor RADIAL_NCOL (" + std::to_string(_nRad) + ")");
 
 	for (std::size_t i = 0; i < _colPorosities.size(); ++i)
 	{
@@ -930,7 +930,7 @@ bool TwoDimensionalConvectionDispersionOperatorFV::configure(UnitOpIdx unitOpIdx
 	_flowDirection = readFlowDirection(paramProvider, unitOpIdx);
 
 	if ((_flowDirection.size() != 1) && (_flowDirection.size() % _nRad != 0))
-		throw InvalidParameterException("Number of elements in field FLOW_DIRECTION is neither 1 nor a positive multiple of NRAD (" + std::to_string(_nRad) + ")");
+		throw InvalidParameterException("Number of elements in field FLOW_DIRECTION is neither 1 nor a positive multiple of RADIAL_NCOL (" + std::to_string(_nRad) + ")");
 
 	if (_flowDirection.size() == 1)
 		_flowDirection = std::vector<double>(_nRad, _flowDirection[0]);
