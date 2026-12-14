@@ -694,20 +694,22 @@ bool MultiChannelConvectionDispersionOperator::configureModelDiscretization(IPar
 
 	const std::string recType = paramProvider.exists("RECONSTRUCTION") ? paramProvider.getString("RECONSTRUCTION") : "WENO";
 
-	if (paramProvider.exists("GRID_FACES"))
+	// The cross section area of a channel is constant, so cells of equal volume are cells of
+	// equal extent and EQUIVOLUME asks for the equidistant grid
+	const GridType gridType = readGridType(paramProvider, "", "for the channels");
+
+	if (gridType == GridType::UserDefined)
 	{
-		readScalarParameterOrArray(_cellFaces, paramProvider, "GRID_FACES", 1);
-		if (_cellFaces.size() < 5)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be at least 5");
+		const std::vector<double> faces = readGridFaces(paramProvider, "", _nCol + 1, "for the channels");
 
-		if (_cellFaces.size() != _nCol + 1)
-			throw InvalidParameterException("Number of elements in field GRID_FACES must be NCOL + 1");
+		if (faces.size() < 5)
+			throw InvalidParameterException("Field GRID_FACES must have at least 5 entries, which is what the WENO35 reconstruction needs at the first and last cell");
 
-		const double lastFace = static_cast<double>(_cellFaces.back());
-		if (std::abs(lastFace - static_cast<double>(_colLength)) > 1e-12)
-			throw InvalidParameterException("Last entry of GRID_FACES must match BED_LENGTH");
-		if (_cellFaces[0] > 1e-15)
-			throw InvalidParameterException("First entry of GRID_FACES must be zero");
+		// The faces say how the channels are divided; the bed length says how far they reach.
+		// Every channel is divided the same way.
+		_cellFaces.resize(_nCol + 1);
+		for (unsigned int i = 0; i <= _nCol; ++i)
+			_cellFaces[i] = faces[i] * _colLength;
 
 		// Check if grid is equidistant
 		const double firstWidth = static_cast<double>(_cellFaces[1] - _cellFaces[0]);

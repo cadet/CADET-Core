@@ -899,12 +899,18 @@ inline GridType readGridType(IParameterProvider& paramProvider, const std::strin
 	const std::string field = prefix + "DISC_TYPE";
 	const std::string type = paramProvider.exists(field) ? paramProvider.getString(field) : "EQUIDISTANT";
 
+	if (type == "USER_DEFINED")
+		return GridType::UserDefined;
+
+	// Faces that nothing asks for would be read by no one, and a grid silently laid out
+	// against what the input says is worse than an input that is refused
+	if (paramProvider.exists(prefix + "GRID_FACES"))
+		throw InvalidParameterException("Field " + prefix + "GRID_FACES was given " + what + ", which asks for " + field + " = USER_DEFINED, but " + field + " is " + type);
+
 	if (type == "EQUIDISTANT")
 		return GridType::Equidistant;
 	if (type == "EQUIVOLUME")
 		return GridType::Equivolume;
-	if (type == "USER_DEFINED")
-		return GridType::UserDefined;
 
 	throw InvalidParameterException("Unknown " + field + " \"" + type + "\" " + what + ", allowed values are EQUIDISTANT, EQUIVOLUME and USER_DEFINED");
 }

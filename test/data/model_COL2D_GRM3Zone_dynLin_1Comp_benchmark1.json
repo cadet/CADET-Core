@@ -224,7 +224,7 @@
         },
         "discretization": {
           "SPATIAL_METHOD": "DG",
-          "PAR_DISC_TYPE": [
+          "DISC_TYPE": [
             "EQUIDISTANT"
           ],
           "PAR_POLYDEG": 3,

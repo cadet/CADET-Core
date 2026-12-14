@@ -157,7 +157,7 @@ json createColumnWithSMAJson(const std::string& uoType)
 		{
 			json disc;
 			disc["NCELLS"] = 4;
-			disc["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+			disc["DISC_TYPE"] = std::string("EQUIDISTANT");
 			parType["discretization"] = disc;
 		}
 
@@ -460,7 +460,7 @@ json createStepColumnWithSMAJson(const std::string& uoType)
 		{
 			json disc;
 			disc["NCELLS"] = 2;
-			disc["PAR_DISC_TYPE"] = std::string("EQUIDISTANT");
+			disc["DISC_TYPE"] = std::string("EQUIDISTANT");
 			parType["discretization"] = disc;
 		}
 

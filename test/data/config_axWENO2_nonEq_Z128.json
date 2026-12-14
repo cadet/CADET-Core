@@ -74,6 +74,7 @@
         "FLOW_DIRECTION": 1,
         "CROSS_SECTION_AREA": 100.0,
         "discretization": {
+          "DISC_TYPE": "USER_DEFINED",
           "GRID_FACES": [
             0.0,
             1.0811975393654194e-05,

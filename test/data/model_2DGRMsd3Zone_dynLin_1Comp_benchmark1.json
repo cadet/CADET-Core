@@ -207,9 +207,6 @@
           "MAX_RESTARTS": 10,
           "NCOL": 16,
           "NRAD": 12,
-          "PAR_DISC_TYPE": [
-            "EQUIDISTANT"
-          ],
           "RADIAL_DISC_TYPE": "EQUIDISTANT",
           "SCHUR_SAFETY": 1e-08,
           "SPATIAL_METHOD": "FV",

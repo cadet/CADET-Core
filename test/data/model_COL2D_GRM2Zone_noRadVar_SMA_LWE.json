@@ -240,7 +240,7 @@
           },
           "discretization": {
             "SPATIAL_METHOD": "DG",
-            "PAR_DISC_TYPE": "EQUIDISTANT",
+            "DISC_TYPE": "EQUIDISTANT",
             "PAR_NELEM": 1,
             "PAR_POLYDEG": 3
           }
