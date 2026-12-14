@@ -1,7 +1,7 @@
 (cstr-config)=
 # Continuous stirred tank reactor model
 
-## Group /input/model/unit_XXX - UNIT_TYPE = CSTR
+## Group /input/model/unit_XXX - UNIT_TYPE = STIRRED_TANK
 
 For information on model equations, refer to {ref}`cstr-model`.
 
@@ -12,7 +12,7 @@ For information on model equations, refer to {ref}`cstr-model`.
   ```{list-table}
 
   * - **Type:** string
-    - **Range:** $\texttt{CSTR}$
+    - **Range:** $\texttt{STIRRED_TANK}$
     - **Length:** 1
   ```
 
@@ -132,7 +132,10 @@ Note that changing one of the two volumes leaves the other one untouched, so the
 
 `FLOWRATE_FILTER`
 
-: Flow rate of pure liquid without components (optional, defaults to $0$)
+: Flow rate of pure liquid without components (optional, defaults to $0$).
+  Only available for $\texttt{UNIT_TYPE} = \texttt{STIRRED_TANK}$: a column of
+  $\texttt{SPATIAL_RESOLUTION_BULK} = \texttt{0D}$ is a column, and all of what flows into a
+  column flows out of it again.
 
   **Unit:** $\mathrm{m}^{3}\,\mathrm{s}^{-1}$
 

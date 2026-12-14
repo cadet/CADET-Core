@@ -1,7 +1,7 @@
 (multi-channel-transport-model-config)=
 # Multichannel Transport model (MCT model)
 
-## Group /input/model/unit_XXX - UNIT_TYPE = MULTI_CHANNEL_TRANSPORT
+## Group /input/model/unit_XXX - UNIT_TYPE = MULTICHANNEL
 
 For information on model equations, refer to {ref}`multi-channel-transport-model-model`.
 
@@ -12,7 +12,7 @@ For information on model equations, refer to {ref}`multi-channel-transport-model
   ```{list-table}
 
   * - **Type:** string
-    - **Range:** $\texttt{MULTI_CHANNEL_TRANSPORT}$
+    - **Range:** $\texttt{MULTICHANNEL}$
     - **Length:** 1
   ```
 
@@ -139,7 +139,7 @@ For information on model equations, refer to {ref}`multi-channel-transport-model
 
   * - **Type:** int
     - **Range:** $\{0, \dots, 3 \}$
-    - **Length:** 1
+    - **Length:** 1, $\texttt{NCHANNEL}$, or $\texttt{NCHANNEL} \cdot \texttt{NSEC}$ (section-major)
   ```
 
 `EXCHANGE_MODEL`
@@ -237,7 +237,7 @@ For information on model equations, refer to {ref}`multi-channel-transport-model
 
 Each reaction is specified in another subgroup `liquid_reaction_YYY`, see {ref}`ffreaction`.
 
-## Group /input/model/unit_XXX/discretization - UNIT_TYPE = MULTI_CHANNEL_TRANSPORT
+## Group /input/model/unit_XXX/discretization - UNIT_TYPE = MULTICHANNEL
 
 `USE_ANALYTIC_JACOBIAN`
 

@@ -39,7 +39,7 @@
       }
     },
     "unit_001": {
-      "UNIT_TYPE": "CSTR",
+      "UNIT_TYPE": "STIRRED_TANK",
       "NCOMP": 1,
       "LIQUID_VOLUME": 2e-04,
       "COL_POROSITY": 0.8750000000000001,

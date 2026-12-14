@@ -53,7 +53,7 @@
       }
     },
     "unit_001": {
-      "UNIT_TYPE": "COLUMN_MODEL_1D",
+      "UNIT_TYPE": "COLUMN",
       "GEOMETRY": "CYLINDER",
       "CROSS_SECTION_AREA": 0.28202115158636897,
       "BED_LENGTH": 0.014,

@@ -219,7 +219,7 @@ bool ColumnModel1D<ConvDispOperator>::configureModelDiscretization(IParameterPro
 			throw InvalidParameterException("Unit type was specified as " + unitName + ", but group " + parGroup + " is missing");
 		paramProvider.pushScope(parGroup);
 
-		if (unitName == "COLUMN_MODEL_1D" || unitName == "RADIAL_COLUMN_MODEL_1D" || unitName == "FRUSTUM_COLUMN_MODEL_1D")
+		if (unitName == "COLUMN")
 		{
 			const bool filmDiffusion = paramProvider.getBool("HAS_FILM_DIFFUSION");
 			const bool poreDiffusion = paramProvider.exists("HAS_PORE_DIFFUSION") ? paramProvider.getBool("HAS_PORE_DIFFUSION") : false;
@@ -242,7 +242,7 @@ bool ColumnModel1D<ConvDispOperator>::configureModelDiscretization(IParameterPro
 				particleType = ParticleModel(filmDiffusion, poreDiffusion, surfaceDiffusion).getParticleTransportType();
 			}
 
-			if (unitName == "GENERAL_RATE_MODEL" || unitName == "RADIAL_GENERAL_RATE_MODEL" || unitName == "FRUSTUM_GENERAL_RATE_MODEL")
+			if (unitName == "GENERAL_RATE_MODEL")
 			{
 				particleType = particleType == "NONE" ? "GENERAL_RATE_PARTICLE" : particleType;
 
@@ -251,7 +251,7 @@ bool ColumnModel1D<ConvDispOperator>::configureModelDiscretization(IParameterPro
 				else
 					throw InvalidParameterException("Unit type was specified as " + unitName + ", which is inconsistent with specified particle model " + particleType);
 			}
-			else if (unitName == "LUMPED_RATE_MODEL_WITH_PORES" || unitName == "RADIAL_LUMPED_RATE_MODEL_WITH_PORES" || unitName == "FRUSTUM_LUMPED_RATE_MODEL_WITH_PORES")
+			else if (unitName == "LUMPED_RATE_MODEL_WITH_PORES")
 			{
 				particleType = particleType == "NONE" ? "HOMOGENEOUS_PARTICLE" : particleType;
 

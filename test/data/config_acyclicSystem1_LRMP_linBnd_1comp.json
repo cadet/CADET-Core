@@ -105,7 +105,7 @@
         ],
         "NCOMP": 1,
         "NPARTYPE": 1,
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
+        "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CYLINDER",
         "FORWARD_FLOW": 1,
         "discretization": {
@@ -153,7 +153,7 @@
         ],
         "NCOMP": 1,
         "NPARTYPE": 1,
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
+        "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CYLINDER",
         "FORWARD_FLOW": 1,
         "discretization": {
@@ -201,7 +201,7 @@
         ],
         "NCOMP": 1,
         "NPARTYPE": 1,
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
+        "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CYLINDER",
         "FORWARD_FLOW": 1,
         "discretization": {
@@ -249,7 +249,7 @@
         ],
         "NCOMP": 1,
         "NPARTYPE": 1,
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
+        "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CYLINDER",
         "FORWARD_FLOW": 1,
         "discretization": {

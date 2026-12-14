@@ -40,7 +40,7 @@
         "NPARTYPE": 1,
         "TOTAL_POROSITY": 0.8425,
         "GEOMETRY": "CONICAL_FRUSTUM",
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
+        "UNIT_TYPE": "COLUMN",
         "discretization": {
           "NELEM": 8,
           "POLYDEG": 3,

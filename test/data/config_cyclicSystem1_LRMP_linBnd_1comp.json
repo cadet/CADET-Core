@@ -62,7 +62,7 @@
         ],
         "NCOMP": 1,
         "NPARTYPE": 1,
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
+        "UNIT_TYPE": "COLUMN",
         "discretization": {
           "NELEM": 16,
           "POLYDEG": 5,
@@ -110,7 +110,7 @@
         ],
         "NCOMP": 1,
         "NPARTYPE": 1,
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
+        "UNIT_TYPE": "COLUMN",
         "discretization": {
           "NELEM": 16,
           "POLYDEG": 5,

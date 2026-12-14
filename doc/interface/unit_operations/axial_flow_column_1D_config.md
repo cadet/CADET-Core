@@ -1,16 +1,33 @@
 (axial-flow-column-1d-config)=
 # Axial Flow Column 1D
 
-## Group /input/model/unit_XXX - UNIT_TYPE - COLUMN_MODEL_1D
+## Group /input/model/unit_XXX - UNIT_TYPE - COLUMN
 
 `UNIT_TYPE`
 
-: Specifies the type of unit operation model
+: Specifies the type of unit operation model. The three model names are shorthands for a one
+  dimensional $\texttt{COLUMN}$ that additionally check that every particle type matches the
+  particle model the name stands for, see {ref}`particle-model-config`.
 
   ```{list-table}
 
   * - **Type:** string
-    - **Range:** $\texttt{COLUMN_MODEL_1D}$
+    - **Range:** $\texttt{COLUMN}$, $\texttt{GENERAL_RATE_MODEL}$, $\texttt{LUMPED_RATE_MODEL_WITH_PORES}$, $\texttt{LUMPED_RATE_MODEL_WITHOUT_PORES}$
+    - **Length:** 1
+  ```
+
+`SPATIAL_RESOLUTION_BULK`
+
+: Spatial resolution of the bulk phase. Optional, defaults to $\texttt{1D}$, and only read for
+  $\texttt{UNIT_TYPE} = \texttt{COLUMN}$: the three model names are one dimensional.
+  $\texttt{0D}$ selects a well mixed vessel of constant volume, see {ref}`cstr-config`, and
+  $\texttt{2D}$ a column that is also resolved in the radial direction, see
+  {ref}`axial-flow-column-2d-config`. $\texttt{3D}$ is not implemented.
+
+  ```{list-table}
+
+  * - **Type:** string
+    - **Range:** $\texttt{0D}$, $\texttt{1D}$, $\texttt{2D}$
     - **Length:** 1
   ```
 
@@ -243,7 +260,7 @@ Each reaction is specified in another subgroup `liquid_reaction_YYY`, see {ref}`
 
 Each particle type is specified in another subgroup `particle_type_XXX`, see {ref}`particle-model-config`.
 
-## Group /input/model/unit_XXX/discretization - UNIT_TYPE - COLUMN_MODEL_1D
+## Group /input/model/unit_XXX/discretization - UNIT_TYPE - COLUMN
 
 `USE_ANALYTIC_JACOBIAN`
 

@@ -63,7 +63,7 @@
       "NCOMP": 1,
       "NPARTYPE": 1,
       "PAR_TYPE_VOLFRAC": 1,
-      "UNIT_TYPE": "COLUMN_MODEL_1D",
+      "UNIT_TYPE": "COLUMN",
       "GEOMETRY": "CYLINDER",
       "BED_LENGTH": 1.0,
       "COL_POROSITY": 0.6,

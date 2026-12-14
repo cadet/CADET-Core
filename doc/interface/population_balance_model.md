@@ -41,7 +41,7 @@ Example code for configuring the crystallization models is available in [CADET-V
     - **Length:** 1
   ```
 
-## Group /input/model/unit_XXX/liquid_reaction_000 - TYPE = CRYSTALLIZATION - UNIT_TYPE = CSTR
+## Group /input/model/unit_XXX/liquid_reaction_000 - TYPE = CRYSTALLIZATION - UNIT_TYPE = STIRRED_TANK
 
 *The following parameters need to be specified under Group /input/model/unit_XXX/liquid_reaction_000/*
 

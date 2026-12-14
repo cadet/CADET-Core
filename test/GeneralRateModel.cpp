@@ -576,7 +576,7 @@ TEST_CASE("Unknown PAR_DISC_TYPE is rejected", "[GRM],[FV],[DG],[DGFV],[GRM2D],[
 	{
 		for (const std::string discType : { "EQUIDISTANT_PAR", "EQUIVOLUME_PAR", "USER_DEFINED_PAR", "equivolume" })
 		{
-			INFO("Unit " << unitType.first << " (" << unitType.second << "), PAR_DISC_TYPE " << discType);
+			INFO("Unit " << unitType.first << " (" << unitType.second << "), DISC_TYPE " << discType);
 
 			cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding(unitType.first, unitType.second);
 			jpp.pushScope("particle_type_000");

@@ -3,6 +3,15 @@
 
 ## Group /input/model/unit_XXX/discretization
 
+  :::{note}
+  Every direction that is discretized states its grid this way: a particle in its own group, see
+  {ref}`particle-model-config`, and a column with a two dimensional bulk
+  (`SPATIAL_RESOLUTION_BULK` $= \texttt{2D}$) with the direction as a prefix, `AXIAL_DISC_TYPE`
+  and `RADIAL_DISC_TYPE`.
+  :::
+
+  ```{list-table}
+
 `GRID_FACES`
 
 : Optional, required only for non-equidistant grids.
@@ -10,7 +19,8 @@
   The array length must equal the number of grid faces, i.e., number of grid cells plus one, and the column boundaries must be included.
 
   :::{note}
-  - For the 2D General Rate Model (`GENERAL_RATE_MODEL_2D`), this parameter is called `AXIAL_GRID_FACES` to distinguish it from the radial direction.
+  - For a column with a two dimensional bulk (`SPATIAL_RESOLUTION_BULK` $= \texttt{2D}$), this parameter is called `AXIAL_GRID_FACES` to distinguish it from the radial direction.
+  - A user defined grid is available for the finite volume discretization. The elements of a DG discretization are of equal extent.
   - Large ratios of adjacent cells sizes **may** reduce reconstruction accuracy. Recommendation $r = \max(\Delta x_{i+1}/\Delta x_i, \Delta x_i/\Delta x_{i+1}) < 3$.
   - Avoid large ratios $\Delta x_{\max} / \Delta x_{\min}$, which **might** cause stiff ODE systems and thus slow, unstable time integration.
   :::

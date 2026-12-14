@@ -47,9 +47,6 @@ namespace model
 			return new ColumnModel2D(uoId);
 		else if (discName == "FV")
 		{
-			if (uoType == "GENERAL_RATE_MODEL_2D")
-				return new GeneralRateModel2DFV(uoId);
-
 			paramProvider.pushScope("particle_type_000");
 			const bool filmDiffusion = paramProvider.getBool("HAS_FILM_DIFFUSION");
 			const bool poreDiffusion = paramProvider.exists("HAS_PORE_DIFFUSION") ? paramProvider.getBool("HAS_PORE_DIFFUSION") : false;
@@ -98,7 +95,7 @@ namespace model
 	 *		   equilibrium with the bulk liquid have no liquid phase of their own, which gives the tank a
 	 *		   different state layout, so they must not be mixed with particle types that have pores.
 	 */
-	IUnitOperation* selectStirredTankUnitOperation(UnitOpIdx uoId, IParameterProvider& paramProvider)
+	IUnitOperation* buildStirredTankUnitOperation(UnitOpIdx uoId, IParameterProvider& paramProvider, bool requireConstantVolume)
 	{
 		const int nParType = paramProvider.exists("NPARTYPE") ? paramProvider.getInt("NPARTYPE") : 0;
 
@@ -106,7 +103,7 @@ namespace model
 			throw InvalidParameterException("Number of particle types must be >= 0 for unit " + std::to_string(uoId));
 
 		if (nParType == 0)
-			return new StirredTankModel(uoId);
+			return new StirredTankModel(uoId, requireConstantVolume);
 
 		// Determine the particle transport type of every particle type
 		bool anyEquilibrium = false;
@@ -141,7 +138,61 @@ namespace model
 		if (anyEquilibrium && !allEquilibrium)
 			throw InvalidParameterException("Particle types in rapid equilibrium with the bulk liquid must not be mixed with other particle types in unit " + std::to_string(uoId));
 
-		return new StirredTankModel(uoId);
+		return new StirredTankModel(uoId, requireConstantVolume);
+	}
+
+	/*
+	 * @brief Selects the well mixed vessel that UNIT_TYPE = STIRRED_TANK asks for
+	 */
+	IUnitOperation* selectStirredTankUnitOperation(UnitOpIdx uoId, IParameterProvider& paramProvider)
+	{
+		return buildStirredTankUnitOperation(uoId, paramProvider, false);
+	}
+
+	/*
+	 * @brief Checks that every particle type matches the particle model the unit type names
+	 * @details GENERAL_RATE_MODEL, LUMPED_RATE_MODEL_WITH_PORES and LUMPED_RATE_MODEL_WITHOUT_PORES
+	 *		   are shorthands for a one dimensional COLUMN that carries one particular particle model.
+	 *		   The particle model itself is described by the HAS_FILM_DIFFUSION, HAS_PORE_DIFFUSION and
+	 *		   HAS_SURFACE_DIFFUSION flags of each particle type, so the name is a statement about
+	 *		   those flags that is checked here rather than a second way of setting them.
+	 */
+	void checkParticleModelOfModelName(UnitOpIdx uoId, IParameterProvider& paramProvider, const std::string& uoType)
+	{
+		std::string expected;
+		if (uoType == "GENERAL_RATE_MODEL")
+			expected = "GENERAL_RATE_PARTICLE";
+		else if (uoType == "LUMPED_RATE_MODEL_WITH_PORES")
+			expected = "HOMOGENEOUS_PARTICLE";
+		else if (uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES")
+			expected = "LIQUID_EQUILIBRIUM_PARTICLE";
+		else
+			return;
+
+		const int nParType = paramProvider.getInt("NPARTYPE");
+
+		for (int parType = 0; parType < nParType; ++parType)
+		{
+			const std::string parGroup = "particle_type_" + std::string(3 - std::to_string(parType).length(), '0') + std::to_string(parType);
+
+			if (!paramProvider.exists(parGroup))
+				throw InvalidParameterException("Unit type was specified as " + uoType + ", but group " + parGroup + " is missing for unit " + std::to_string(uoId));
+
+			paramProvider.pushScope(parGroup);
+
+			// The flags default to the particle model the name asks for, so a particle type that
+			// states none of them is consistent with any of the three names
+			const bool filmDiffusion = paramProvider.exists("HAS_FILM_DIFFUSION") ? paramProvider.getBool("HAS_FILM_DIFFUSION") : (expected != "LIQUID_EQUILIBRIUM_PARTICLE");
+			const bool poreDiffusion = paramProvider.exists("HAS_PORE_DIFFUSION") ? paramProvider.getBool("HAS_PORE_DIFFUSION") : (expected == "GENERAL_RATE_PARTICLE");
+			const bool surfaceDiffusion = paramProvider.exists("HAS_SURFACE_DIFFUSION") ? paramProvider.getBool("HAS_SURFACE_DIFFUSION") : false;
+
+			paramProvider.popScope(); // particle_type_xxx
+
+			const std::string particleType = ParticleModel(filmDiffusion, poreDiffusion, surfaceDiffusion).getParticleTransportType();
+
+			if (particleType != expected)
+				throw InvalidParameterException("Unit type was specified as " + uoType + ", which requires " + expected + ", but particle type " + std::to_string(parType) + " of unit " + std::to_string(uoId) + " is a " + particleType + " (check HAS_FILM_DIFFUSION, HAS_PORE_DIFFUSION and HAS_SURFACE_DIFFUSION)");
+		}
 	}
 
 	/*
@@ -154,10 +205,41 @@ namespace model
 	{
 		std::string uoType = paramProvider.getString("UNIT_TYPE");
 
+		// The spatial resolution of the bulk is a property of the generic column. The three model
+		// names are shorthands for a one dimensional column whose particle model they additionally
+		// check, so they do not carry the field.
+		std::string resolution = "1D";
+
+		if (uoType == "COLUMN")
+		{
+			if (paramProvider.exists("SPATIAL_RESOLUTION_BULK"))
+				resolution = paramProvider.getString("SPATIAL_RESOLUTION_BULK");
+		}
+		else if (paramProvider.exists("SPATIAL_RESOLUTION_BULK"))
+			throw InvalidParameterException("Field SPATIAL_RESOLUTION_BULK is only available for UNIT_TYPE = COLUMN, but was specified for unit " + std::to_string(uoId) + " of type " + uoType);
+
+		if (resolution == "0D")
+		{
+			// A bulk without spatial resolution is a well mixed vessel. Its volume follows from the
+			// column geometry rather than from the net flow rate, so the variable volume vessel is
+			// out of reach here and STIRRED_TANK is the unit type that offers it.
+			return buildStirredTankUnitOperation(uoId, paramProvider, true);
+		}
+
+		if (resolution == "3D")
+			throw InvalidParameterException("SPATIAL_RESOLUTION_BULK = 3D is not implemented, but was specified for unit " + std::to_string(uoId));
+
+		if (!(resolution == "1D" || resolution == "2D"))
+			throw InvalidParameterException("Unknown SPATIAL_RESOLUTION_BULK " + resolution + " for unit " + std::to_string(uoId) + " (known values are 0D, 1D, 2D)");
+
+		if (resolution == "2D")
+		{
 #ifdef ENABLE_2D_MODELS
-		if (uoType.find("_2D") != std::string::npos)
 			return select2DColumnUnitOperation(uoId, paramProvider);
+#else
+			throw InvalidParameterException("SPATIAL_RESOLUTION_BULK = 2D was specified for unit " + std::to_string(uoId) + ", but this build of CADET was configured without the two dimensional models");
 #endif
+		}
 
 		IUnitOperation* model = nullptr;
 
@@ -195,7 +277,7 @@ namespace model
 			const bool filmDiffusion = paramProvider.exists("HAS_FILM_DIFFUSION") ? paramProvider.getBool("HAS_FILM_DIFFUSION") : true;
 			const bool poreDiffusion = paramProvider.exists("HAS_PORE_DIFFUSION") ? paramProvider.getBool("HAS_PORE_DIFFUSION") : false;
 			const bool surfaceDiffusion = paramProvider.exists("HAS_SURFACE_DIFFUSION") ? paramProvider.getBool("HAS_SURFACE_DIFFUSION") : false;
-			const bool generalRateParticle = (filmDiffusion && (poreDiffusion || surfaceDiffusion)) || uoType == "GENERAL_RATE_MODEL" || uoType == "GRM";
+			const bool generalRateParticle = (filmDiffusion && (poreDiffusion || surfaceDiffusion)) || uoType == "GENERAL_RATE_MODEL";
 
 			if (!generalRateParticle && ParticleModel(filmDiffusion, poreDiffusion, surfaceDiffusion).getParticleTransportType() == "LIQUID_EQUILIBRIUM_PARTICLE")
 				withoutParticleTransport = true;
@@ -277,7 +359,7 @@ namespace model
 
 		paramProvider.popScope(); // discretization
 
-		if (uoType == "COLUMN_MODEL_1D")
+		if (uoType == "COLUMN")
 		{
 			if (paramProvider.getInt("NPARTYPE") > 0)
 			{
@@ -369,6 +451,8 @@ namespace model
 			if (paramProvider.getInt("NPARTYPE") < 1)
 				throw InvalidParameterException("NPARTYPE must be at least 1 for unit operation " + uoType);
 
+			checkParticleModelOfModelName(uoId, paramProvider, uoType);
+
 			if (discName == "DG")
 			{
 				if (uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES")
@@ -415,52 +499,18 @@ namespace model
 
 	void registerColumnModel(std::unordered_map<std::string, std::function<IUnitOperation* (UnitOpIdx, IParameterProvider&)>>& models)
 	{
-		models[ColumnModel2D::identifier()] = selectColumnUnitOperation;
-		models[GeneralRateModel2DFV::identifier()] = selectColumnUnitOperation;
+		// The interface names a unit operation by what it models, not by the class that ends up
+		// solving it: which of the specialized classes serves a column follows from its geometry,
+		// its discretization and its particle model, see selectColumnUnitOperation(). The
+		// identifier() of those classes is their name in log messages, not an input value.
+		models["STIRRED_TANK"] = selectStirredTankUnitOperation;
 
-		models[StirredTankModel::identifier()] = selectStirredTankUnitOperation;
+		models["COLUMN"] = selectColumnUnitOperation;
 
-		models["COLUMN_MODEL_1D"] = selectColumnUnitOperation;
+		// Shorthands for a one dimensional COLUMN that additionally check the particle model
 		models["GENERAL_RATE_MODEL"] = selectColumnUnitOperation;
-		models["GRM"] = selectColumnUnitOperation;
 		models["LUMPED_RATE_MODEL_WITH_PORES"] = selectColumnUnitOperation;
-		models["LRMP"] = selectColumnUnitOperation;
 		models["LUMPED_RATE_MODEL_WITHOUT_PORES"] = selectColumnUnitOperation;
-		models["LRM"] = selectColumnUnitOperation;
-		models["DISPERSIVE_PLUG_FLOW_REACTOR"] = selectColumnUnitOperation;
-		models["DPFR"] = selectColumnUnitOperation;
-
-		typedef ColumnModel1D<parts::VariableCrossSectionConvectionDispersionOperatorBaseDG> VarCrossSectionCol1DDG;
-		typedef ColumnModel1D<parts::AxialConvectionDispersionOperatorBaseCollocationDG> AxialCol1DCollocationDG;
-		typedef ColumnModel1D<parts::AxialConvectionDispersionOperatorBaseFV> AxialCol1DCollocationFV;
-		typedef ColumnModel1D<parts::RadialConvectionDispersionOperatorBaseFV> RadialCol1DCollocationFV;
-		typedef ColumnModel1D<parts::FrustumConvectionDispersionOperatorBaseFV> FrustumCol1DCollocationFV;
-		
-		models[VarCrossSectionCol1DDG::identifier()] = selectColumnUnitOperation;
-		models[AxialCol1DCollocationDG::identifier()] = selectColumnUnitOperation;
-		models[AxialCol1DCollocationFV::identifier()] = selectColumnUnitOperation;
-		models[RadialCol1DCollocationFV::identifier()] = selectColumnUnitOperation;
-		models[FrustumCol1DCollocationFV::identifier()] = selectColumnUnitOperation;
-
-		typedef LumpedRateModelWithoutPores<parts::VariableCrossSectionConvectionDispersionOperatorBaseDG> VarCrossSectionLRMDG;
-		typedef LumpedRateModelWithoutPores<parts::AxialConvectionDispersionOperatorBaseCollocationDG> AxialLRMCOLLOCATIONDG;
-
-		models[AxialLRMCOLLOCATIONDG::identifier()] = selectColumnUnitOperation;
-		models[VarCrossSectionLRMDG::identifier()] = selectColumnUnitOperation;
-
-		typedef GeneralRateModelFV<parts::AxialConvectionDispersionOperatorFV> AxialGRMFV;
-		typedef GeneralRateModelFV<parts::RadialConvectionDispersionOperatorFV> RadialGRMFV;
-		typedef GeneralRateModelFV<parts::FrustumConvectionDispersionOperatorFV> FrustumGRMFV;
-
-		models[AxialGRMFV::identifier()] = selectColumnUnitOperation;
-		models[RadialGRMFV::identifier()] = selectColumnUnitOperation;
-		models[FrustumGRMFV::identifier()] = selectColumnUnitOperation;
-
-		typedef LumpedRateModelWithPoresFV<parts::AxialConvectionDispersionOperatorFV> AxialLRMPFV;
-		typedef LumpedRateModelWithPoresFV<parts::RadialConvectionDispersionOperatorFV> RadialLRMPFV;
-
-		models[AxialLRMPFV::identifier()] = selectColumnUnitOperation;
-		models[RadialLRMPFV::identifier()] = selectColumnUnitOperation;
 	}
 
 }  // namespace model

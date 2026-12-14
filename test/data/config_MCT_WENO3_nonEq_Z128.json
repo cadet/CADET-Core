@@ -67,7 +67,7 @@
                 0.0
             ],
             "NCOMP": 1,
-            "UNIT_TYPE": "MULTI_CHANNEL_TRANSPORT",
+            "UNIT_TYPE": "MULTICHANNEL",
             "discretization": {
                 "GRID_FACES": [
                     0.0,

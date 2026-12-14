@@ -73,8 +73,7 @@
         ],
         "NCOMP": 1,
         "NPARTYPE": 0,
-        "TOTAL_POROSITY": 0.37,
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
+        "UNIT_TYPE": "COLUMN",
         "discretization": {
           "GS_TYPE": 0,
           "MAX_KRYLOV": 10,

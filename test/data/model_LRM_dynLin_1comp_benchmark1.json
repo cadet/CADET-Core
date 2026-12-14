@@ -53,7 +53,7 @@
             }
         },
       "unit_001": {
-        "UNIT_TYPE": "COLUMN_MODEL_1D",
+        "UNIT_TYPE": "COLUMN",
         "GEOMETRY": "CYLINDER",
         "FORWARD_FLOW": 1,
         "CROSS_SECTION_AREA": 0.003,

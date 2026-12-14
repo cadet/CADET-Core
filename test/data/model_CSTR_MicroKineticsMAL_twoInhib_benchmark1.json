@@ -29,7 +29,7 @@
         ],
         "INIT_LIQUID_VOLUME": 1,
         "NCOMP": 10,
-        "UNIT_TYPE": "CSTR",
+        "UNIT_TYPE": "STIRRED_TANK",
         "NREAC_LIQUID": 1,
         "liquid_reaction_000": {
           "TYPE": "MASS_ACTION_LAW",

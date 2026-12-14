@@ -1044,8 +1044,7 @@ int MultiChannelTransportModel::Exporter::writeOutlet(double* buffer) const
 
 void registerMultiChannelTransportModel(std::unordered_map<std::string, std::function<IUnitOperation* (UnitOpIdx, IParameterProvider&)>>& models)
 {
-	models[MultiChannelTransportModel::identifier()] = [](UnitOpIdx uoId, IParameterProvider&) { return new MultiChannelTransportModel(uoId); };
-	models["MCT"] = [](UnitOpIdx uoId, IParameterProvider&) { return new MultiChannelTransportModel(uoId); };
+	models["MULTICHANNEL"] = [](UnitOpIdx uoId, IParameterProvider&) { return new MultiChannelTransportModel(uoId); };
 }
 
 }  // namespace model

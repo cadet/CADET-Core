@@ -334,7 +334,8 @@ TEST_CASE("GRM2D with 1 radial zone matches GRM", "[GRM],[GRM2D],[FV],[UnitOp],[
 
 	jpp.set("UNIT_TYPE", "GENERAL_RATE_MODEL");
 	cadet::IModel* const iUnitGrm = mb->createUnitOperation(jpp, 0);
-	jpp.set("UNIT_TYPE", "COLUMN_MODEL_2D");
+	jpp.set("UNIT_TYPE", "COLUMN");
+	jpp.set("SPATIAL_RESOLUTION_BULK", "2D");
 	const double colDispAx = jpp.getDouble("COL_DISPERSION");
 	jpp.set("COL_DISPERSION_AXIAL", colDispAx);
 	cadet::IModel* const iUnitGrm2d = mb->createUnitOperation(jpp, 0);

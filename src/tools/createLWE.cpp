@@ -587,11 +587,20 @@ void configureModel(cadet::io::HDF5Writer& writer, ProgramOptions& opts)
         const int nComp = 4;
         writer.scalar<int>("NCOMP", nComp);
 
+        const bool twoDimensional = isTwoDimensionalUnitType(opts.unitType);
         parseUnitType(opts.unitType);
         writer.scalar("UNIT_TYPE", opts.unitType);
 
-        // Unit operation parameters 
-        if (opts.unitType == "CSTR")
+        if (twoDimensional)
+            writer.scalar("SPATIAL_RESOLUTION_BULK", std::string("2D"));
+
+        // Unit operation parameters
+        if (twoDimensional)
+        {
+            configure2DGRM(writer, opts, nComp);
+            hasPorts = true;
+        }
+        else if (opts.unitType == "STIRRED_TANK")
             configureCstr(writer, opts, nComp);
         else if (opts.unitType == "LUMPED_RATE_MODEL_WITHOUT_PORES")
             configureLRM(writer, opts, nComp);
@@ -599,11 +608,6 @@ void configureModel(cadet::io::HDF5Writer& writer, ProgramOptions& opts)
             configureLRMP(writer, opts, nComp);
         else if (opts.unitType == "GENERAL_RATE_MODEL")
             configureGRM(writer, opts, nComp);
-        else if (opts.unitType == "GENERAL_RATE_MODEL_2D")
-        {
-            configure2DGRM(writer, opts, nComp);
-            hasPorts = true;
-        }
         else
             throw std::domain_error("Unknown unit operation type " + opts.unitType);
 

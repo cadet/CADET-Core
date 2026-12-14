@@ -660,7 +660,7 @@
       ],
       "NCOMP": 1,
       "NREAC_LIQUID": 1,
-      "UNIT_TYPE": "MULTI_CHANNEL_TRANSPORT",
+      "UNIT_TYPE": "MULTICHANNEL",
       "liquid_reaction_000": {
         "TYPE": "MASS_ACTION_LAW",
         "MAL_KBWD": [
