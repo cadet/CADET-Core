@@ -425,6 +425,7 @@ For information on model parameters see {ref}`smoothly-varying-column-1d-config`
 
 A packing whose density varies along the flow path, $\varepsilon_c = \varepsilon_c(x)$, is independent of the column geometry: a cylinder, a cylinder shell, a frustum and a user prescribed cross section may each be packed non-uniformly.
 The structure of the mass balance is preserved in either case.
+A varying porosity describes a packing and therefore requires particles: a column with $\texttt{NPARTYPE} = 0$ has a porosity of one, and a shape along its flow path belongs into the cross section area instead, see {ref}`smoothly-varying-column-1d-config`.
 Convection and dispersion both act on the pore space rather than on the geometric cross section, so both fluxes carry the weight $\varepsilon_c A$ in place of $A$.
 Introducing the *flow through area*
 

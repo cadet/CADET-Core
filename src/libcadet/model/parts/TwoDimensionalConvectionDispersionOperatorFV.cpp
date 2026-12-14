@@ -877,6 +877,12 @@ bool TwoDimensionalConvectionDispersionOperatorFV::configure(UnitOpIdx unitOpIdx
 			throw InvalidParameterException("Field COL_POROSITY must be in (0.0, 1.0], but entry " + std::to_string(i) + " is " + std::to_string(eps));
 	}
 
+	// TOTAL_POROSITY says the same of a column whose particles are lumped into the bulk liquid.
+	// This unit does not read it, but a value that contradicts NPARTYPE = 0 is a statement all
+	// the same, and one the user means, so it is refused rather than ignored
+	if (withoutParticles)
+		rejectPorosityWithoutParticles(paramProvider, "TOTAL_POROSITY");
+
 	_singlePorosity = (_colPorosities.size() == 1);
 	if (_singlePorosity)
 		_colPorosities = std::vector<active>(_nRad, _colPorosities[0]);

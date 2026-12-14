@@ -433,7 +433,14 @@ bool ColumnModel1D<ConvDispOperator>::configure(IParameterProvider& paramProvide
 	//
 	// This has to happen before the transport operator is configured, since configure() assembles
 	// the geometry dependent operators, which a profile is baked into.
-	readScalarParameterOrArray(_colPorosity, paramProvider, "COL_POROSITY", 1);
+	// A column without particles has nothing for the bulk liquid to flow around, so its porosity
+	// is one. Stating it is optional there, but stating anything else contradicts NPARTYPE.
+	const bool withoutParticles = (_disc.nParType == 0);
+
+	if (withoutParticles && !paramProvider.exists("COL_POROSITY"))
+		_colPorosity = std::vector<active>(1, active(1.0));
+	else
+		readScalarParameterOrArray(_colPorosity, paramProvider, "COL_POROSITY", 1);
 
 	_axiallyConstantColPorosity = (_colPorosity.size() == 1);
 	_unitPorosity = 1.0;
@@ -462,6 +469,12 @@ bool ColumnModel1D<ConvDispOperator>::configure(IParameterProvider& paramProvide
 		if (withoutParticles && (eps != 1.0))
 			throw InvalidParameterException("Field COL_POROSITY must be 1.0 for a column without particles (NPARTYPE = 0), but entry " + std::to_string(i) + " of unit " + std::to_string(_unitOpIdx) + " is " + std::to_string(eps));
 	}
+
+	// TOTAL_POROSITY says the same of a column whose particles are lumped into the bulk liquid.
+	// This unit does not read it, but a value that contradicts NPARTYPE = 0 is a statement all
+	// the same, and one the user means, so it is refused rather than ignored
+	if (withoutParticles)
+		rejectPorosityWithoutParticles(paramProvider, "TOTAL_POROSITY");
 
 	// The profile is handed over as a pointer into _colPorosity, so that a parameter update is
 	// picked up at the next section transition, when the operators are reassembled. Operators

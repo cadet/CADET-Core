@@ -9,12 +9,12 @@
                     1.0,
                     -1.0,
                     -1.0,
-                    6e-05,
+                    0.00016216216216216218,
                     1.0,
                     2.0,
                     -1.0,
                     -1.0,
-                    6e-05
+                    0.00016216216216216218
                 ],
                 "SECTION": 0
             }
@@ -63,7 +63,6 @@
           5e-07
         ],
         "BED_LENGTH": 0.2,
-        "COL_POROSITY": 0.37,
         "CROSS_SECTION_AREA_SMALL_END": 0.104405,
         "CROSS_SECTION_AREA_LARGE_END": 0.156930,
         "INIT_C": [

@@ -135,6 +135,9 @@
   integral that weights it with the solid cross section area, which is exact whenever the
   porosity is constant on an element.
 
+  A column without particles (`NPARTYPE` $= 0$) holds nothing but bulk liquid: the field may
+  then be left out, and the only value it may take is $1.0$, a single one.
+
   ```{list-table}
 
   * - **Type:** double

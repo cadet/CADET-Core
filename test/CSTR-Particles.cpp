@@ -611,7 +611,9 @@ TEST_CASE("CSTR constant volume parameterization matches variable volume without
 		jppBath.remove("CONST_SOLID_VOLUME");
 		jppBath.remove("FLOWRATE_FILTER");
 		jppBath.set("LIQUID_VOLUME", 1.0);
+		// A vessel without particles holds no solid for the porosity to account for
 		jppBath.set("NPARTYPE", 0);
+		jppBath.remove("COL_POROSITY");
 		jppBath.addScope("discretization");
 		jppBath.pushScope("discretization");
 		jppBath.set("USE_ANALYTIC_JACOBIAN", true);
@@ -664,7 +666,9 @@ TEST_CASE("CSTR analytic Jacobian matches AD with a moving volume", "[CSTR],[Sim
 		jppBath.pushScope("model");
 		jppBath.pushScope("unit_000");
 
+		// A vessel without particles holds no solid for the porosity to account for
 		jppBath.set("NPARTYPE", 0);
+		jppBath.remove("COL_POROSITY");
 		jppBath.addScope("discretization");
 		jppBath.pushScope("discretization");
 		jppBath.set("USE_ANALYTIC_JACOBIAN", true);
@@ -680,7 +684,9 @@ TEST_CASE("CSTR analytic Jacobian matches AD with a moving volume", "[CSTR],[Sim
 		jppCstr.pushScope("model");
 		jppCstr.pushScope("unit_000");
 
+		// A vessel without particles holds no solid for the porosity to account for
 		jppCstr.set("NPARTYPE", 0);
+		jppCstr.remove("COL_POROSITY");
 		jppCstr.addScope("discretization");
 		jppCstr.pushScope("discretization");
 		jppCstr.set("USE_ANALYTIC_JACOBIAN", false);
