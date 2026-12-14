@@ -58,7 +58,7 @@
         0.0001
       ],
       "UNIT_TYPE": "COLUMN_MODEL_1D",
-      "GEOMETRY": "AXIAL_FLOW_CYLINDER",
+      "GEOMETRY": "CYLINDER",
       "CROSS_SECTION_AREA": 0.003,
       "BED_LENGTH": 1.0,
       "COL_POROSITY": 0.6,

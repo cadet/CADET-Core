@@ -129,8 +129,10 @@
       "PAR_TYPE_VOLFRAC": [ 0.7, 0.3, 0.7, 0.3, 0.5, 0.5, 0.3, 0.7, 0.3, 0.7, 0.1, 0.9, 0.9, 0.1, 0.75, 0.25 ],
       "PAR_TYPE_VOLFRAC_MULTIPLEX": 1,
       "PORTS": 7,
-      "UNIT_TYPE": "COLUMN_MODEL_2D",
-      "VELOCITY": 0.000575,
+      "UNIT_TYPE": "COLUMN",
+      "SPATIAL_RESOLUTION_BULK": "2D",
+      "GEOMETRY": "CYLINDER",
+      "FLOW_DIRECTION": 1,
       "discretization": {
         "AX_NELEM": 4,
         "AX_POLYDEG": 1,

@@ -72,7 +72,7 @@
         "COL_RADIUS_SMALL_END": 30.0,
         "COL_RADIUS_LARGE_END": 79.78845608028653,
         "UNIT_TYPE": "FRUSTUM_COLUMN_MODEL_1D",
-        "GEOMETRY": "AXIAL_FLOW_FRUSTUM",
+        "GEOMETRY": "CONICAL_FRUSTUM",
         "FORWARD_FLOW": 1,
         "discretization": {
           "NELEM": 8,

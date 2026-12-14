@@ -16,12 +16,13 @@
 
 `GEOMETRY`
 
-: Column geometry
+: Column geometry. $\texttt{CYLINDER_ANNULUS_WEDGE}$ is an annulus that spans only a fraction
+  of the full circle, given by `WEDGE_FRACTION`.
 
   ```{list-table}
 
   * - **Type:** string
-    - **Range:** $\texttt{RADIAL_FLOW_CYLINDER_SHELL}$
+    - **Range:** $\texttt{CYLINDER_ANNULUS}$, $\texttt{CYLINDER_ANNULUS_WEDGE}$
     - **Length:** 1
   ```
 
@@ -97,13 +98,13 @@
   ```{list-table}
 
   * - **Type:** bool
-    - **Range:** $\{0,1\}$
+    - **Range:** $\{-1,1\}$
     - **Length:** 1 or NSEC
   ```
 
-`CIRCLE_FRACTION`
+`WEDGE_FRACTION`
 
-: Optional, only required for wedge geometry. Specifies the cylinder shell fraction of the wedge
+: Fraction of the full circle the annulus spans. Required for $\texttt{GEOMETRY} = \texttt{CYLINDER_ANNULUS_WEDGE}$, not read otherwise
 
   ```{list-table}
 
@@ -115,6 +116,12 @@
 `COL_POROSITY`
 
 : Column porosity
+
+  A column without particles (`NPARTYPE` $= 0$) has no packing for the bulk liquid to flow
+  around: the field may then be left out, and the only value it may take is $1.0$, a single one.
+  A shape along the flow path is a statement about the geometry there and belongs into
+  `CROSS_SECTIONAL_AREA_AT_NODES` of $\texttt{GEOMETRY} = \texttt{USER_DEFINED}$, see
+  {ref}`smoothly-varying-column-1d-config`.
 
   ```{list-table}
 

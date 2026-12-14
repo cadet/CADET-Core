@@ -21,7 +21,7 @@
   ```{list-table}
 
   * - **Type:** string
-    - **Range:** $\texttt{AXIAL_FLOW_FRUSTUM}$
+    - **Range:** $\texttt{CONICAL_FRUSTUM}$
     - **Length:** 1
   ```
 
@@ -90,6 +90,12 @@
 `COL_POROSITY`
 
 : Column porosity
+
+  A column without particles (`NPARTYPE` $= 0$) has no packing for the bulk liquid to flow
+  around: the field may then be left out, and the only value it may take is $1.0$, a single one.
+  A shape along the flow path is a statement about the geometry there and belongs into
+  `CROSS_SECTIONAL_AREA_AT_NODES` of $\texttt{GEOMETRY} = \texttt{USER_DEFINED}$, see
+  {ref}`smoothly-varying-column-1d-config`.
 
   ```{list-table}
 

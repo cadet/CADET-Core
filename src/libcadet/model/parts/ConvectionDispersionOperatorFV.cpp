@@ -881,14 +881,14 @@ bool RadialConvectionDispersionOperatorBaseFV::configureModelDiscretization(IPar
 	_nCol = nCol;
 	_strideCell = strideCell;
 
-	if (paramProvider.getString("GEOMETRY") == "RADIAL_FLOW_CYLINDER_SHELL_WEDGE")
+	if (paramProvider.getString("GEOMETRY") == "CYLINDER_ANNULUS_WEDGE")
 	{
-		_circleFraction = paramProvider.getDouble("CIRCLE_FRACTION");
-		if (!(_circleFraction > 0.0) || (_circleFraction > 1.0))
-			throw InvalidParameterException("Field CIRCLE_FRACTION has to be in (0.0, 1.0], but is " + std::to_string(static_cast<double>(_circleFraction)));
+		_wedgeFraction = paramProvider.getDouble("WEDGE_FRACTION");
+		if (!(_wedgeFraction > 0.0) || (_wedgeFraction > 1.0))
+			throw InvalidParameterException("Field WEDGE_FRACTION has to be in (0.0, 1.0], but is " + std::to_string(static_cast<double>(_wedgeFraction)));
 	}
 	else
-		_circleFraction = 1.0;
+		_wedgeFraction = 1.0;
 
 	const double areaOuter = paramProvider.getDouble("CROSS_SECTION_AREA_OUTER");
 	_colHeight = paramProvider.getDouble("CYLINDER_HEIGHT");
@@ -907,7 +907,7 @@ bool RadialConvectionDispersionOperatorBaseFV::configureModelDiscretization(IPar
 	}
 
 	if (!(static_cast<double>(_innerRadius) > 0.0 && static_cast<double>(_outerRadius) >= static_cast<double>(_innerRadius) && static_cast<double>(_colHeight) > 0.0))
-		throw InvalidParameterException("Geometry parameters for RADIAL_FLOW_CYLINDER_SHELL must satisfy CROSS_SECTION_AREA_OUTER > 0.0, CYLINDER_HEIGHT > 0.0, 0 < BED_LENGTH < outer radius, i.e. a positive inner radius");
+		throw InvalidParameterException("Geometry parameters for CYLINDER_ANNULUS must satisfy CROSS_SECTION_AREA_OUTER > 0.0, CYLINDER_HEIGHT > 0.0, 0 < BED_LENGTH < outer radius, i.e. a positive inner radius");
 
 
 	if (paramProvider.exists("COL_DISPERSION_DEP"))
@@ -1180,7 +1180,7 @@ void RadialConvectionDispersionOperatorBaseFV::setFlowRates(const active& in, co
 	// Dynamic flow rates call this within a time section, so the flow direction of the current
 	// section has to be applied here. It is set by notifyDiscontinuousSectionTransition().
 	const double pi = 3.1415926535897932384626434;
-	_curVelCoeff = _curDir * in / (2.0 * pi * _colHeight * colPorosity * _circleFraction); // this coefficient is later divided by r
+	_curVelCoeff = _curDir * in / (2.0 * pi * _colHeight * colPorosity * _wedgeFraction); // this coefficient is later divided by r
 }
 
 active RadialConvectionDispersionOperatorBaseFV::currentVelocity(double pos) const CADET_NOEXCEPT

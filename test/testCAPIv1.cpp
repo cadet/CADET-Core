@@ -121,7 +121,7 @@ json createColumnWithSMAJson(const std::string& uoType)
 
 	// Geometry
 	const double pi = 3.14159265358979323846;
-	config["GEOMETRY"] = "AXIAL_FLOW_CYLINDER";
+	config["GEOMETRY"] = "CYLINDER";
 	config["BED_LENGTH"] = 0.014;
 	config["CROSS_SECTION_AREA"] = pi * 0.01 * 0.01;
 	config["COL_POROSITY"] = 0.37;
@@ -403,7 +403,7 @@ json createStepColumnWithSMAJson(const std::string& uoType)
 
 	// Geometry
 	const double pi = 3.14159265358979323846;
-	config["GEOMETRY"] = "AXIAL_FLOW_CYLINDER";
+	config["GEOMETRY"] = "CYLINDER";
 	config["BED_LENGTH"] = 0.014;
 	config["CROSS_SECTION_AREA"] = pi * 0.01 * 0.01;
 	config["COL_POROSITY"] = 0.37;

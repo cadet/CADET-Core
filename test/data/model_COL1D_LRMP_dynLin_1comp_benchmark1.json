@@ -64,7 +64,7 @@
       "NPARTYPE": 1,
       "PAR_TYPE_VOLFRAC": 1,
       "UNIT_TYPE": "COLUMN_MODEL_1D",
-      "GEOMETRY": "AXIAL_FLOW_CYLINDER",
+      "GEOMETRY": "CYLINDER",
       "BED_LENGTH": 1.0,
       "COL_POROSITY": 0.6,
       "FORWARD_FLOW": 1,

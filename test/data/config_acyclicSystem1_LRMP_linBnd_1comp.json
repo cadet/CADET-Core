@@ -106,7 +106,7 @@
         "NCOMP": 1,
         "NPARTYPE": 1,
         "UNIT_TYPE": "COLUMN_MODEL_1D",
-        "GEOMETRY": "AXIAL_FLOW_CYLINDER",
+        "GEOMETRY": "CYLINDER",
         "FORWARD_FLOW": 1,
         "discretization": {
           "NELEM": 16,
@@ -154,7 +154,7 @@
         "NCOMP": 1,
         "NPARTYPE": 1,
         "UNIT_TYPE": "COLUMN_MODEL_1D",
-        "GEOMETRY": "AXIAL_FLOW_CYLINDER",
+        "GEOMETRY": "CYLINDER",
         "FORWARD_FLOW": 1,
         "discretization": {
           "NELEM": 16,
@@ -202,7 +202,7 @@
         "NCOMP": 1,
         "NPARTYPE": 1,
         "UNIT_TYPE": "COLUMN_MODEL_1D",
-        "GEOMETRY": "AXIAL_FLOW_CYLINDER",
+        "GEOMETRY": "CYLINDER",
         "FORWARD_FLOW": 1,
         "discretization": {
           "NELEM": 16,
@@ -250,7 +250,7 @@
         "NCOMP": 1,
         "NPARTYPE": 1,
         "UNIT_TYPE": "COLUMN_MODEL_1D",
-        "GEOMETRY": "AXIAL_FLOW_CYLINDER",
+        "GEOMETRY": "CYLINDER",
         "FORWARD_FLOW": 1,
         "discretization": {
           "NELEM": 16,

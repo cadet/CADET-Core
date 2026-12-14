@@ -364,7 +364,10 @@
       "NCOMP": 1,
       "NPARTYPE": 0,
       "PORTS": 24,
-      "UNIT_TYPE": "COLUMN_MODEL_2D",
+      "UNIT_TYPE": "COLUMN",
+      "FLOW_DIRECTION": 1,
+      "SPATIAL_RESOLUTION_BULK": "2D",
+      "GEOMETRY": "CYLINDER",
       "discretization": {
         "AX_NELEM": 8,
         "AX_POLYDEG": 3,

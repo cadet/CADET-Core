@@ -33,7 +33,11 @@ namespace model
 #ifdef ENABLE_2D_MODELS
 	IUnitOperation* select2DColumnUnitOperation(UnitOpIdx uoId, IParameterProvider& paramProvider)
 	{
-		std::string uoType = paramProvider.getString("UNIT_TYPE");
+		// The two dimensional bulk is resolved on a cylinder alone, but the field is stated so that
+		// every column unit carries the same geometry description
+		const std::string colGeometry = paramProvider.getString("GEOMETRY");
+		if (colGeometry != "CYLINDER")
+			throw InvalidParameterException("Column geometry " + colGeometry + " is not available for SPATIAL_RESOLUTION_BULK = 2D, which only supports CYLINDER, but was specified for unit " + std::to_string(uoId));
 
 		paramProvider.pushScope("discretization");
 		const std::string discName = paramProvider.getString("SPATIAL_METHOD");
@@ -159,10 +163,16 @@ namespace model
 
 		std::string colGeometry = paramProvider.getString("GEOMETRY");
 
-		if (!(colGeometry == "AXIAL_FLOW_CYLINDER" || colGeometry == "RADIAL_FLOW_CYLINDER_SHELL" || colGeometry == "AXIAL_FLOW_FRUSTUM" || colGeometry == "SMOOTHLY_VARYING"))
+		if (!(colGeometry == "CYLINDER" || colGeometry == "CYLINDER_ANNULUS" || colGeometry == "CYLINDER_ANNULUS_WEDGE" || colGeometry == "CONICAL_FRUSTUM" || colGeometry == "USER_DEFINED"))
 		{
 			throw InvalidParameterException("Unsupported column geometry " + colGeometry + " was specified for unit " + std::to_string(uoId));
 		}
+
+		// The wedge is a cylinder annulus that spans only a fraction of the full circle, see
+		// WEDGE_FRACTION. The same unit operations serve both, so the selection below only
+		// distinguishes the annulus.
+		if (colGeometry == "CYLINDER_ANNULUS_WEDGE")
+			colGeometry = "CYLINDER_ANNULUS";
 
 		// Has to be read before the discretization scope is entered, since COL_POROSITY lives in
 		// the unit scope
@@ -208,9 +218,9 @@ namespace model
 		const std::string discName = paramProvider.getString("SPATIAL_METHOD");
 
 		// The smoothly varying cross section is prescribed at the DG nodes and thus has no FV counterpart
-		if (colGeometry == "SMOOTHLY_VARYING" && discName != "DG")
+		if (colGeometry == "USER_DEFINED" && discName != "DG")
 		{
-			throw InvalidParameterException("Column geometry SMOOTHLY_VARYING is only available for DG discretization but " + discName + " was specified for unit " + std::to_string(uoId));
+			throw InvalidParameterException("Column geometry USER_DEFINED is only available for DG discretization but " + discName + " was specified for unit " + std::to_string(uoId));
 		}
 
 		// Like the user prescribed cross section, a varying porosity is given at the DG nodes and
@@ -240,16 +250,16 @@ namespace model
 			throw InvalidParameterException("FV_ARROW_HEAD_OPTIMIZATION requires FV discretization of the particles but " + parDiscName + " was specified for unit " + std::to_string(uoId));
 		}
 
-		bool axialCollocationDG = (colGeometry == "AXIAL_FLOW_CYLINDER");
+		bool axialCollocationDG = (colGeometry == "CYLINDER");
 		if (discName == "DG")
 		{
 			// collocation DG default for axial flow, not implemented for other geometries
 			if (paramProvider.exists("USE_COLLOCATION_DG"))
-				axialCollocationDG = paramProvider.exists("USE_COLLOCATION_DG") ? paramProvider.getBool("USE_COLLOCATION_DG") : colGeometry == "AXIAL_FLOW_CYLINDER";
+				axialCollocationDG = paramProvider.exists("USE_COLLOCATION_DG") ? paramProvider.getBool("USE_COLLOCATION_DG") : colGeometry == "CYLINDER";
 
-			if (colGeometry != "AXIAL_FLOW_CYLINDER" && axialCollocationDG)
+			if (colGeometry != "CYLINDER" && axialCollocationDG)
 			{
-				throw InvalidParameterException("USE_COLLOCATION_DG is only available for AXIAL_FLOW_CYLINDER geometry but " + colGeometry + " was specified for unit " + std::to_string(uoId));
+				throw InvalidParameterException("USE_COLLOCATION_DG is only available for CYLINDER geometry but " + colGeometry + " was specified for unit " + std::to_string(uoId));
 			}
 
 			// The collocation operator bakes a constant coefficient into its operators and has no
@@ -289,11 +299,11 @@ namespace model
 						model = axialCollocationDG ? createAxialLRMDG(uoId) : createVariableCrossSectionLRMDG(uoId);
 					else if (discName == "FV")
 					{
-						if (colGeometry == "AXIAL_FLOW_CYLINDER")
+						if (colGeometry == "CYLINDER")
 							model = createAxialLRMFVsparse(uoId);
-						else if (colGeometry == "RADIAL_FLOW_CYLINDER_SHELL")
+						else if (colGeometry == "CYLINDER_ANNULUS")
 							model = createRadialLRMFVsparse(uoId);
-						else if (colGeometry == "AXIAL_FLOW_FRUSTUM")
+						else if (colGeometry == "CONICAL_FRUSTUM")
 							model = createFrustumLRMFVsparse(uoId);
 					}
 					else
@@ -303,32 +313,32 @@ namespace model
 				{
 					if (particleType == "HOMOGENEOUS_PARTICLE")
 					{
-						if (colGeometry == "AXIAL_FLOW_CYLINDER")
+						if (colGeometry == "CYLINDER")
 							model = createAxialLRMPFV(uoId);
-						else if (colGeometry == "RADIAL_FLOW_CYLINDER_SHELL")
+						else if (colGeometry == "CYLINDER_ANNULUS")
 							model = createRadialLRMPFV(uoId);
-						else if (colGeometry == "AXIAL_FLOW_FRUSTUM")
+						else if (colGeometry == "CONICAL_FRUSTUM")
 							model = createFrustumLRMPFV(uoId);
 					}
 					else if (particleType == "GENERAL_RATE_PARTICLE")
 					{
 						if (!arrowHeadOpt)
 							LOG(Info) << "FV_ARROW_HEAD_OPTIMIZATION is set to false for a general rate model unit operation, probably resulting in a less efficient computation, we recommend using the arrow head optimization for the combination of FV and GRM";
-						if (colGeometry == "AXIAL_FLOW_CYLINDER")
+						if (colGeometry == "CYLINDER")
 							model = createAxialGRMFV(uoId);
-						else if (colGeometry == "RADIAL_FLOW_CYLINDER_SHELL")
+						else if (colGeometry == "CYLINDER_ANNULUS")
 							model = createRadialGRMFV(uoId);
-						else if (colGeometry == "AXIAL_FLOW_FRUSTUM")
+						else if (colGeometry == "CONICAL_FRUSTUM")
 							model = createFrustumGRMFV(uoId);
 					}
 				}
 				else if (discName == "FV" && !arrowHeadOpt)
 				{
-					if (colGeometry == "AXIAL_FLOW_CYLINDER")
+					if (colGeometry == "CYLINDER")
 						model = createAxialCol1DFV(uoId);
-					else if (colGeometry == "RADIAL_FLOW_CYLINDER_SHELL")
+					else if (colGeometry == "CYLINDER_ANNULUS")
 						model = createRadialCol1DFV(uoId);
-					else if (colGeometry == "AXIAL_FLOW_FRUSTUM")
+					else if (colGeometry == "CONICAL_FRUSTUM")
 						model = createFrustumCol1DFV(uoId);
 				}
 				else if (discName == "DG")
@@ -342,11 +352,11 @@ namespace model
 			}
 			else if (discName == "FV")
 			{
-				if (colGeometry == "AXIAL_FLOW_CYLINDER")
+				if (colGeometry == "CYLINDER")
 					model = createAxialCol1DFV(uoId);
-				else if (colGeometry == "RADIAL_FLOW_CYLINDER_SHELL")
+				else if (colGeometry == "CYLINDER_ANNULUS")
 					model = createRadialCol1DFV(uoId);
-				else if (colGeometry == "AXIAL_FLOW_FRUSTUM")
+				else if (colGeometry == "CONICAL_FRUSTUM")
 					model = createFrustumCol1DFV(uoId);
 			}
 			else
@@ -354,7 +364,7 @@ namespace model
 				throw InvalidParameterException("Unknown bulk discretization type " + discName + " for unit " + std::to_string(uoId));
 			}
 		}
-		else // feature: we support legacy unit operation names
+		else // the model names, which are a one dimensional COLUMN whose particle model they fix
 		{
 			if (paramProvider.getInt("NPARTYPE") < 1)
 				throw InvalidParameterException("NPARTYPE must be at least 1 for unit operation " + uoType);
@@ -368,7 +378,7 @@ namespace model
 			}
 			else if (discName == "FV")
 			{
-				if(colGeometry == "AXIAL_FLOW_CYLINDER")
+				if(colGeometry == "CYLINDER")
 				{
 					if (uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES")
 						model = createAxialLRMFVsparse(uoId);
@@ -377,7 +387,7 @@ namespace model
 					else if (uoType == "GENERAL_RATE_MODEL")
 						model = arrowHeadOpt ? createAxialGRMFV(uoId) : createAxialCol1DFV(uoId);
 				}
-				else if(colGeometry == "RADIAL_FLOW_CYLINDER_SHELL")
+				else if(colGeometry == "CYLINDER_ANNULUS")
 				{
 					if (uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES")
 						model = createRadialLRMFVsparse(uoId);
@@ -386,7 +396,7 @@ namespace model
 					else if (uoType == "GENERAL_RATE_MODEL")
 						model = arrowHeadOpt ? createRadialGRMFV(uoId) : createRadialCol1DFV(uoId);
 				}
-				else if(colGeometry == "AXIAL_FLOW_FRUSTUM")
+				else if(colGeometry == "CONICAL_FRUSTUM")
 				{
 					if (uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES")
 						model = createFrustumLRMFVsparse(uoId);

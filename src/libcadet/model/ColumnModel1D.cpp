@@ -455,6 +455,12 @@ bool ColumnModel1D<ConvDispOperator>::configure(IParameterProvider& paramProvide
 		const double eps = static_cast<double>(_colPorosity[i]);
 		if (!(eps > 0.0) || (eps > 1.0))
 			throw InvalidParameterException("Field COL_POROSITY must be in (0.0, 1.0], but entry " + std::to_string(i) + " is " + std::to_string(eps));
+
+		// The porosity describes the packing the bulk liquid flows around, of which there is none
+		// without particles. A shape along the flow path is then a statement about the geometry
+		// and belongs into GEOMETRY = USER_DEFINED, see CROSS_SECTIONAL_AREA_AT_NODES.
+		if (withoutParticles && (eps != 1.0))
+			throw InvalidParameterException("Field COL_POROSITY must be 1.0 for a column without particles (NPARTYPE = 0), but entry " + std::to_string(i) + " of unit " + std::to_string(_unitOpIdx) + " is " + std::to_string(eps));
 	}
 
 	// The profile is handed over as a pointer into _colPorosity, so that a parameter update is

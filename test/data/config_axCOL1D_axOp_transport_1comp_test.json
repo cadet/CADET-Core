@@ -74,7 +74,7 @@
         "COL_RADIUS_LARGE_END": 55.0,
         "CROSS_SECTION_AREA": 19006.63555421825,
         "UNIT_TYPE": "FRUSTUM_COLUMN_MODEL_1D",
-        "GEOMETRY": "AXIAL_FLOW_CYLINDER",
+        "GEOMETRY": "CYLINDER",
         "discretization": {
           "NELEM": 8,
           "POLYDEG": 3,

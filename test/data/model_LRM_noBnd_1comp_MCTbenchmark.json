@@ -648,7 +648,7 @@
       "NCOMP": 1,
       "COL_POROSITY": 1,
       "UNIT_TYPE": "COLUMN_MODEL_1D",
-      "GEOMETRY": "AXIAL_FLOW_CYLINDER",
+      "GEOMETRY": "CYLINDER",
       "FORWARD_FLOW": 1
     },
     "unit_002": {

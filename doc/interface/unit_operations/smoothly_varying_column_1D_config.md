@@ -5,7 +5,7 @@
 
 This geometry describes an axial flow column whose cross section area varies smoothly along
 the flow path and is prescribed by the user, see {ref}`muopgrmsmoothlyvarying`.
-It is selected by `GEOMETRY` $= \texttt{SMOOTHLY_VARYING}$ and is only available for the
+It is selected by `GEOMETRY` $= \texttt{USER_DEFINED}$ and is only available for the
 DG spatial discretization, since the area is given at the DG nodes.
 
 Only the geometry fields differ from the axial flow cylinder; all remaining fields of the unit
@@ -17,7 +17,9 @@ geometry, see {ref}`muopgrmvaryingporosity`.
 
 `UNIT_TYPE`
 
-: Specifies the type of unit operation model
+: Specifies the type of unit operation model. The three model names are shorthands for a one
+  dimensional $\texttt{COLUMN}$ that additionally check that every particle type matches the
+  particle model the name stands for, see {ref}`particle-model-config`.
 
   ```{list-table}
 
@@ -33,7 +35,7 @@ geometry, see {ref}`muopgrmvaryingporosity`.
   ```{list-table}
 
   * - **Type:** string
-    - **Range:** $\texttt{SMOOTHLY_VARYING}$
+    - **Range:** $\texttt{USER_DEFINED}$
     - **Length:** 1
   ```
 

@@ -140,7 +140,7 @@
             "COL_POROSITY": 0.34,
             "CROSS_SECTION_AREA": 0.00010372093023255814,
             "FORWARD_FLOW": 1,
-            "GEOMETRY": "AXIAL_FLOW_CYLINDER",
+            "GEOMETRY": "CYLINDER",
             "INIT_C": [
                 0.01,
                 69.97,

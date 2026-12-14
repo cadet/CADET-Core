@@ -22,7 +22,7 @@
         },
         "unit_001": {
             "UNIT_TYPE": "COLUMN_MODEL_1D",
-            "GEOMETRY": "SMOOTHLY_VARYING",
+            "GEOMETRY": "USER_DEFINED",
             "BED_LENGTH": 0.014,
             "FORWARD_FLOW": 1,
             "NCOMP": 1,

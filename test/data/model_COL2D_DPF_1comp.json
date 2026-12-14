@@ -113,8 +113,23 @@
       "NCOMP": 1,
       "NPARTYPE": 0,
       "PORTS": 12,
-      "UNIT_TYPE": "COLUMN_MODEL_2D",
-      "VELOCITY": 1.0,
+      "UNIT_TYPE": "COLUMN",
+      "SPATIAL_RESOLUTION_BULK": "2D",
+      "GEOMETRY": "CYLINDER",
+      "FLOW_DIRECTION": 1,
+      "particle_type_000": {
+        "HAS_FILM_DIFFUSION": true,
+        "HAS_PORE_DIFFUSION": false,
+        "HAS_SURFACE_DIFFUSION": false,
+        "PAR_POROSITY": 1.0,
+        "PAR_RADIUS": 4.5e-05,
+        "FILM_DIFFUSION": 0.0,
+        "ADSORPTION_MODEL": "NONE",
+        "NBOUND": 0,
+        "INIT_CP": [
+          0
+        ]
+      },
       "discretization": {
         "AX_NELEM": 7,
         "AX_POLYDEG": 2,

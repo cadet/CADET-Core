@@ -21,7 +21,7 @@
   ```{list-table}
 
   * - **Type:** string
-    - **Range:** $\texttt{AXIAL_FLOW_CYLINDER}$
+    - **Range:** $\texttt{CYLINDER}$
     - **Length:** 1
   ```
 
@@ -69,7 +69,7 @@
   ```{list-table}
 
   * - **Type:** bool
-    - **Range:** $\{0,1\}$
+    - **Range:** $\{-1,1\}$
     - **Length:** 1 or NSEC
   ```
 
@@ -89,6 +89,12 @@
   itself, so no further field has to be adjusted.
   It requires `SPATIAL_METHOD` $= \texttt{DG}$ and `USE_COLLOCATION_DG` $= 0$,
   since the collocation operator bakes a constant coefficient into its operators.
+
+  A column without particles (`NPARTYPE` $= 0$) has no packing for the bulk liquid to flow
+  around: the field may then be left out, and the only value it may take is $1.0$, a single one.
+  A shape along the flow path is a statement about the geometry there and belongs into
+  `CROSS_SECTIONAL_AREA_AT_NODES` of $\texttt{GEOMETRY} = \texttt{USER_DEFINED}$, see
+  {ref}`smoothly-varying-column-1d-config`.
 
   ```{list-table}
 
@@ -121,7 +127,7 @@
 
 : Polynomial degree the flow through area $w(x) = \varepsilon_c(x) A(x)$ is integrated
   exactly with when the element integrals are evaluated by Gauss quadrature, i.e. for
-  `GEOMETRY` $= \texttt{SMOOTHLY_VARYING}$ and for an axially varying porosity on any
+  `GEOMETRY` $= \texttt{USER_DEFINED}$ and for an axially varying porosity on any
   geometry, see {ref}`muopgrmvaryingporosity`. Optional; defaults to `POLYDEG`, which
   integrates the nodal interpolant of $w$ exactly and is all the transport operator can
   profit from.
