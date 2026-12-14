@@ -541,7 +541,7 @@ void MultiChannelTransportModel::updateInletJacobian() CADET_NOEXCEPT
 
 			// Place entries for inlet DOF to first axial cell conversion
 			for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
-				_jacInlet.addElement(comp * idxr.strideColComp() + rad * idxr.strideChannelCell(), comp, f);
+				_jacInlet.addElement(comp * idxr.strideColComp() + rad * idxr.strideChannelCell(), rad * _disc.nComp + comp, f);
 		}
 		else
 		{
@@ -550,7 +550,7 @@ void MultiChannelTransportModel::updateInletJacobian() CADET_NOEXCEPT
 			// Place entries for inlet DOF to last column cell conversion
 			const unsigned int offset = (_disc.nCol - 1) * idxr.strideColAxialCell();
 			for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
-				_jacInlet.addElement(offset + comp * idxr.strideColComp() + rad * idxr.strideChannelCell(), comp, f);
+				_jacInlet.addElement(offset + comp * idxr.strideColComp() + rad * idxr.strideChannelCell(), rad * _disc.nComp + comp, f);
 		}
 	}
 }
