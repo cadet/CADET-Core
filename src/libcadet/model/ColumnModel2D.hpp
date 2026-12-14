@@ -208,6 +208,9 @@ protected:
 	{
 		Indexer idxr(_disc);
 
+		// needed for reactions which couple component entries, the convDispOp only overwrites the transport part
+		_jacInlet.setZero();
+
 		// inlet and bulk jacobian
 		_convDispOp.assembleConvDispJacobian(_globalJac, _jacInlet, true, 0);
 
@@ -267,9 +270,17 @@ protected:
 	template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes>
 	int residualFlux(double t, unsigned int secIdx, StateType const* y, double const* yDot, ResidualType* res);
 
+	template <typename StateType, typename ResidualType, bool wantJac, bool wantRes>
+	void residualBulkConservedMoieties(double t, unsigned int secIdx, StateType const* yBase, ResidualType* resBase, util::ThreadLocalStorage& threadLocalMem);
+
 	void extractJacobianFromAD(active const* const adRes, unsigned int adDirOffset);
 
 	void assembleDiscretizedGlobalJacobian(double alpha, Indexer idxr);
+	void addBulkConservedMoietyTimeDerivative(double alpha, Eigen::SparseMatrix<double, Eigen::RowMajor>& mat) const;
+
+	void consistentInitialBulkLiquidEquilibrium(const SimulationTime& simTime, double* const vecStateY, double errorTol, util::ThreadLocalStorage& threadLocalMem);
+	void consistentInitialBulkTimeDerivative(const SimulationTime& simTime, double const* vecStateY, double* const vecStateYdot, util::ThreadLocalStorage& threadLocalMem);
+	void consistentInitialBulkLiquidEquilibriumSensitivity(const SimulationTime& simTime, double const* vecStateY, double* const vecSensY, active const* adRes, unsigned int param, util::ThreadLocalStorage& threadLocalMem);
 
 	void addTimeDerivativeToJacobianParticleShell(linalg::BandedEigenSparseRowIterator& jac, const Indexer& idxr, double alpha, unsigned int parType);
 
@@ -340,6 +351,7 @@ protected:
 	// for FV the bulk jacobians are defined in the ConvDisp operator.
 	Eigen::SparseMatrix<double, Eigen::RowMajor> _globalJac; //!< global Jacobian
 	Eigen::SparseMatrix<double, Eigen::RowMajor> _globalJacDisc; //!< global Jacobian with time derivative from BDF method
+	std::vector<Eigen::Triplet<double>> _cMJacobianEntries; //!< Reusable scratch for in-place conserved moiety Jacobian transformations
 
 	std::vector<active> _parTypeVolFrac; //!< Volume fraction of each particle type
 	MultiplexMode _parTypeVolFracMode; //!< Multiplexing mode of particle volume fractions
@@ -538,6 +550,11 @@ protected:
 			for (int colNode = 0; colNode < _disc.nBulkPoints; colNode++)
 				_particles[parType]->setParJacPattern(tripletList, idxr.offsetCp(ParticleTypeIndex{ static_cast<unsigned int>(parType) }, ParticleIndex{ static_cast<unsigned int>(colNode) }) - idxr.offsetC(), colNode * idxr.strideColRadialNode(), colNode, secIdx, nodeLocalFilm);
 		}
+
+		// Conserved moiety rows combine all component rows of their bulk point
+		const auto& cm = _reaction.conservedMoieties("liquid");
+		if (cm.hasRapidEquilibrium())
+			cm.addPatternToBlocks(tripletList, _disc.nComp, 0, _disc.nBulkPoints, idxr.strideColRadialNode(), 0, mat.cols());
 
 		mat.setFromTriplets(tripletList.begin(), tripletList.end());
 	}

@@ -713,7 +713,7 @@ bool ColumnModel2D::configure(IParameterProvider& paramProvider)
 	bool dynReactionConfSuccess = true;
 	// Reconfigure reaction model
 	if (paramProvider.exists("NREAC_LIQUID"))
-		dynReactionConfSuccess = _reaction.configure("liquid", 0, _unitOpIdx, paramProvider, false) && dynReactionConfSuccess;
+		dynReactionConfSuccess = _reaction.configure("liquid", 0, _unitOpIdx, paramProvider, true) && dynReactionConfSuccess;
 
 
 	// jaobian pattern set after binding and particle surface diffusion are configured
@@ -722,9 +722,26 @@ bool ColumnModel2D::configure(IParameterProvider& paramProvider)
 		hasBulkReaction = true;
 
 	setJacobianPattern(_globalJac, 0, hasBulkReaction);
+
+	// Size the buffer of in-place conserved moiety transformation of the Jacobian
+	const auto& cm = _reaction.conservedMoieties("liquid");
+	if (cm.hasRapidEquilibrium())
+	{
+		Indexer idxr(_disc);
+		std::size_t maxEntries = 0;
+
+		for (unsigned int point = 0; point < _disc.nBulkPoints; ++point)
+		{
+			const int pointOffset = point * idxr.strideColRadialNode();
+			maxEntries = std::max(maxEntries, cm.matrixBufferSize(_globalJac, _disc.nComp, pointOffset, 0, _globalJac.cols()));
+		}
+
+		_cMJacobianEntries.resize(maxEntries);
+	}
+
 	_globalJacDisc = _globalJac;
 
-	// the solver repetitively solves the linear system with a static pattern of the jacobian (set above). 
+	// the solver repetitively solves the linear system with a static pattern of the jacobian (set above).
 	// The goal of analyzePattern() is to reorder the nonzero elements of the matrix, such that the factorization step creates less fill-in
 	_linearSolver->analyzePattern(_globalJacDisc, 0, static_cast<int>(_globalJacDisc.rows()));
 
@@ -1012,8 +1029,20 @@ void ColumnModel2D::extractJacobianFromAD(active const* const adRes, unsigned in
 				{
 					const unsigned int radPoint = radElem * _disc.radNNodes + depNode;
 
-					for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
-						_jacInlet(row + comp, radPoint * _disc.nComp + comp) = adResUnit[row + comp].getADValue(adDirOffset + (radPoint % radPeriod) * _disc.nComp + comp);
+					// Conserved moiety rows combine all components of a bulk point and, hence, see the inlet of every component.
+					if (_reaction.conservedMoieties("liquid").hasRapidEquilibrium())
+					{
+						for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+						{
+							for (unsigned int inComp = 0; inComp < _disc.nComp; ++inComp)
+								_jacInlet(row + comp, radPoint * _disc.nComp + inComp) = adResUnit[row + comp].getADValue(adDirOffset + (radPoint % radPeriod) * _disc.nComp + inComp);
+						}
+					}
+					else
+					{
+						for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
+							_jacInlet(row + comp, radPoint * _disc.nComp + comp) = adResUnit[row + comp].getADValue(adDirOffset + (radPoint % radPeriod) * _disc.nComp + comp);
+					}
 				}
 			}
 		}
@@ -1327,6 +1356,9 @@ int ColumnModel2D::residualImpl(double t, unsigned int secIdx, StateType const* 
 		}
 	} CADET_PARFOR_END;
 
+	// Bulk rows are complete at this point and can be transformed to conserved moieties
+	residualBulkConservedMoieties<StateType, ResidualType, wantJac, wantRes>(t, secIdx, y, res, threadLocalMem);
+
 	// Handle inlet DOFs, which are simply copied to res
 	for (unsigned int i = 0; i < _disc.nComp * _disc.radNPoints; ++i)
 	{
@@ -1334,6 +1366,100 @@ int ColumnModel2D::residualImpl(double t, unsigned int secIdx, StateType const* 
 	}
 
 	return 0;
+}
+
+/**
+ * @brief Replaces the bulk rows by conserved moiety and equilibrium rows
+ * @details For rapid-equilibrium reactions in the bulk liquid, the component rows of every bulk
+ *          point are combined to conserved moieties @f$ L \cdot F @f$, and the remaining rows are
+ *          replaced by the algebraic equilibrium equations. Residual and analytic Jacobian are
+ *          transformed alike, including the inlet Jacobian block. An AD Jacobian needs no extra
+ *          treatment, since it is extracted from the transformed residual.
+ * @param [in] t Current time point
+ * @param [in] secIdx Index of the current section
+ * @param [in] yBase Full state vector (including inlet DOFs)
+ * @param [in,out] resBase Full residual vector (including inlet DOFs)
+ * @param [in] threadLocalMem Thread local memory
+ */
+template <typename StateType, typename ResidualType, bool wantJac, bool wantRes>
+void ColumnModel2D::residualBulkConservedMoieties(double t, unsigned int secIdx, StateType const* yBase, ResidualType* resBase, util::ThreadLocalStorage& threadLocalMem)
+{
+	const auto& cm = _reaction.conservedMoieties("liquid");
+	if (!cm.hasRapidEquilibrium())
+		return;
+
+	Indexer idxr(_disc);
+	const unsigned int nMoieties = cm.numMoieties();
+	const unsigned int nEq = cm.numEquilibriumReactions();
+	LinearBufferAllocator tlmAlloc = threadLocalMem.get();
+
+	if (wantRes)
+	{
+		BufferedArray<ResidualType> oldRes = tlmAlloc.array<ResidualType>(_disc.nComp);
+
+		for (unsigned int point = 0; point < _disc.nBulkPoints; ++point)
+		{
+			const int pointOffset = idxr.offsetC() + point * idxr.strideColRadialNode();
+			const ColumnPosition colPos{ _convDispOp.relativeAxialCoordinate(point / _disc.radNPoints), _convDispOp.relativeRadialCoordinate(point % _disc.radNPoints), 0.0 };
+			ResidualType* const resC = resBase + pointOffset;
+
+			std::copy_n(resC, _disc.nComp, static_cast<ResidualType*>(oldRes));
+			cm.applyToVector(resC, static_cast<ResidualType*>(oldRes), _disc.nComp);
+
+			ResidualType* const eqRes = resC + nMoieties;
+			std::fill_n(eqRes, nEq, 0.0);
+
+			unsigned int eqIdx = 0;
+			for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+			{
+				if (!reaction)
+					continue;
+
+				reaction->residualEquilibriumFlux(t, secIdx, colPos, _disc.nComp, yBase + pointOffset, eqRes, eqIdx, tlmAlloc.manageRemainingMemory());
+			}
+
+			cadet_assert(eqIdx == nEq);
+		}
+	}
+
+	if (wantJac)
+	{
+		for (unsigned int point = 0; point < _disc.nBulkPoints; ++point)
+		{
+			// The Jacobian does not contain the inlet DOFs, whereas the state vector does
+			const int jacOffset = point * idxr.strideColRadialNode();
+			const ColumnPosition colPos{ _convDispOp.relativeAxialCoordinate(point / _disc.radNPoints), _convDispOp.relativeRadialCoordinate(point % _disc.radNPoints), 0.0 };
+
+			// Combines the component rows to moiety rows and clears all component rows of the point
+			cm.applyToMatrix(_globalJac, _disc.nComp, jacOffset, 0, _globalJac.cols(), _cMJacobianEntries.data(), _cMJacobianEntries.size());
+
+			linalg::BandedEigenSparseRowIterator eqJac(_globalJac, jacOffset + nMoieties);
+			unsigned int eqIdx = 0;
+			for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
+			{
+				if (!reaction)
+					continue;
+
+				reaction->analyticEquilibriumJacobian(t, secIdx, colPos, _disc.nComp, reinterpret_cast<double const*>(yBase + idxr.offsetC() + jacOffset), eqIdx, nMoieties, eqJac, tlmAlloc.manageRemainingMemory());
+			}
+
+			cadet_assert(eqIdx == nEq);
+		}
+
+		// Transforms the rows of the inlet Jacobian block to conserved moieties
+		const Eigen::MatrixXd& L = cm.conservedMoietyMatrix();
+		const Eigen::Index nComp = static_cast<Eigen::Index>(_disc.nComp);
+
+		for (Eigen::Index blockStart = 0; blockStart < _jacInlet.rows(); blockStart += nComp)
+		{
+			// The moiety rows overwrite rows they are computed from, so the product is evaluated first
+			const Eigen::MatrixXd moietyRows = L * _jacInlet.middleRows(blockStart, nComp);
+			_jacInlet.middleRows(blockStart, nMoieties) = moietyRows;
+
+			// Equilibrium equations only depend on the local bulk state, not on the inlet
+			_jacInlet.middleRows(blockStart + nMoieties, nEq).setZero();
+		}
+	}
 }
 
 template <typename StateType, typename ResidualType, typename ParamType, bool wantJac, bool wantRes>
@@ -1523,6 +1649,17 @@ void ColumnModel2D::multiplyWithDerivativeJacobian(const SimulationTime& simTime
 			}
 		}
 	} CADET_PARFOR_END;
+
+	// With rapid-equilibrium reactions, the moiety rows of a bulk point read L * cDot and the equilibrium rows are algebraic
+	const auto& cm = _reaction.conservedMoieties("liquid");
+	if (cm.hasRapidEquilibrium())
+	{
+		for (unsigned int point = 0; point < _disc.nBulkPoints; ++point)
+		{
+			const int pointOffset = idxr.offsetC() + point * idxr.strideColRadialNode();
+			cm.applyToDerivativeVector(ret + pointOffset, sDot + pointOffset, _disc.nComp);
+		}
+	}
 
 	// Handle inlet DOFs (all algebraic)
 	std::fill_n(ret, _disc.nComp, 0.0);
