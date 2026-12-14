@@ -23,6 +23,7 @@
 
 #include <string>
 #include <stack>
+#include <vector>
 #include <ostream>
 #include <json.hpp>
 
@@ -86,8 +87,12 @@ private:
 	JsonParameterProvider();
 	JsonParameterProvider(nlohmann::json* data);
 
+	//! \brief Resolves the open scopes in the document at _root again
+	void reopenScopes();
+
 	nlohmann::json* _root;
-	std::stack<nlohmann::json*> _opened;
+	std::stack<nlohmann::json*> _opened; //!< Open scopes, as pointers into the document at _root
+	std::vector<std::string> _scopeKeys; //!< Names of the open scopes, which outlive the document they were resolved in
 
 #ifdef CADET_DEBUG
 	std::string _scopePath;

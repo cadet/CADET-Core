@@ -134,19 +134,30 @@ JsonParameterProvider::JsonParameterProvider(json* data) : _root(data)
 #endif
 }
 
-JsonParameterProvider::JsonParameterProvider(const JsonParameterProvider& cpy)
+void JsonParameterProvider::reopenScopes()
 {
-	_root = new json(*cpy._root);
-	_opened = cpy._opened;
+	_opened = std::stack<json*>();
+	_opened.push(_root);
+
+	for (const std::string& scope : _scopeKeys)
+		_opened.push(&_opened.top()->at(scope));
+}
+
+JsonParameterProvider::JsonParameterProvider(const JsonParameterProvider& cpy) : _root(new json(*cpy._root)), _scopeKeys(cpy._scopeKeys)
+{
+	// Copying the open scopes of the source would leave this provider reading and writing the
+	// document of the source, which is what those scopes point into
+	reopenScopes();
 #ifdef CADET_DEBUG
 	_scopePath = cpy._scopePath;
 #endif
 }
 
-JsonParameterProvider::JsonParameterProvider(JsonParameterProvider&& cpy) CADET_NOEXCEPT : _root(cpy._root), _opened(std::move(cpy._opened))
+JsonParameterProvider::JsonParameterProvider(JsonParameterProvider&& cpy) CADET_NOEXCEPT : _root(cpy._root), _opened(std::move(cpy._opened)), _scopeKeys(std::move(cpy._scopeKeys))
 {
 	cpy._root = nullptr;
 	cpy._opened = std::stack<json*>();
+	cpy._scopeKeys.clear();
 #ifdef CADET_DEBUG
 	_scopePath = std::move(cpy._scopePath);
 #endif
@@ -162,7 +173,8 @@ JsonParameterProvider& JsonParameterProvider::operator=(const JsonParameterProvi
 	delete _root;
 
 	_root = new json(*cpy._root);
-	_opened = cpy._opened;
+	_scopeKeys = cpy._scopeKeys;
+	reopenScopes();
 
 #ifdef CADET_DEBUG
 	_scopePath = cpy._scopePath;
@@ -174,12 +186,12 @@ JsonParameterProvider& JsonParameterProvider::operator=(const JsonParameterProvi
 JsonParameterProvider& JsonParameterProvider::operator=(JsonParameterProvider&& cpy) CADET_NOEXCEPT
 {
 	delete _root;
-	_opened = std::stack<nlohmann::json*>();
 	_root = cpy._root;
+	_opened = std::move(cpy._opened);
+	_scopeKeys = std::move(cpy._scopeKeys);
 	cpy._root = nullptr;
 	cpy._opened = std::stack<nlohmann::json*>();
-
-	_opened.push(_root);
+	cpy._scopeKeys.clear();
 
 #ifdef CADET_DEBUG
 	_scopePath = std::move(cpy._scopePath);
@@ -426,6 +438,7 @@ void JsonParameterProvider::pushScope(const std::string& scope)
 	LOG(Debug) << "SCOPE " << scope;
 #endif
 	_opened.push(&_opened.top()->at(scope));
+	_scopeKeys.push_back(scope);
 
 #ifdef CADET_DEBUG
 	_scopePath += "/" + scope;
@@ -438,6 +451,9 @@ void JsonParameterProvider::popScope()
 	LOG(Debug) << "SCOPE POP";
 #endif
 	_opened.pop();
+
+	if (!_scopeKeys.empty())
+		_scopeKeys.pop_back();
 
 #ifdef CADET_DEBUG
 	std::size_t lastIdx = std::string::npos;
