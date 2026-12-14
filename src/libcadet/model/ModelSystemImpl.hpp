@@ -230,6 +230,7 @@ protected:
 	void addDefaultDynamicFlowRatesToConnectionList(std::vector<double>& conList) const;
 	void updateModelFlowRates(double t, unsigned int idxUnit);
 	void updateDynamicModelFlowRates(double t, unsigned int idxUnit);
+	void checkVanishingNetFlowRate(unsigned int idxUnit, unsigned int secIdx);
 	void subtractDresConDt(double t, double* dResConDt, double const* vecStateY);
 	void subtractDresConDtDp(double t, unsigned int adDir, double* dResConDt, double const* vecStateY);
 

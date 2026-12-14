@@ -64,6 +64,43 @@ inline void setConstantVolume(cadet::JsonParameterProvider& jpp, double liquidVo
 }
 
 /**
+ * @brief Turns the flow rates of a switch into polynomials in time
+ * @details Rewrites the CONNECTIONS matrix into the ten column form that carries the linear,
+ *          quadratic and cubic coefficients next to the constant one.
+ * @param [in,out] jpp ParameterProvider
+ * @param [in] secIdx Switch index
+ * @param [in] in Linear, quadratic and cubic coefficient of the inlet flow rate
+ * @param [in] out Linear, quadratic and cubic coefficient of the outlet flow rate
+ */
+inline void setFlowRateCoefficients(cadet::JsonParameterProvider& jpp, unsigned int secIdx, const std::vector<double>& in, const std::vector<double>& out)
+{
+	REQUIRE(in.size() == 3);
+	REQUIRE(out.size() == 3);
+
+	jpp.pushScope("model");
+	jpp.pushScope("connections");
+	jpp.set("CONNECTIONS_INCLUDE_DYNAMIC_FLOW", 1);
+	jpp.pushScope("switch_" + std::string(3 - std::to_string(secIdx).length(), '0') + std::to_string(secIdx));
+
+	const std::vector<double> con = jpp.getDoubleArray("CONNECTIONS");
+	REQUIRE(con.size() == 14);
+
+	std::vector<double> dynCon;
+	dynCon.reserve(20);
+	for (unsigned int row = 0; row < 2; ++row)
+	{
+		dynCon.insert(dynCon.end(), con.begin() + 7 * row, con.begin() + 7 * row + 7);
+		dynCon.insert(dynCon.end(), (row == 0) ? in.begin() : out.begin(), (row == 0) ? in.end() : out.end());
+	}
+
+	jpp.set("CONNECTIONS", dynCon);
+
+	jpp.popScope();
+	jpp.popScope();
+	jpp.popScope();
+}
+
+/**
  * @brief Creates a CSTR with one bound state that is fed and drawn at the same flow rate
  * @details The volumes are given by the variable volume parameterization, which in this
  *          setting describes a tank of constant volume.
@@ -679,6 +716,72 @@ TEST_CASE("CSTR rejects section continuity with too few entries", "[CSTR],[Simul
 
 	cadet::Driver drv;
 	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("SECTION_CONTINUITY has 1 entries, but there are 2 section transitions"));
+}
+
+TEST_CASE("CSTR constant volume rejects flow rates that only cancel where the section begins", "[CSTR],[Simulation],[CI]")
+{
+	// An inlet of 0.1 + 0.2 t against an outlet of 0.1 cancels where the section begins and runs
+	// apart from there, filling the vessel whose volume LIQUID_VOLUME prescribes
+	cadet::JsonParameterProvider jpp = createConstantVolumeTestCase();
+	setConstantVolume(jpp, 1.0, 2.0);
+	setFlowRateCoefficients(jpp, 0, { 0.2, 0.0, 0.0 }, { 0.0, 0.0, 0.0 });
+
+	cadet::Driver drv;
+	drv.configure(jpp);
+	REQUIRE_THROWS_WITH(drv.run(), Catch::Contains("linear coefficients") && Catch::Contains("do not cancel"));
+}
+
+TEST_CASE("CSTR constant volume takes flow rates that cancel throughout the section", "[CSTR],[Simulation],[CI]")
+{
+	// Inlet and outlet of 0.1 + 0.2 t cancel at every time of the section, which is what the
+	// prescribed volume asks for
+	cadet::JsonParameterProvider jpp = createConstantVolumeTestCase();
+	setConstantVolume(jpp, 1.0, 2.0);
+	setFlowRateCoefficients(jpp, 0, { 0.2, 0.0, 0.0 }, { 0.2, 0.0, 0.0 });
+
+	cadet::Driver drv;
+	drv.configure(jpp);
+	REQUIRE_NOTHROW(drv.run());
+}
+
+TEST_CASE("CSTR constant volume weighs each flow rate coefficient against its own magnitude", "[CSTR],[Simulation],[CI]")
+{
+	// Every coefficient carries its own unit, so a net that is small next to a volumetric flow
+	// rate says nothing about one that is small next to the coefficients of its own degree. The
+	// vessel below holds 10 microlitres and is fed at a microlitre per second; each of the three
+	// coefficients doubles its volume over the 200 seconds of the section
+	const std::vector<std::vector<double>> inCoefficients = { { 5e-13, 0.0, 0.0 }, { 0.0, 3.75e-15, 0.0 }, { 0.0, 0.0, 2.5e-17 } };
+	const std::vector<std::string> degree = { "linear", "quadratic", "cubic" };
+
+	for (unsigned int i = 0; i < inCoefficients.size(); ++i)
+	{
+		INFO("Degree " << degree[i]);
+
+		const auto smallVessel = [&]()
+			{
+				cadet::JsonParameterProvider jpp = createConstantVolumeTestCase();
+				cadet::test::setSectionTimes(jpp, { 0.0, 200.0 });
+				setConstantVolume(jpp, 1e-8, 2e-8);
+				cadet::test::setFlowRates(jpp, 0, 1e-9, 1e-9, 0.0);
+				return jpp;
+			};
+
+		// The inlet alone carries the coefficient, so the two run apart
+		cadet::JsonParameterProvider jppUnbalanced = smallVessel();
+		setFlowRateCoefficients(jppUnbalanced, 0, inCoefficients[i], { 0.0, 0.0, 0.0 });
+
+		cadet::Driver drvUnbalanced;
+		drvUnbalanced.configure(jppUnbalanced);
+		REQUIRE_THROWS_WITH(drvUnbalanced.run(), Catch::Contains(degree[i] + " coefficients") && Catch::Contains("do not cancel"));
+
+		// The same coefficient on both of them cancels at every time of the section
+		cadet::JsonParameterProvider jppBalanced = smallVessel();
+		setFlowRateCoefficients(jppBalanced, 0, inCoefficients[i], inCoefficients[i]);
+
+		cadet::Driver drvBalanced;
+		drvBalanced.configure(jppBalanced);
+		REQUIRE_NOTHROW(drvBalanced.run());
+	}
 }
 
 TEST_CASE("Well mixed units without particles reject a porosity they would otherwise ignore", "[CSTR],[Column_1D],[Simulation],[CI]")

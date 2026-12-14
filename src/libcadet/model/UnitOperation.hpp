@@ -553,6 +553,17 @@ public:
 	virtual void setFlowRates(active const* in, active const* out) = 0;
 
 	/**
+	 * @brief Returns whether the net flow rate through this unit operation has to vanish
+	 * @details A unit operation whose liquid volume is prescribed cannot let that volume follow the
+	 *          net flow rate, so what flows in has to flow out again, at every time of a section and
+	 *          not only where the section begins. The unit operation checks the flow rates it is
+	 *          given; the time dependence within a section belongs to the system, which owns the
+	 *          coefficients, see ModelSystem::notifyDiscontinuousSectionTransition().
+	 * @return @c true if the net flow rate has to vanish throughout a section, otherwise @c false
+	 */
+	virtual bool requiresVanishingNetFlowRate() const CADET_NOEXCEPT { return false; }
+
+	/**
 	* @brief Returns whether this unit operation supports non-matching volumetric inlet and outlet flow rates
 	* @details If inlet and outlet flow rates do not match, mass is accumulated or lost during time integration.
 	* @return @c true if flow rates are allowed to differ, otherwise @c false
