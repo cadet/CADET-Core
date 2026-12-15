@@ -1312,10 +1312,13 @@ TEST_CASE("1D column liquid equilibrium MAL outlet sensitivity with respect to i
 	double const* right = rightDriver.solution()->unitOperation(0)->outlet();
 	const unsigned int numValues = sensitivityData->numDataPoints() * sensitivityData->numComponents()
 		* sensitivityData->numOutletPorts();
+	// The two points come from integrations of their own, run to ABSTOL = 1e-8, and dividing
+	// their difference by 2 * step scales what is left of that error up by 5e4, which sets how
+	// closely a finite difference of this step size can be met at all
 	for (unsigned int value = 0; value < numValues; ++value)
 	{
 		const double finiteDifference = (right[value] - left[value]) / (2.0 * step);
-		CHECK(sensitivity[value] == cadet::test::makeApprox(finiteDifference, 2e-4, 2e-7));
+		CHECK(sensitivity[value] == cadet::test::makeApprox(finiteDifference, 2e-4, 5e-6));
 	}
 }
 
