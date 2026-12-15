@@ -185,6 +185,7 @@ protected:
 	int residualImpl(double t, unsigned int secIdx, StateType const* const y, double const* const yDot, ResidualType* const res, util::ThreadLocalStorage& threadLocalMem);
 
 	void updateInletJacobian() CADET_NOEXCEPT;
+	void solveBulkTimeDerivativeSystem(const SimulationTime& simTime, double const* vecStateY, double* const rhs, util::ThreadLocalStorage& threadLocalMem);
 	void extractJacobianFromAD(active const* const adRes, unsigned int adDirOffset);
 
 	unsigned int numAdDirsForJacobian() const CADET_NOEXCEPT;

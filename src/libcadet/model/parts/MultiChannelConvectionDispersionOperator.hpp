@@ -42,6 +42,8 @@ class IModel;
 namespace model
 {
 
+class ConservedMoieties;
+
 namespace parts
 {
 
@@ -73,6 +75,7 @@ public:
 	bool configure(UnitOpIdx unitOpIdx, IParameterProvider& paramProvider, std::unordered_map<ParameterId, active*>& parameters);
 	void checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const;
 	bool notifyDiscontinuousSectionTransition(double t, unsigned int secIdx);
+	void setConservedMoieties(const ConservedMoieties* conservedMoieties) CADET_NOEXCEPT { _conservedMoieties = conservedMoieties; }
 
 	linalg::BandedSparseRowIterator getJacRowIterator(const int rowIdx) { return  _jacC.row(rowIdx); }
 
@@ -179,6 +182,8 @@ protected:
 
 	linalg::CompressedSparseMatrix _jacC; //!< Jacobian
 	LinearSolver* _linearSolver; //!< Solves linear system with time discretized Jacobian
+
+	const ConservedMoieties* _conservedMoieties; //!< Conserved moieties of the bulk liquid reactions (owned by the unit operation)
 };
 
 } // namespace parts
