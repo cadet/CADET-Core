@@ -1763,7 +1763,7 @@ namespace
 	cadet::JsonParameterProvider createMCTWithBulkLiquidEquilibrium(unsigned int nChannel, bool opposingFlow, const std::string& linearSolver = "")
 	{
 		nlohmann::json config;
-		config["UNIT_TYPE"] = "MULTI_CHANNEL_TRANSPORT";
+		config["UNIT_TYPE"] = "MULTICHANNEL";
 		config["NCOMP"] = 2;
 		config["COL_DISPERSION"] = 1e-4;
 		config["NCHANNEL"] = nChannel;
@@ -1774,13 +1774,13 @@ namespace
 		{
 			config["EXCHANGE_MATRIX"] = {0.0, 0.0};
 			config["CHANNEL_CROSS_SECTION_AREAS"] = {1.0};
-			config["VELOCITY"] = {opposingFlow ? -1.0 : 1.0};
+			config["FLOW_DIRECTION"] = {opposingFlow ? -1.0 : 1.0};
 		}
 		else
 		{
 			config["EXCHANGE_MATRIX"] = {0.0, 0.0, 0.01, 0.02, 0.03, 0.01, 0.0, 0.0};
 			config["CHANNEL_CROSS_SECTION_AREAS"] = {1.0, 1.0};
-			config["VELOCITY"] = {1.0, opposingFlow ? -1.0 : 1.0};
+			config["FLOW_DIRECTION"] = {1.0, opposingFlow ? -1.0 : 1.0};
 		}
 
 		nlohmann::json disc;
