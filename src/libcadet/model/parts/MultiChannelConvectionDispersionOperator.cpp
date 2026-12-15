@@ -503,6 +503,16 @@ public:
 
 	virtual bool initialize(IParameterProvider& paramProvider, unsigned int nComp, unsigned int nCol, unsigned int nChannel, unsigned int lowerBw, unsigned int upperBw) = 0;
 	virtual void setSparsityPattern(const cadet::linalg::SparsityPattern& pattern) = 0;
+
+	/**
+	 * @brief Widens the stored bandwidth by @p extraBw sub- and superdiagonals
+	 * @details Only matters for banded storage. The bandwidth follows from the reconstruction stencil,
+	 *          which is known in initialize(). Conserved moieties are not, since the reaction system is
+	 *          read later, so the widening they require is requested from configure().
+	 * @param [in] extraBw Number of additional sub- and superdiagonals, replacing any earlier request
+	 */
+	virtual void extendBandwidth(unsigned int extraBw) { }
+
 	virtual void assembleDiscretizedJacobian(double alpha, const ConservedMoieties* conservedMoieties, unsigned int nComp) = 0;
 	virtual bool factorize() = 0;
 	virtual bool solveDiscretizedJacobian(double* rhs, double const* weight, double const* init, double outerTol) const = 0;
@@ -619,7 +629,7 @@ class MultiChannelConvectionDispersionOperator::DenseDirectSolver : public Multi
 {
 public:
 
-	DenseDirectSolver(linalg::CompressedSparseMatrix const* jacC) : _jacC(jacC) { }
+	DenseDirectSolver(linalg::CompressedSparseMatrix const* jacC) : _jacC(jacC), _rows(0), _bandwidth(0) { }
 	virtual ~DenseDirectSolver() CADET_NOEXCEPT { }
 
 	virtual bool initialize(IParameterProvider& paramProvider, unsigned int nComp, unsigned int nCol, unsigned int nChannel, unsigned int lowerBw, unsigned int upperBw)
@@ -635,12 +645,17 @@ public:
 
 		// When flow direction is changed, the bandwidths of the Jacobian swap.
 		// Hence, we have to reserve memory such that the swapped Jacobian can fit into the matrix.
-		// Conserved moiety rows share the columns of all rows in their block, which widens the band by up to nComp - 1.
-		const unsigned int mb = std::max(lb, ub) + nComp - 1;
+		_bandwidth = std::max(lb, ub);
+		_rows = nCol * nComp * nChannel;
 
 		// Allocate matrices such that bandwidths can be switched (backwards flow support)
-		_jacCdisc.resize(nCol * nComp * nChannel, mb, mb);
+		_jacCdisc.resize(_rows, _bandwidth, _bandwidth);
 		return true;
+	}
+
+	virtual void extendBandwidth(unsigned int extraBw)
+	{
+		_jacCdisc.resize(_rows, _bandwidth + extraBw, _bandwidth + extraBw);
 	}
 
 	virtual void setSparsityPattern(const linalg::SparsityPattern& pattern) { }
@@ -681,6 +696,8 @@ public:
 protected:
 	linalg::CompressedSparseMatrix const* const _jacC;
 	linalg::FactorizableBandMatrix _jacCdisc;
+	unsigned int _rows;
+	unsigned int _bandwidth;
 };
 
 
@@ -933,9 +950,15 @@ bool MultiChannelConvectionDispersionOperator::configure(UnitOpIdx unitOpIdx, IP
 		return makeParamId(hashString("CHANNEL_CROSS_SECTION_AREAS"), unitOpIdx, CompIndep, channel, BoundStateIndep, ReactionIndep, SectionIndep);
 	});
 
-	// GMRES does not account for the conserved moiety matrix in the time derivative Jacobian
-	if (_conservedMoieties && _conservedMoieties->hasRapidEquilibrium() && dynamic_cast<GmresSolver*>(_linearSolver))
-		throw InvalidParameterException("LINEAR_SOLVER_BULK GMRES does not support rapid-equilibrium reactions");
+	if (_conservedMoieties && _conservedMoieties->hasRapidEquilibrium())
+	{
+		// GMRES does not account for the conserved moiety matrix in the time derivative Jacobian
+		if (dynamic_cast<GmresSolver*>(_linearSolver))
+			throw InvalidParameterException("LINEAR_SOLVER_BULK GMRES does not support rapid-equilibrium reactions");
+
+		// Conserved moiety rows share the columns of all rows in their block, which widens the band by up to nComp - 1
+		_linearSolver->extendBandwidth(_nComp - 1);
+	}
 
 	setSparsityPattern();
 
