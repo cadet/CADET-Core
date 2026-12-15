@@ -40,11 +40,8 @@ A rapid-equilibrium reaction is not integrated in time; its rate is fixed by the
     - **Length:** $1$ / $\texttt{NREACT}$
   ```
 
-Rapid equilibrium is only available in the liquid phase, and only for unit operations that implement the reformulation.
-The Michaelis-Menten and ASM3 reaction models are purely kinetic and reject `IS_KINETIC` = `0`.
-It is not planned for the specialized FV unit operations (`FV_ARROW_HEAD_OPTIMIZATION` = `1`).
-Any other combination is rejected with an error.
-Note that rapid-equilibrium reactions change the initial state: consistent initialization projects the configured initial values onto the equilibrium manifold.
+Rapid equilibrium is only available in the liquid phase, and only for unit operations and reaction models that implement the formulation.
+It is not planned for the specialized FV unit operations (`FV_ARROW_HEAD_OPTIMIZATION` = `1`) also
 
 **Single-Phase Reaction Models**:
 
