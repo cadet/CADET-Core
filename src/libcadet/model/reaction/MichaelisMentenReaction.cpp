@@ -154,6 +154,19 @@ public:
 
 		return true;
 	}
+
+	virtual bool configure(IParameterProvider& paramProvider, UnitOpIdx unitOpIdx, ParticleTypeIdx parTypeIdx)
+	{
+		if (!DynamicReactionModelBase::configure(paramProvider, unitOpIdx, parTypeIdx))
+			return false;
+
+		if (hasQuasiStationaryReactions())
+			throw InvalidParameterException("Rapid-equilibrium reactions (IS_KINETIC = 0) are not supported by reaction model "
+				+ std::string(name()) + ". Use kinetic reactions instead.");
+
+		return true;
+	}
+
 	virtual unsigned int numReactions() const CADET_NOEXCEPT { return _stoichiometry.columns(); }
 	virtual unsigned int numReactionsLiquid() const CADET_NOEXCEPT { return _stoichiometry.columns(); }
 	virtual unsigned int numReactionsCombined() const CADET_NOEXCEPT { return 0; }
