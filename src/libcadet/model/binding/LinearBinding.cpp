@@ -171,8 +171,8 @@ protected:
 	 */
 	inline bool validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 	{
-		if ((_kA.size() != _kD.size()) || (_kA.size() < nComp))
-			throw InvalidParameterException("LIN_KA and LIN_KD have to have the same size");
+		if ((_kA.size() != _kD.size()) || (_kA.size() != nComp))
+			throw InvalidParameterException("LIN_KA and LIN_KD have to have exactly " + std::to_string(nComp) + " elements each");
 
 		return true;
 	}
@@ -363,8 +363,8 @@ protected:
 	 */
 	inline bool validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 	{
-		if ((_kA.size() != _kD.size()) || (_kA.size() < nComp))
-			throw InvalidParameterException("LIN_KA and LIN_KD have to have the same size");
+		if ((_kA.size() != _kD.size()) || (_kA.size() != nComp))
+			throw InvalidParameterException("LIN_KA and LIN_KD have to have exactly " + std::to_string(nComp) + " elements each");
 
 		return true;
 	}
@@ -415,15 +415,14 @@ public:
 				// Treat an array with a single element as scalar
 				std::fill(_reactionQuasistationarity.begin(), _reactionQuasistationarity.end(), !static_cast<bool>(vecKin[0]));
 			}
-			else if (vecKin.size() < _reactionQuasistationarity.size())
+			else if (vecKin.size() != _reactionQuasistationarity.size())
 			{
-				// Error on too few elements
-				throw InvalidParameterException("IS_KINETIC has to have at least " + std::to_string(_reactionQuasistationarity.size()) + " elements");
+				throw InvalidParameterException("Field IS_KINETIC has " + std::to_string(vecKin.size()) + " elements, but 1 or "
+					+ std::to_string(_reactionQuasistationarity.size()) + " (one per bound state) are required");
 			}
 			else
 			{
-				// Copy what we need (ignore excess values)
-				std::transform(vecKin.begin(), vecKin.begin() + _reactionQuasistationarity.size(), _reactionQuasistationarity.begin(), [](int val) { return !static_cast<bool>(val); });
+				std::transform(vecKin.begin(), vecKin.end(), _reactionQuasistationarity.begin(), [](int val) { return !static_cast<bool>(val); });
 			}
 		}
 		else

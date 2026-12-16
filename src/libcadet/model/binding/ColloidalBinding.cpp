@@ -79,18 +79,18 @@ inline bool ColloidalParamHandler::validateConfig(unsigned int nComp, unsigned i
 			|| (_kEqPhExp.size() != _kEqSaltExpExp.size())
 			|| (_kEqPhExp.size() != _radius.size())
 			|| (_kEqPhExp.size() != _kKin.size())
-			|| (_kEqPhExp.size() < nComp)
+			|| (_kEqPhExp.size() != nComp)
 		)
-		throw InvalidParameterException("COL_LOGKEQ_PH_EXP, COL_LOGKEQ_SALT_POWEXP, COL_LOGKEQ_SALT_POWFACT, COL_LOGKEQ_SALT_EXPFACT, COL_LOGKEQ_SALT_EXPMULT, COL_PROTEIN_RADIUS, and COL_KKIN have to have the same size");
+		throw InvalidParameterException("COL_LOGKEQ_PH_EXP, COL_LOGKEQ_SALT_POWEXP, COL_LOGKEQ_SALT_POWFACT, COL_LOGKEQ_SALT_EXPFACT, COL_LOGKEQ_SALT_EXPMULT, COL_PROTEIN_RADIUS, and COL_KKIN have to have exactly " + std::to_string(nComp) + " elements each");
 
 	if ((_kEqPhExp.size() != _bppPhExp.size())
 			|| (_kEqPhExp.size() != _bppSaltPowerExp.size())
 			|| (_kEqPhExp.size() != _bppSaltPowerFact.size())
 			|| (_kEqPhExp.size() != _bppSaltExpFact.size())
 			|| (_kEqPhExp.size() != _bppSaltExpExp.size())
-			|| (_kEqPhExp.size() < nComp)
+			|| (_kEqPhExp.size() != nComp)
 		)
-		throw InvalidParameterException("COL_LOGKEQ_PH_EXP, COL_BPP_PH_EXP, COL_BPP_SALT_POWEXP, COL_BPP_SALT_POWFACT, COL_BPP_SALT_EXPFACT, and COL_BPP_SALT_EXPMULT have to have the same size");
+		throw InvalidParameterException("COL_LOGKEQ_PH_EXP, COL_BPP_PH_EXP, COL_BPP_SALT_POWEXP, COL_BPP_SALT_POWFACT, COL_BPP_SALT_EXPFACT, and COL_BPP_SALT_EXPMULT have to have exactly " + std::to_string(nComp) + " elements each");
 
 	return true;
 }
@@ -105,18 +105,18 @@ inline bool ExtColloidalParamHandler::validateConfig(unsigned int nComp, unsigne
 			|| (_kEqPhExp.size() != _kEqSaltExpExp.size())
 			|| (_kEqPhExp.size() != _radius.size())
 			|| (_kEqPhExp.size() != _kKin.size())
-			|| (_kEqPhExp.size() < nComp)
+			|| (_kEqPhExp.size() != nComp)
 		)
-		throw InvalidParameterException("EXTCOL_LOGKEQ_PH_EXP, EXTCOL_LOGKEQ_SALT_POWEXP, EXTCOL_LOGKEQ_SALT_POWFACT, EXTCOL_LOGKEQ_SALT_EXPFACT, EXTCOL_LOGKEQ_SALT_EXPMULT, COL_PROTEIN_RADIUS, and EXTCOL_KKIN have to have the same size");
+		throw InvalidParameterException("EXTCOL_LOGKEQ_PH_EXP, EXTCOL_LOGKEQ_SALT_POWEXP, EXTCOL_LOGKEQ_SALT_POWFACT, EXTCOL_LOGKEQ_SALT_EXPFACT, EXTCOL_LOGKEQ_SALT_EXPMULT, COL_PROTEIN_RADIUS, and EXTCOL_KKIN have to have exactly " + std::to_string(nComp) + " elements each");
 
 	if ((_kEqPhExp.size() != _bppPhExp.size())
 			|| (_kEqPhExp.size() != _bppSaltPowerExp.size())
 			|| (_kEqPhExp.size() != _bppSaltPowerFact.size())
 			|| (_kEqPhExp.size() != _bppSaltExpFact.size())
 			|| (_kEqPhExp.size() != _bppSaltExpExp.size())
-			|| (_kEqPhExp.size() < nComp)
+			|| (_kEqPhExp.size() != nComp)
 		)
-		throw InvalidParameterException("EXTCOL_LOGKEQ_PH_EXP, EXTCOL_BPP_PH_EXP, EXTCOL_BPP_SALT_POWEXP, EXTCOL_BPP_SALT_POWFACT, EXTCOL_BPP_SALT_EXPFACT, and EXTCOL_BPP_SALT_EXPMULT have to have the same size");
+		throw InvalidParameterException("EXTCOL_LOGKEQ_PH_EXP, EXTCOL_BPP_PH_EXP, EXTCOL_BPP_SALT_POWEXP, EXTCOL_BPP_SALT_POWFACT, EXTCOL_BPP_SALT_EXPFACT, and EXTCOL_BPP_SALT_EXPMULT have to have exactly " + std::to_string(nComp) + " elements each");
 
 	return true;
 }

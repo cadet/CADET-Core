@@ -53,8 +53,10 @@ namespace cadet
 
 		inline bool BiLangmuirLDFParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 		{
-			if ((_keq.size() != _kkin.size()) || (_keq.size() != _qMax.size()) || (_keq.size() < nComp))
-				throw InvalidParameterException("MCBLLDF_KEQ, MCBLLDF_KKIN, and MCBLLDF_QMAX have to have the same size");
+			const unsigned int numStates = firstNonEmptyBoundStates(nBoundStates, nComp);
+
+			if ((_keq.size() != _kkin.size()) || (_keq.size() != _qMax.size()) || (_keq.size() != nComp * numStates))
+				throw InvalidParameterException("MCBLLDF_KEQ, MCBLLDF_KKIN, and MCBLLDF_QMAX have to have exactly " + std::to_string(nComp * numStates) + " elements each (one per component and binding site)");
 
 			return true;
 		}
@@ -63,8 +65,10 @@ namespace cadet
 
 		inline bool ExtBiLangmuirLDFParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 		{
-			if ((_keq.size() != _kkin.size()) || (_keq.size() != _qMax.size()) || (_keq.size() < nComp))
-				throw InvalidParameterException("EXT_MCBLLDF_KEQ, EXT_MCBLLDF_KKIN, and EXT_MCBLLDF_QMAX have to have the same size");
+			const unsigned int numStates = firstNonEmptyBoundStates(nBoundStates, nComp);
+
+			if ((_keq.size() != _kkin.size()) || (_keq.size() != _qMax.size()) || (_keq.size() != nComp * numStates))
+				throw InvalidParameterException("EXT_MCBLLDF_KEQ, EXT_MCBLLDF_KKIN, and EXT_MCBLLDF_QMAX have to have exactly " + std::to_string(nComp * numStates) + " elements each (one per component and binding site)");
 
 			return true;
 		}

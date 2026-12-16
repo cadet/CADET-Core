@@ -66,8 +66,8 @@ inline const char* HICCWAParamHandler::identifier() CADET_NOEXCEPT { return "HIC
 
 inline bool HICCWAParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) || (_kA.size() != _qMax.size()) || (_kA.size() < nComp))
-		throw InvalidParameterException("HICCWA_KA, HICCWA_KD, HICCWA_NU, and HICCWA_QMAX have to have the same size");
+	if ((_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) || (_kA.size() != _qMax.size()) || (_kA.size() != nComp))
+		throw InvalidParameterException("HICCWA_KA, HICCWA_KD, HICCWA_NU, and HICCWA_QMAX have to have exactly " + std::to_string(nComp) + " elements each");
 
 	return true;
 }
@@ -76,8 +76,8 @@ inline const char* ExtHICCWAParamHandler::identifier() CADET_NOEXCEPT { return "
 
 inline bool ExtHICCWAParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) || (_kA.size() != _qMax.size()) || (_kA.size() < nComp))
-		throw InvalidParameterException("KA, KD, NU, and QMAX have to have the same size");
+	if ((_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) || (_kA.size() != _qMax.size()) || (_kA.size() != nComp))
+		throw InvalidParameterException("EXT_HICCWA_KA, EXT_HICCWA_KD, EXT_HICCWA_NU, and EXT_HICCWA_QMAX have to have exactly " + std::to_string(nComp) + " elements each");
 
 	return true;
 }

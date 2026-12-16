@@ -132,8 +132,8 @@ namespace cadet
 
 		inline bool AffinityComplexTitrationParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 		{
-			if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() < nComp) || (_kA.size() != _etaA.size()) || (_kA.size() != _etaG.size()))
-				throw InvalidParameterException("ACT_KA, ACT_KD, ACT_QMAX, ACT_ETAA and ACT_ETAG have to have the same size");
+			if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() != nComp) || (_kA.size() != _etaA.size()) || (_kA.size() != _etaG.size()))
+				throw InvalidParameterException("ACT_KA, ACT_KD, ACT_QMAX, ACT_ETAA and ACT_ETAG have to have exactly " + std::to_string(nComp) + " elements each");
 
 			return true;
 		}
@@ -142,8 +142,8 @@ namespace cadet
 
 		inline bool ExtAffinityComplexTitrationParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 		{
-			if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() < nComp) || (_kA.size() != _etaA.size()) || (_kA.size() != _etaG.size()))
-				throw InvalidParameterException("ACT_KA, ACT_KD, ACT_QMAX, ACT_ETAA and ACT_ETAG have to have the same size");
+			if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() != nComp) || (_kA.size() != _etaA.size()) || (_kA.size() != _etaG.size()))
+				throw InvalidParameterException("ACT_KA, ACT_KD, ACT_QMAX, ACT_ETAA and ACT_ETAG have to have exactly " + std::to_string(nComp) + " elements each");
 
 			return true;
 		}
@@ -195,8 +195,8 @@ namespace cadet
 
 					if (pKaA.empty() || pKaG.empty())
 						throw InvalidParameterException("ACT_USE_ION_CONC=false requires ACT_PKAA and ACT_PKAG");
-					if ((pKaA.size() < nComp) || (pKaG.size() < nComp))
-						throw InvalidParameterException("ACT_PKAA and ACT_PKAG must have at least NCOMP entries");
+					if ((pKaA.size() != nComp) || (pKaG.size() != nComp))
+						throw InvalidParameterException("ACT_PKAA and ACT_PKAG must have exactly " + std::to_string(nComp) + " entries each");
 
 					_pKaA.assign(pKaA.begin(), pKaA.begin() + nComp);
 					_pKaG.assign(pKaG.begin(), pKaG.begin() + nComp);
@@ -211,8 +211,8 @@ namespace cadet
 					const std::vector<double> cMidG = getDoubleArrayWithFallback(paramProvider, "ACT_CMID_G", "EXT_ACT_CMID_G");
 					if (cMidA.empty() || cMidG.empty())
 						throw InvalidParameterException("ACT_USE_ION_CONC=true requires ACT_CMID_A and ACT_CMID_G");
-					if ((cMidA.size() < nComp) || (cMidG.size() < nComp))
-						throw InvalidParameterException("ACT_CMID_A and ACT_CMID_G must have at least NCOMP entries");
+					if ((cMidA.size() != nComp) || (cMidG.size() != nComp))
+						throw InvalidParameterException("ACT_CMID_A and ACT_CMID_G must have exactly " + std::to_string(nComp) + " entries each");
 
 					_cMidA.assign(cMidA.begin(), cMidA.begin() + nComp);
 					_cMidG.assign(cMidG.begin(), cMidG.begin() + nComp);

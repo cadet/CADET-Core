@@ -52,7 +52,7 @@ inline const char* SaskaParamHandler::identifier() CADET_NOEXCEPT { return "SASK
 
 inline bool SaskaParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_h.size() != _k.slices()) || (_k.size() != nComp * nComp) || (_h.size() < nComp))
+	if ((_h.size() != _k.slices()) || (_k.size() != nComp * nComp) || (_h.size() != nComp))
 		throw InvalidParameterException("SASKA_K has to have NCOMP^2 and SASKA_H NCOMP many elements");
 
 	return true;
@@ -62,7 +62,7 @@ inline const char* ExtSaskaParamHandler::identifier() CADET_NOEXCEPT { return "E
 
 inline bool ExtSaskaParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_h.size() != _k.slices()) || (_k.size() != nComp * nComp) || (_h.size() < nComp))
+	if ((_h.size() != _k.slices()) || (_k.size() != nComp * nComp) || (_h.size() != nComp))
 		throw InvalidParameterException("EXT_SASKA_K has to have NCOMP^2 and EXT_SASKA_H NCOMP many elements");
 
 	return true;

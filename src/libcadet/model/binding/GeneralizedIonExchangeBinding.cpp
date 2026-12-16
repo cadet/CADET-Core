@@ -81,14 +81,14 @@ inline bool GIEXParamHandler::validateConfig(unsigned int nComp, unsigned int co
 	if (nComp <= 2)
 		throw InvalidParameterException("GENERALIZED_ION_EXCHANGE requires at least 3 components");
 
-	if (_kA.size() < nComp)
-		throw InvalidParameterException("GIEX_KA requires NCOMP entries");
-	if (_kD.size() < nComp)
-		throw InvalidParameterException("GIEX_KD requires NCOMP entries");
-	if (_nu.size() < nComp)
-		throw InvalidParameterException("GIEX_NU requires NCOMP entries");
-	if (_sigma.size() < nComp)
-		throw InvalidParameterException("GIEX_SIGMA requires NCOMP entries");
+	if (_kA.size() != nComp)
+		throw InvalidParameterException("GIEX_KA requires exactly " + std::to_string(nComp) + " entries");
+	if (_kD.size() != nComp)
+		throw InvalidParameterException("GIEX_KD requires exactly " + std::to_string(nComp) + " entries");
+	if (_nu.size() != nComp)
+		throw InvalidParameterException("GIEX_NU requires exactly " + std::to_string(nComp) + " entries");
+	if (_sigma.size() != nComp)
+		throw InvalidParameterException("GIEX_SIGMA requires exactly " + std::to_string(nComp) + " entries");
 
 	// Assume monovalent salt ions by default
 	if (_nu.get()[0] <= 0.0)
@@ -104,14 +104,14 @@ inline bool ExtGIEXParamHandler::validateConfig(unsigned int nComp, unsigned int
 	if (nComp <= 2)
 		throw InvalidParameterException("EXT_GENERALIZED_ION_EXCHANGE requires at least 3 components");
 
-	if (_kA.size() < nComp)
-		throw InvalidParameterException("EXT_GIEX_KA requires NCOMP entries");
-	if (_kD.size() < nComp)
-		throw InvalidParameterException("EXT_GIEX_KD requires NCOMP entries");
-	if (_nu.size() < nComp)
-		throw InvalidParameterException("EXT_GIEX_NU requires NCOMP entries");
-	if (_sigma.size() < nComp)
-		throw InvalidParameterException("EXT_GIEX_SIGMA requires NCOMP entries");
+	if (_kA.size() != nComp)
+		throw InvalidParameterException("EXT_GIEX_KA requires exactly " + std::to_string(nComp) + " entries");
+	if (_kD.size() != nComp)
+		throw InvalidParameterException("EXT_GIEX_KD requires exactly " + std::to_string(nComp) + " entries");
+	if (_nu.size() != nComp)
+		throw InvalidParameterException("EXT_GIEX_NU requires exactly " + std::to_string(nComp) + " entries");
+	if (_sigma.size() != nComp)
+		throw InvalidParameterException("EXT_GIEX_SIGMA requires exactly " + std::to_string(nComp) + " entries");
 
 	// Assume monovalent salt ions by default
 	if (_nu.base()[0] <= 0.0)

@@ -51,8 +51,8 @@ inline const char* MultiComponentLDFFreundlichParamHandler::identifier() CADET_N
 
 inline bool MultiComponentLDFFreundlichParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_kLDF.size() != _kF.size()) || (_kLDF.size() != _n.size()) || (_kLDF.size() < nComp))
-		throw InvalidParameterException("MCLDFFRL_KLDF, MCLDFFRL_KF, and MCLDFFRL_N have to have the same size");
+	if ((_kLDF.size() != _kF.size()) || (_kLDF.size() != _n.size()) || (_kLDF.size() != nComp))
+		throw InvalidParameterException("MCLDFFRL_KLDF, MCLDFFRL_KF, and MCLDFFRL_N have to have exactly " + std::to_string(nComp) + " elements each");
 
 	if ((_a.slices() != nComp) || (_a.size() != nComp * nComp))
 		throw InvalidParameterException("MCLDFFRL_A has to have NCOMP^2 elements");
@@ -64,8 +64,8 @@ inline const char* ExtMultiComponentLDFFreundlichParamHandler::identifier() CADE
 
 inline bool ExtMultiComponentLDFFreundlichParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_kLDF.size() != _kF.size()) || (_kLDF.size() != _n.size()) || (_kLDF.size() < nComp))
-		throw InvalidParameterException("EXT_MCLDFFRL_KLDF, EXT_MCLDFFRL_KF, and EXT_MCLDFFRL_N have to have the same size");
+	if ((_kLDF.size() != _kF.size()) || (_kLDF.size() != _n.size()) || (_kLDF.size() != nComp))
+		throw InvalidParameterException("EXT_MCLDFFRL_KLDF, EXT_MCLDFFRL_KF, and EXT_MCLDFFRL_N have to have exactly " + std::to_string(nComp) + " elements each");
 
 	if ((_a.slices() != nComp) || (_a.size() != nComp * nComp))
 		throw InvalidParameterException("EXT_MCLDFFRL_A has to have NCOMP^2 elements");

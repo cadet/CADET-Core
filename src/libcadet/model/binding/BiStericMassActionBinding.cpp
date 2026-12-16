@@ -66,8 +66,8 @@ inline bool BiSMAParamHandler::validateConfig(unsigned int nComp, unsigned int c
 {
 	const unsigned int numStates = firstNonEmptyBoundStates(nBoundStates, nComp);
 
-	if ((_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) || (_kA.size() != _sigma.size()) || (_kA.size() < nComp * numStates))
-		throw InvalidParameterException("BISMA_KA, BISMA_KD, BISMA_NU, and BISMA_SIGMA have to have the same size");
+	if ((_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) || (_kA.size() != _sigma.size()) || (_kA.size() != nComp * numStates))
+		throw InvalidParameterException("BISMA_KA, BISMA_KD, BISMA_NU, and BISMA_SIGMA have to have exactly " + std::to_string(nComp * numStates) + " elements each (one per component and binding site)");
 	if (_lambda.size() != numStates)
 		throw InvalidParameterException("BISMA_LAMBDA has to have as many elements as there are binding sites");
 
@@ -87,8 +87,8 @@ inline bool ExtBiSMAParamHandler::validateConfig(unsigned int nComp, unsigned in
 {
 	const unsigned int numStates = firstNonEmptyBoundStates(nBoundStates, nComp);
 
-	if ((_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) || (_kA.size() != _sigma.size()) || (_kA.size() < nComp * numStates))
-		throw InvalidParameterException("BISMA_KA, BISMA_KD, BISMA_NU, and BISMA_SIGMA have to have the same size");
+	if ((_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) || (_kA.size() != _sigma.size()) || (_kA.size() != nComp * numStates))
+		throw InvalidParameterException("BISMA_KA, BISMA_KD, BISMA_NU, and BISMA_SIGMA have to have exactly " + std::to_string(nComp * numStates) + " elements each (one per component and binding site)");
 	if (_lambda.size() != numStates)
 		throw InvalidParameterException("BISMA_LAMBDA has to have as many elements as there are binding sites");
 

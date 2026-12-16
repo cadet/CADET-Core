@@ -57,10 +57,10 @@ inline const char* SpreadingParamHandler::identifier() CADET_NOEXCEPT { return "
 
 inline bool SpreadingParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() < nComp * 2))
-		throw InvalidParameterException("MCSPR_KA, MCSPR_KD, and MCSPR_QMAX have to have the same size");
-	if ((_k12.size() != _k21.size()) || (_k12.size() < nComp))
-		throw InvalidParameterException("MCSPR_K12 and MCSPR_K21 have to have the same size (number of components)");
+	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() != nComp * 2))
+		throw InvalidParameterException("MCSPR_KA, MCSPR_KD, and MCSPR_QMAX have to have exactly " + std::to_string(nComp * 2) + " elements each (two bound states per component)");
+	if ((_k12.size() != _k21.size()) || (_k12.size() != nComp))
+		throw InvalidParameterException("MCSPR_K12 and MCSPR_K21 have to have exactly " + std::to_string(nComp) + " elements each (one per component)");
 
 	return true;
 }
@@ -69,10 +69,10 @@ inline const char* ExtSpreadingParamHandler::identifier() CADET_NOEXCEPT { retur
 
 inline bool ExtSpreadingParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() < nComp * 2))
-		throw InvalidParameterException("EXT_MCSPR_KA, EXT_MCSPR_KD, and EXT_MCSPR_QMAX have to have the same size");
-	if ((_k12.size() != _k21.size()) || (_k12.size() < nComp))
-		throw InvalidParameterException("EXT_MCSPR_K12 and EXT_MCSPR_K21 have to have the same size (number of components)");
+	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() != nComp * 2))
+		throw InvalidParameterException("EXT_MCSPR_KA, EXT_MCSPR_KD, and EXT_MCSPR_QMAX have to have exactly " + std::to_string(nComp * 2) + " elements each (two bound states per component)");
+	if ((_k12.size() != _k21.size()) || (_k12.size() != nComp))
+		throw InvalidParameterException("EXT_MCSPR_K12 and EXT_MCSPR_K21 have to have exactly " + std::to_string(nComp) + " elements each (one per component)");
 
 	return true;
 }

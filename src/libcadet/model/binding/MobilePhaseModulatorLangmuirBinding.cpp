@@ -62,8 +62,8 @@ inline const char* MPMLangmuirParamHandler::identifier() CADET_NOEXCEPT { return
 inline bool MPMLangmuirParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
 	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() != _gamma.size())
-		|| (_kA.size() != _beta.size()) || (_kA.size() < nComp))
-		throw InvalidParameterException("MPM_KA, MPM_KD, MPM_QMAX, MPM_GAMMA, and MPM_BETA have to have the same size");
+		|| (_kA.size() != _beta.size()) || (_kA.size() != nComp))
+		throw InvalidParameterException("MPM_KA, MPM_KD, MPM_QMAX, MPM_GAMMA, and MPM_BETA have to have exactly " + std::to_string(nComp) + " elements each");
 
 	return true;
 }
@@ -73,8 +73,8 @@ inline const char* ExtMPMLangmuirParamHandler::identifier() CADET_NOEXCEPT { ret
 inline bool ExtMPMLangmuirParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
 	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() != _gamma.size())
-		|| (_kA.size() != _beta.size()) || (_kA.size() < nComp))
-		throw InvalidParameterException("MPM_KA, MPM_KD, MPM_QMAX, MPM_GAMMA, and MPM_BETA have to have the same size");
+		|| (_kA.size() != _beta.size()) || (_kA.size() != nComp))
+		throw InvalidParameterException("MPM_KA, MPM_KD, MPM_QMAX, MPM_GAMMA, and MPM_BETA have to have exactly " + std::to_string(nComp) + " elements each");
 
 	return true;
 }

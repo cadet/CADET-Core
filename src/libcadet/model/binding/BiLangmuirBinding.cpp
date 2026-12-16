@@ -53,8 +53,10 @@ inline const char* BiLangmuirParamHandler::identifier() CADET_NOEXCEPT { return 
 
 inline bool BiLangmuirParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() < nComp))
-		throw InvalidParameterException("MCBL_KA, MCBL_KD, and MCBL_QMAX have to have the same size");
+	const unsigned int numStates = firstNonEmptyBoundStates(nBoundStates, nComp);
+
+	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() != nComp * numStates))
+		throw InvalidParameterException("MCBL_KA, MCBL_KD, and MCBL_QMAX have to have exactly " + std::to_string(nComp * numStates) + " elements each (one per component and binding site)");
 
 	return true;
 }
@@ -63,8 +65,10 @@ inline const char* ExtBiLangmuirParamHandler::identifier() CADET_NOEXCEPT { retu
 
 inline bool ExtBiLangmuirParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() < nComp))
-		throw InvalidParameterException("EXT_MCBL_KA, EXT_MCBL_KD, and EXT_MCBL_QMAX have to have the same size");
+	const unsigned int numStates = firstNonEmptyBoundStates(nBoundStates, nComp);
+
+	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() != nComp * numStates))
+		throw InvalidParameterException("EXT_MCBL_KA, EXT_MCBL_KD, and EXT_MCBL_QMAX have to have exactly " + std::to_string(nComp * numStates) + " elements each (one per component and binding site)");
 
 	return true;
 }

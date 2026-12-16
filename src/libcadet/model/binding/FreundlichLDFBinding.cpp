@@ -52,8 +52,8 @@ namespace cadet
 
 		inline bool FreundlichLDFParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 		{
-			if ((_kkin.size() != _kF.size()) || (_kkin.size() != _n.size()) || (_kkin.size() < nComp))
-				throw InvalidParameterException("FLDF_KKIN, FLDF_KF and FLDF_N,  have to have the same size");
+			if ((_kkin.size() != _kF.size()) || (_kkin.size() != _n.size()) || (_kkin.size() != nComp))
+				throw InvalidParameterException("FLDF_KKIN, FLDF_KF and FLDF_N have to have exactly " + std::to_string(nComp) + " elements each");
 
 			return true;
 		}
@@ -62,8 +62,8 @@ namespace cadet
 
 		inline bool ExtFreundlichLDFParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 		{
-			if ((_kkin.size() != _kF.size()) || (_kkin.size() != _n.size()) || (_kkin.size() < nComp))
-				throw InvalidParameterException("FLDF_KKIN, FLDF_KF and FLDF_N,  have to have the same size");
+			if ((_kkin.size() != _kF.size()) || (_kkin.size() != _n.size()) || (_kkin.size() != nComp))
+				throw InvalidParameterException("FLDF_KKIN, FLDF_KF and FLDF_N have to have exactly " + std::to_string(nComp) + " elements each");
 
 
 			return true;

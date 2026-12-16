@@ -68,8 +68,8 @@ inline const char* SelfAssociationParamHandler::identifier() CADET_NOEXCEPT { re
 inline bool SelfAssociationParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
 	if ((_kA.size() != _kA2.size()) || (_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) 
-		|| (_kA.size() != _sigma.size()) || (_kA.size() < nComp))
-		throw InvalidParameterException("SAI_KA1, SAI_KA2, SAI_KD, SAI_NU, and SAI_SIGMA have to have the same size");
+		|| (_kA.size() != _sigma.size()) || (_kA.size() != nComp))
+		throw InvalidParameterException("SAI_KA1, SAI_KA2, SAI_KD, SAI_NU, and SAI_SIGMA have to have exactly " + std::to_string(nComp) + " elements each");
 
 	// Assume monovalent salt ions by default
 	if (_nu.get()[0] <= 0.0)
@@ -83,8 +83,8 @@ inline const char* ExtSelfAssociationParamHandler::identifier() CADET_NOEXCEPT {
 inline bool ExtSelfAssociationParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
 	if ((_kA.size() != _kA2.size()) || (_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) 
-		|| (_kA.size() != _sigma.size()) || (_kA.size() < nComp))
-		throw InvalidParameterException("EXT_SAI_KA1, EXT_SAI_KA2, EXT_SAI_KD, EXT_SAI_NU, and EXT_SAI_SIGMA have to have the same size");
+		|| (_kA.size() != _sigma.size()) || (_kA.size() != nComp))
+		throw InvalidParameterException("EXT_SAI_KA1, EXT_SAI_KA2, EXT_SAI_KD, EXT_SAI_NU, and EXT_SAI_SIGMA have to have exactly " + std::to_string(nComp) + " elements each");
 
 	// Assume monovalent salt ions by default
 	if (_nu.base()[0] <= 0.0)
