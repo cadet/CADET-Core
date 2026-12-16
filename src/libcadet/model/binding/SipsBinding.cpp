@@ -54,8 +54,8 @@ inline const char* SipsParamHandler::identifier() CADET_NOEXCEPT { return "MULTI
 
 inline bool SipsParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() < nComp))
-		throw InvalidParameterException("SIPS_KA, SIPS_KD, and SIPS_QMAX have to have the same size");
+	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() != nComp))
+		throw InvalidParameterException("SIPS_KA, SIPS_KD, and SIPS_QMAX have to have exactly " + std::to_string(nComp) + " elements each");
 
 	return true;
 }
@@ -64,8 +64,8 @@ inline const char* ExtSipsParamHandler::identifier() CADET_NOEXCEPT { return "EX
 
 inline bool ExtSipsParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() < nComp))
-		throw InvalidParameterException("EXT_SIPS_KA, EXT_SIPS_KD, and EXT_SIPS_QMAX have to have the same size");
+	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() != nComp))
+		throw InvalidParameterException("EXT_SIPS_KA, EXT_SIPS_KD, and EXT_SIPS_QMAX have to have exactly " + std::to_string(nComp) + " elements each");
 
 	return true;
 }

@@ -82,8 +82,8 @@ namespace cadet
 			if ((_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) || (_kA.size() != _qMax.size())
 				|| (_kA.size() != _kP.size()) || (_kA.size() != _kS.size()) || (_kA.size() != _epsilon.size())
 				|| (_kA.size() != _nuLin.size()) || (_kA.size() != _kALin.size())
-				|| (_kA.size() < nComp))
-				throw InvalidParameterException("HICUNI_KA, HICUNI_KD, HICUNI_NU, and HICUNI_QMAX, HICUNI_KA_LIN, HICUNI_NU_LIN have to have the same size");
+				|| (_kA.size() != nComp))
+				throw InvalidParameterException("HICUNI_KA, HICUNI_KD, HICUNI_NU, HICUNI_QMAX, HICUNI_KA_LIN, and HICUNI_NU_LIN have to have exactly " + std::to_string(nComp) + " elements each");
 
 			return true;
 		}
@@ -95,8 +95,8 @@ namespace cadet
 			if ((_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) || (_kA.size() != _qMax.size())
 				|| (_kA.size() != _kP.size()) || (_kA.size() != _kS.size()) || (_kA.size() != _epsilon.size())
 				|| (_kA.size() != _nuLin.size()) || (_kA.size() != _kALin.size())
-				|| (_kA.size() < nComp))
-				throw InvalidParameterException("HICUNI_KA, HICUNI_KD, HICUNI_NU, and HICUNI_QMAX, HICUNI_KA_LIN, HICUNI_NU_LIN have to have the same size");
+				|| (_kA.size() != nComp))
+				throw InvalidParameterException("HICUNI_KA, HICUNI_KD, HICUNI_NU, HICUNI_QMAX, HICUNI_KA_LIN, and HICUNI_NU_LIN have to have exactly " + std::to_string(nComp) + " elements each");
 
 			return true;
 		}

@@ -58,8 +58,8 @@ inline const char* EMPMLangmuirParamHandler::identifier() CADET_NOEXCEPT { retur
 inline bool EMPMLangmuirParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
 	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() != _gamma.size())
-		|| (_kA.size() != _beta.size()) || (_kA.size() < nComp))
-		throw InvalidParameterException("EMPM_KA, EMPM_KD, EMPM_QMAX, EMPM_GAMMA, and EMPM_BETA have to have the same size");
+		|| (_kA.size() != _beta.size()) || (_kA.size() != nComp))
+		throw InvalidParameterException("EMPM_KA, EMPM_KD, EMPM_QMAX, EMPM_GAMMA, and EMPM_BETA have to have exactly " + std::to_string(nComp) + " elements each");
 
 	return true;
 }
@@ -69,8 +69,8 @@ inline const char* ExtEMPMLangmuirParamHandler::identifier() CADET_NOEXCEPT { re
 inline bool ExtEMPMLangmuirParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
 	if ((_kA.size() != _kD.size()) || (_kA.size() != _qMax.size()) || (_kA.size() != _gamma.size())
-		|| (_kA.size() != _beta.size()) || (_kA.size() < nComp))
-		throw InvalidParameterException("EMPM_KA, EMPM_KD, EMPM_QMAX, EMPM_GAMMA, and EMPM_BETA have to have the same size");
+		|| (_kA.size() != _beta.size()) || (_kA.size() != nComp))
+		throw InvalidParameterException("EMPM_KA, EMPM_KD, EMPM_QMAX, EMPM_GAMMA, and EMPM_BETA have to have exactly " + std::to_string(nComp) + " elements each");
 
 	return true;
 }
@@ -109,8 +109,8 @@ public:
 		const bool res = BindingModelBase::configureModelDiscretization(paramProvider, nComp, nBound, boundOffset);
 
 		_mode = paramProvider.getIntArray("EMPM_COMP_MODE");
-		if (_mode.size() < nComp)
-			throw InvalidParameterException("Not enough elements in EMPM_COMP_MODE (expected " + std::to_string(nComp) + ", got " + std::to_string(_mode.size()) + ")");
+		if (_mode.size() != nComp)
+			throw InvalidParameterException("Field EMPM_COMP_MODE has " + std::to_string(_mode.size()) + " elements instead of one per component (" + std::to_string(nComp) + ")");
 
 		_idxModifier = -1;
 		for (int i = 0; i < static_cast<int>(_mode.size()); ++i)

@@ -65,8 +65,8 @@ inline const char* SMAParamHandler::identifier() CADET_NOEXCEPT { return "STERIC
 
 inline bool SMAParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) || (_kA.size() != _sigma.size()) || (_kA.size() < nComp))
-		throw InvalidParameterException("SMA_KA, SMA_KD, SMA_NU, and SMA_SIGMA have to have the same size");
+	if ((_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) || (_kA.size() != _sigma.size()) || (_kA.size() != nComp))
+		throw InvalidParameterException("SMA_KA, SMA_KD, SMA_NU, and SMA_SIGMA have to have exactly " + std::to_string(nComp) + " elements each");
 
 	// Assume monovalent salt ions by default
 	if (_nu.get()[0] <= 0.0)
@@ -79,8 +79,8 @@ inline const char* ExtSMAParamHandler::identifier() CADET_NOEXCEPT { return "EXT
 
 inline bool ExtSMAParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) || (_kA.size() != _sigma.size()) || (_kA.size() < nComp))
-		throw InvalidParameterException("EXT_SMA_KA, EXT_SMA_KD, EXT_SMA_NU, and EXT_SMA_SIGMA have to have the same size");
+	if ((_kA.size() != _kD.size()) || (_kA.size() != _nu.size()) || (_kA.size() != _sigma.size()) || (_kA.size() != nComp))
+		throw InvalidParameterException("EXT_SMA_KA, EXT_SMA_KD, EXT_SMA_NU, and EXT_SMA_SIGMA have to have exactly " + std::to_string(nComp) + " elements each");
 
 	// Assume monovalent salt ions by default
 	if (_nu.base()[0] <= 0.0)

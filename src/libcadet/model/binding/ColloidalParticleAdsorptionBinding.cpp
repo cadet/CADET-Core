@@ -87,8 +87,8 @@ inline bool ColloidalParticleAdsorptionParamHandler::validateConfig(unsigned int
 		|| (_compRadius.size() != _refDelta.size())
 		|| (_compRadius.size() != _linDelta.size())
 		|| (_compRadius.size() != _k_kin.size())
-		|| (_compRadius.size() < nComp))
-		throw InvalidParameterException("CPA component-dependent parameters must all have the same size (nComp)");
+		|| (_compRadius.size() != nComp))
+		throw InvalidParameterException("CPA component-dependent parameters must all have exactly " + std::to_string(nComp) + " elements each");
 
 	return true;
 }
@@ -102,8 +102,8 @@ inline bool ExtColloidalParticleAdsorptionParamHandler::validateConfig(unsigned 
 		|| (_compRadius.size() != _refDelta.size())
 		|| (_compRadius.size() != _linDelta.size())
 		|| (_compRadius.size() != _k_kin.size())
-		|| (_compRadius.size() < nComp))
-		throw InvalidParameterException("CPA component-dependent parameters must all have the same size (nComp)");
+		|| (_compRadius.size() != nComp))
+		throw InvalidParameterException("CPA component-dependent parameters must all have exactly " + std::to_string(nComp) + " elements each");
 
 	return true;
 }

@@ -48,41 +48,35 @@ inline void readReferenceConcentrations(IParameterProvider& paramProvider, unsig
 	if (paramProvider.exists(prefix + "REFC0"))
 		readScalarParameterOrArray(refC0, paramProvider, prefix + "REFC0", 1);
 
-	if (refC0.size() < numRefConc)
+	if (refC0.empty())
 	{
-		if (refC0.size() >= 1)
-		{
-			// Use first value to fill
-			const ValType& val = refC0[0];
-			for (unsigned int i = refC0.size(); i < numRefConc; ++i)
-				refC0.push_back(val);
-		}
-		else
-		{
-			// Fill with 1.0
-			for (unsigned int i = 0; i < numRefConc; ++i)
-				refC0.push_back(ValType(1.0));
-		}
+		// Fill with 1.0
+		for (unsigned int i = 0; i < numRefConc; ++i)
+			refC0.push_back(ValType(1.0));
+	}
+	else if (refC0.size() == 1)
+	{
+		// Use the single value for every binding site
+		const ValType val = refC0[0];
+		for (unsigned int i = 1; i < numRefConc; ++i)
+			refC0.push_back(val);
 	}
 
 	if (paramProvider.exists(prefix + "REFQ"))
 		readScalarParameterOrArray(refQ, paramProvider, prefix + "REFQ", 1);
 
-	if (refQ.size() < numRefConc)
+	if (refQ.empty())
 	{
-		if (refQ.size() >= 1)
-		{
-			// Use first value to fill
-			const ValType& val = refQ[0];
-			for (unsigned int i = refQ.size(); i < numRefConc; ++i)
-				refQ.push_back(val);
-		}
-		else
-		{
-			// Fill with 1.0
-			for (unsigned int i = 0; i < numRefConc; ++i)
-				refQ.push_back(ValType(1.0));
-		}
+		// Fill with 1.0
+		for (unsigned int i = 0; i < numRefConc; ++i)
+			refQ.push_back(ValType(1.0));
+	}
+	else if (refQ.size() == 1)
+	{
+		// Use the single value for every binding site
+		const ValType val = refQ[0];
+		for (unsigned int i = 1; i < numRefConc; ++i)
+			refQ.push_back(val);
 	}
 
 	if (refC0.size() != numRefConc)

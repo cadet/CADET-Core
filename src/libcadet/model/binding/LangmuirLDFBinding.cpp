@@ -53,8 +53,8 @@ inline const char* LangmuirLDFParamHandler::identifier() CADET_NOEXCEPT { return
 
 inline bool LangmuirLDFParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_keq.size() != _kkin.size()) || (_keq.size() != _qMax.size()) || (_keq.size() < nComp))
-		throw InvalidParameterException("MCLLDF_KEQ, MCLLDF_KKIN, and MCLLDF_QMAX have to have the same size");
+	if ((_keq.size() != _kkin.size()) || (_keq.size() != _qMax.size()) || (_keq.size() != nComp))
+		throw InvalidParameterException("MCLLDF_KEQ, MCLLDF_KKIN, and MCLLDF_QMAX have to have exactly " + std::to_string(nComp) + " elements each");
 
 	return true;
 }
@@ -63,8 +63,8 @@ inline const char* ExtLangmuirLDFParamHandler::identifier() CADET_NOEXCEPT { ret
 
 inline bool ExtLangmuirLDFParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
 {
-	if ((_keq.size() != _kkin.size()) || (_keq.size() != _qMax.size()) || (_keq.size() < nComp))
-		throw InvalidParameterException("EXT_MCLLDF_KEQ, EXT_MCLLDF_KKIN, and EXT_MCLLDF_QMAX have to have the same size");
+	if ((_keq.size() != _kkin.size()) || (_keq.size() != _qMax.size()) || (_keq.size() != nComp))
+		throw InvalidParameterException("EXT_MCLLDF_KEQ, EXT_MCLLDF_KKIN, and EXT_MCLLDF_QMAX have to have exactly " + std::to_string(nComp) + " elements each");
 
 	return true;
 }
