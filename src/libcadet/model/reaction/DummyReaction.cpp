@@ -8,6 +8,7 @@
 //  are made available under the terms of the GNU Public License v3.0 (or, at
 //  your option, any later version) which accompanies this distribution, and
 //  is available at http://www.gnu.org/licenses/gpl.html
+// 
 // =============================================================================
 
 #include "model/ReactionModel.hpp"
