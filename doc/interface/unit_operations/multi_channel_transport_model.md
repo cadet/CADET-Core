@@ -80,7 +80,7 @@ For information on model equations, refer to {ref}`multi-channel-transport-model
 
 `COL_DISPERSION_MULTIPLEX`
 
-: Multiplexing mode of $\texttt{COL_DISPERSION}$. Determines whether $\texttt{COL_DISPERSION}$ is treated as component-, channel-, and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{COL_DISPERSION}$. Valid modes are:
+: Multiplexing mode of $\texttt{COL_DISPERSION}$. Determines whether $\texttt{COL_DISPERSION}$ is treated as component-, channel-, and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{COL_DISPERSION}$, except when two modes share that length, for instance when $\texttt{NSEC} = \texttt{NCHANNEL} > 1$, where this field is required. Valid modes are:
 
   0. Component-independent, channel-independent, section-independent; length of $\texttt{COL_DISPERSION}$ is 1
   1. Component-independent, channel-dependent, section-independent; length of $\texttt{COL_DISPERSION}$ is $\texttt{NCHANNEL}$

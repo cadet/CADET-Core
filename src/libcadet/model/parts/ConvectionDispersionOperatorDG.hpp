@@ -225,6 +225,8 @@ namespace parts
 		bool _newStaticJac; //!< determines wether static analytical jacobian needs to be computed (every section)
 
 		bool _dispersionCompIndep; //!< Determines whether dispersion is component independent
+		bool _dispersionMultiplexGiven; //!< Determines whether the user has given the multiplex mode of the dispersion
+		std::size_t _dispersionGivenLength; //!< Number of dispersion values the user has given, before they are expanded
 		IParameterParameterDependence* _dispersionDep;
 
 		/* ===================================================================================
@@ -1089,6 +1091,8 @@ namespace parts
 		bool _newStaticJac;
 
 		bool _dispersionCompIndep;
+		bool _dispersionMultiplexGiven; //!< Determines whether the user has given the multiplex mode of the dispersion
+		std::size_t _dispersionGivenLength; //!< Number of dispersion values the user has given, before they are expanded
 		IParameterParameterDependence* _dispersionDep;
 		bool _variableDispersion;
 

@@ -187,7 +187,11 @@ bool AxialConvectionDispersionOperatorBaseCollocationDG::configure(UnitOpIdx uni
 
 	readScalarParameterOrArray(_colDispersion, paramProvider, "COL_DISPERSION", 1);
 	checkColDispersion(_colDispersion);
-	if (paramProvider.exists("COL_DISPERSION_MULTIPLEX"))
+
+	// The values are expanded over the components below, so the given length is kept for the mode check
+	_dispersionGivenLength = _colDispersion.size();
+	_dispersionMultiplexGiven = paramProvider.exists("COL_DISPERSION_MULTIPLEX");
+	if (_dispersionMultiplexGiven)
 	{
 		const int mode = paramProvider.getInt("COL_DISPERSION_MULTIPLEX");
 		if ((mode < 0) || (mode > 3))
@@ -286,6 +290,7 @@ double AxialConvectionDispersionOperatorBaseCollocationDG::effectiveDispersion(c
 void AxialConvectionDispersionOperatorBaseCollocationDG::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
 {
 	checkSectionDependentField("COL_DISPERSION", _colDispersion.size(), _nComp, nSections);
+	checkAmbiguousMultiplexField("COL_DISPERSION", _dispersionGivenLength, _dispersionMultiplexGiven, {{"component", _nComp}, {"section", nSections}});
 	validateFlowDirectionSections(_dir, 1u, nSections, unitOpIdx);
 }
 
@@ -933,7 +938,10 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configure(UnitOpIdx
 	_flowDirection = readFlowDirection(paramProvider, unitOpIdx);
 	_curFwdFlow = internalForwardFlow(_flowDirection[0]);
 
-	if (paramProvider.exists("COL_DISPERSION_MULTIPLEX"))
+	// The values are expanded over the components below, so the given length is kept for the mode check
+	_dispersionGivenLength = _colDispersion.size();
+	_dispersionMultiplexGiven = paramProvider.exists("COL_DISPERSION_MULTIPLEX");
+	if (_dispersionMultiplexGiven)
 	{
 		const int mode = paramProvider.getInt("COL_DISPERSION_MULTIPLEX");
 		if ((mode < 0) || (mode > 3))
@@ -1014,6 +1022,7 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configure(UnitOpIdx
 void VariableCrossSectionConvectionDispersionOperatorBaseDG::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
 {
 	checkSectionDependentField("COL_DISPERSION", _colDispersion.size(), _nComp, nSections);
+	checkAmbiguousMultiplexField("COL_DISPERSION", _dispersionGivenLength, _dispersionMultiplexGiven, {{"component", _nComp}, {"section", nSections}});
 	validateFlowDirectionSections(_flowDirection, 1u, nSections, unitOpIdx);
 }
 

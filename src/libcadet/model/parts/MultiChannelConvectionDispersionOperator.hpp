@@ -162,6 +162,8 @@ protected:
 
 	std::vector<active> _axialDispersion; //!< Axial dispersion coefficient \f$ D_{\text{ax}} \f$
 	MultiplexMode _axialDispersionMode; //!< Multiplex mode of the axial dispersion
+	std::size_t _axialDispersionGivenLength; //!< Number of axial dispersion values the user has given, before they are expanded
+	bool _axialDispersionMultiplexGiven; //!< Determines whether the user has given the multiplex mode of the axial dispersion
 	std::vector<active> _radialDispersion; //!< Radial dispersion coefficient \f$ D_{\rho} \f$
 	MultiplexMode _radialDispersionMode; //!< Multiplex mode of the radial dispersion
 	std::vector<active> _curVelocity; //!< Current interstitial velocity \f$ u \f$, inferred from the flow rate and the channel cross section area

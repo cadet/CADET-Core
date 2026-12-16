@@ -777,6 +777,12 @@ bool TwoDimensionalConvectionDispersionOperatorDG::configure(UnitOpIdx unitOpIdx
 	for (unsigned int i = 0; i < _radNElem; ++i)
 		_dir[i] = (_flowDirection[i] > 0.0) ? 1 : -1;
 
+	// The reader expands the values over all axes, so the given lengths are kept for the mode check
+	_axialDispersionGivenLength = paramProvider.numElements("COL_DISPERSION_AXIAL");
+	_radialDispersionGivenLength = paramProvider.numElements("COL_DISPERSION_RADIAL");
+	_axialDispersionMultiplexGiven = paramProvider.exists("COL_DISPERSION_AXIAL_MULTIPLEX");
+	_radialDispersionMultiplexGiven = paramProvider.exists("COL_DISPERSION_RADIAL_MULTIPLEX");
+
 	_axialDispersionMode = readAndRegisterMultiplexParam(paramProvider, parameters, _axialDispersion, "COL_DISPERSION_AXIAL", _nComp, _radNElem, unitOpIdx);
 	_radialDispersionMode = readAndRegisterMultiplexParam(paramProvider, parameters, _radialDispersion, "COL_DISPERSION_RADIAL", _nComp, _radNElem, unitOpIdx);
 
@@ -840,6 +846,10 @@ void TwoDimensionalConvectionDispersionOperatorDG::checkSectionDependentParamete
 {
 	checkSectionDependentField("COL_DISPERSION_AXIAL", _axialDispersion.size(), _radNElem * _nComp, nSections);
 	checkSectionDependentField("COL_DISPERSION_RADIAL", _radialDispersion.size(), _radNElem * _nComp, nSections);
+	checkAmbiguousMultiplexField("COL_DISPERSION_AXIAL", _axialDispersionGivenLength, _axialDispersionMultiplexGiven,
+		{{"component", _nComp}, {"radial zone", _radNElem}, {"section", nSections}});
+	checkAmbiguousMultiplexField("COL_DISPERSION_RADIAL", _radialDispersionGivenLength, _radialDispersionMultiplexGiven,
+		{{"component", _nComp}, {"radial zone", _radNElem}, {"section", nSections}});
 	validateFlowDirectionSections(_flowDirection, _radNElem, nSections, unitOpIdx);
 }
 

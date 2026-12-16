@@ -187,6 +187,8 @@ protected:
 	HighResolutionKoren* _koren; //!< The High Resolution Koren scheme implementation
 
 	bool _dispersionCompIndep; //!< Determines whether dispersion is component independent
+	bool _dispersionMultiplexGiven; //!< Determines whether the user has given the multiplex mode of the dispersion
+	std::size_t _dispersionGivenLength; //!< Number of dispersion values the user has given, before they are expanded
 
 	IParameterParameterDependence* _dispersionDep;
 
@@ -347,6 +349,8 @@ protected:
 	HighResolutionKoren* _koren; //!< The High Resolution Koren scheme implementation
 
 	bool _dispersionCompIndep; //!< Determines whether dispersion is component independent
+	bool _dispersionMultiplexGiven; //!< Determines whether the user has given the multiplex mode of the dispersion
+	std::size_t _dispersionGivenLength; //!< Number of dispersion values the user has given, before they are expanded
 
 	IParameterParameterDependence* _dispersionDep;
 
@@ -510,6 +514,8 @@ protected:
 	HighResolutionKoren* _koren; //!< The High Resolution Koren scheme implementation
 
 	bool _dispersionCompIndep; //!< Determines whether dispersion is component independent
+	bool _dispersionMultiplexGiven; //!< Determines whether the user has given the multiplex mode of the dispersion
+	std::size_t _dispersionGivenLength; //!< Number of dispersion values the user has given, before they are expanded
 
 	IParameterParameterDependence* _dispersionDep;
 

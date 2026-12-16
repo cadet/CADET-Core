@@ -802,7 +802,13 @@ bool GeneralRateModel2DFV::configure(IParameterProvider& paramProvider)
 
 	// Let PAR_TYPE_VOLFRAC default to 1.0 for backwards compatibility
 	if (paramProvider.exists("PAR_TYPE_VOLFRAC"))
+	{
+		// The reader expands the values over all axes, so the given length is checked beforehand
+		checkAmbiguousMultiplexField("PAR_TYPE_VOLFRAC", paramProvider.numElements("PAR_TYPE_VOLFRAC"), paramProvider.exists("PAR_TYPE_VOLFRAC_MULTIPLEX"),
+			{"particle type", _disc.nParType}, {{"axial cell", _disc.nCol}, {"radial zone", _disc.nRad}});
+
 		_parTypeVolFracMode = readAndRegisterMultiplexParam(paramProvider, _parameters, _parTypeVolFrac, "PAR_TYPE_VOLFRAC", _disc.nCol, _disc.nRad, _disc.nParType, _unitOpIdx);
+	}
 	else
 	{
 		// Only one particle type present

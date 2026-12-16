@@ -933,6 +933,10 @@ bool MultiChannelConvectionDispersionOperator::configure(UnitOpIdx unitOpIdx, IP
 	for (unsigned int i = 0; i < _nChannel; ++i)
 		_dir[i] = (_flowDirection[i] > 0.0) ? 1 : -1;
 
+	// The reader expands the values over all axes, so the given length is kept for the mode check
+	_axialDispersionGivenLength = paramProvider.numElements("COL_DISPERSION");
+	_axialDispersionMultiplexGiven = paramProvider.exists("COL_DISPERSION_MULTIPLEX");
+
 	_axialDispersionMode = readAndRegisterMultiplexParam(paramProvider, parameters, _axialDispersion, "COL_DISPERSION", _nComp, _nChannel, unitOpIdx);
 
 	for (std::size_t i = 0; i < _axialDispersion.size(); ++i)
@@ -981,6 +985,8 @@ bool MultiChannelConvectionDispersionOperator::configure(UnitOpIdx unitOpIdx, IP
 void MultiChannelConvectionDispersionOperator::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
 {
 	checkSectionDependentField("COL_DISPERSION", _axialDispersion.size(), _nChannel * _nComp, nSections);
+	checkAmbiguousMultiplexField("COL_DISPERSION", _axialDispersionGivenLength, _axialDispersionMultiplexGiven,
+		{{"component", _nComp}, {"channel", _nChannel}, {"section", nSections}});
 	validateFlowDirectionSections(_flowDirection, _nChannel, nSections, unitOpIdx);
 }
 
