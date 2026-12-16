@@ -1424,6 +1424,14 @@ void ModelSystem::prepareADvectors(const AdJacobianParams& adJac) const
 
 void ModelSystem::setSectionTimes(double const* secTimes, bool const* secContinuity, unsigned int nSections)
 {
+	// A switch that starts past the last section is never applied
+	for (std::size_t i = 0; i < _switchSectionIndex.size(); ++i)
+	{
+		if (_switchSectionIndex[i] >= nSections)
+			throw InvalidParameterException("Field SECTION of switch " + std::to_string(i) + " is " + std::to_string(_switchSectionIndex[i])
+				+ ", but the simulation has " + std::to_string(nSections) + " sections");
+	}
+
 	for (IUnitOperation* m : _models)
 		m->setSectionTimes(secTimes, secContinuity, nSections);	
 

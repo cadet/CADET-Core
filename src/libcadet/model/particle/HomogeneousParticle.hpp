@@ -87,6 +87,8 @@ namespace parts
 
 		parts::cell::CellParameters makeCellResidualParams(int const* qsReaction, unsigned int const* nBound) const override;
 
+		void checkSectionDependentParameters(unsigned int nSections) const override;
+
 		bool notifyDiscontinuousSectionTransition(double t, unsigned int secIdx) override;
 
 		int residual(double t, unsigned int secIdx, double const* yPar, double const* yBulk, double const* yDotPar, double* resPar, double* resBulk, columnPackingParameters packing, linalg::BandedEigenSparseRowIterator& jacIt, LinearBufferAllocator tlmAlloc, WithoutParamSensitivity) override;

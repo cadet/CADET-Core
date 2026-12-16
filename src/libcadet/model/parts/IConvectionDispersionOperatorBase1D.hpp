@@ -84,6 +84,7 @@
 			*          of sections is known, rather than wherever the lookup happens to fall.
 			* @param [in] nSections Number of sections
 			* @param [in] unitOpIdx Index of the owning unit operation
+			* @throws InvalidParameterException if a field describes a different number of sections
 			*/
 			virtual void checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const = 0;
 

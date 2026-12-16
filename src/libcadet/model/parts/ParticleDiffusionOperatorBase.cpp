@@ -282,6 +282,14 @@ namespace
 		return parSurfDiffDepConfSuccess && filmDiffDepConfSuccess;
 	}
 
+	void ParticleDiffusionOperatorBase::checkSectionDependentParameters(unsigned int nSections) const
+	{
+		checkSectionDependentField("FILM_DIFFUSION", _filmDiffusion.size(), _nComp, nSections);
+		checkSectionDependentField("PORE_DIFFUSION", _parDiffusion.size(), _nComp, nSections);
+		checkSectionDependentField("SURFACE_DIFFUSION", _parSurfDiffusion.size(), _strideBound, nSections);
+		checkSectionDependentField("PORE_ACCESSIBILITY", _poreAccessFactor.size(), _nComp, nSections);
+	}
+
 	bool ParticleDiffusionOperatorBase::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx)
 	{
 		updateInvBetaP();

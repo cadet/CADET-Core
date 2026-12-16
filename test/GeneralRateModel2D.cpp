@@ -596,6 +596,5 @@ TEST_CASE("GRM2D rejects a section dependent film diffusion with too few section
 	config["model"]["unit_000"]["particle_type_000"]["FILM_DIFFUSION"] = {6.9e-6, 6.9e-6};
 
 	cadet::Driver drv;
-	drv.configure(jpp);
-	REQUIRE_THROWS_WITH(drv.run(), Catch::Contains("Section dependent parameter has 2 sections, but section 2 is reached"));
+	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("Field FILM_DIFFUSION has 2 elements, but 1 (one section) or 3 (3 sections) are required"));
 }

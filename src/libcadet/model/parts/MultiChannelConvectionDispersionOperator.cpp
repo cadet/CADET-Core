@@ -980,6 +980,7 @@ bool MultiChannelConvectionDispersionOperator::configure(UnitOpIdx unitOpIdx, IP
  */
 void MultiChannelConvectionDispersionOperator::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
 {
+	checkSectionDependentField("COL_DISPERSION", _axialDispersion.size(), _nChannel * _nComp, nSections);
 	validateFlowDirectionSections(_flowDirection, _nChannel, nSections, unitOpIdx);
 }
 

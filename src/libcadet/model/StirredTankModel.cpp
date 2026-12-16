@@ -608,6 +608,14 @@ unsigned int StirredTankModel::requiredADdirs() const CADET_NOEXCEPT
 #endif
 }
 
+void StirredTankModel::setSectionTimes(double const* secTimes, bool const* secContinuity, unsigned int nSections)
+{
+	checkSectionDependentField("FLOWRATE_FILTER", _flowRateFilter.size(), 1, nSections);
+
+	for (IParticleModel* particle : _particles)
+		particle->checkSectionDependentParameters(nSections);
+}
+
 void StirredTankModel::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, const ConstSimulationState& simState, const AdJacobianParams& adJac)
 {
 	if (!_flowRateFilter.empty())

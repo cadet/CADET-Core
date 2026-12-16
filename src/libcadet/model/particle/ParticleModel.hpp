@@ -152,6 +152,13 @@ namespace cadet
 
 			virtual parts::cell::CellParameters makeCellResidualParams(int const* qsReaction, unsigned int const* nBound) const = 0;
 			/**
+			 * @brief Checks the section dependent parameters of the particle against the number of sections
+			 * @param [in] nSections Number of sections
+			 * @throws InvalidParameterException if a field describes a different number of sections
+			 */
+			virtual void checkSectionDependentParameters(unsigned int nSections) const = 0;
+
+			/**
 			 * @brief Notifies the operator that a discontinuous section transition is in progress
 			 * @param [in] t Current time point
 			 * @param [in] secIdx Index of the new section that is about to be integrated

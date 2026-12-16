@@ -854,6 +854,12 @@ bool GeneralRateModel2DFV::configure(IParameterProvider& paramProvider)
 	}
 
 	// Read vectorial parameters (which may also be section dependent; transport)
+	// The particle types append to these fields, so a reconfiguration starts over
+	_filmDiffusion.clear();
+	_parDiffusion.clear();
+	_parSurfDiffusion.clear();
+	_poreAccessFactor.clear();
+
 	for (int parType = 0; parType < _disc.nParType; parType++)
 	{
 		paramProvider.pushScope("particle_type_" + std::string(3 - std::to_string(parType).length(), '0') + std::to_string(parType));
@@ -879,7 +885,7 @@ bool GeneralRateModel2DFV::configure(IParameterProvider& paramProvider)
 			if (parType > 0)
 				tmpMode = _parSurfDiffusionMode;
 
-			_parSurfDiffusionMode = readAndRegisterMultiplexBndCompSecParam(paramProvider, _parameters, _parSurfDiffusion, "SURFACE_DIFFUSION", _disc.nComp, _disc.strideBound[parType], _disc.nBound + parType * _disc.nComp, parType, surfDiffParTypeDep, _unitOpIdx, _parSurfDiffusion.size());
+			_parSurfDiffusionMode = readAndRegisterMultiplexBndCompSecParam(paramProvider, _parameters, _parSurfDiffusion, "SURFACE_DIFFUSION", _disc.nComp, _disc.strideBound[parType], _disc.nBound + parType * _disc.nComp, parType, surfDiffParTypeDep, _unitOpIdx, _parSurfDiffusion.size(), _disc.nBoundBeforeType[parType]);
 			if (parType > 0 && tmpMode != _parSurfDiffusionMode)
 				throw InvalidParameterException("Inconsistent surface diffusion multiplex mode accross particle types " + std::to_string(parType - 1) + " and " + std::to_string(parType));
 		}
@@ -1171,6 +1177,17 @@ void GeneralRateModel2DFV::useAnalyticJacobian(const bool analyticJac)
 	_analyticJac = false;
 	_jacobianAdDirs = numAdDirsForJacobian();
 #endif
+}
+
+void GeneralRateModel2DFV::setSectionTimes(double const* secTimes, bool const* secContinuity, unsigned int nSections)
+{
+	_convDispOp.checkSectionDependentParameters(nSections, _unitOpIdx);
+
+	// The multiplex readers have expanded the fields over all particle types by now
+	checkSectionDependentField("FILM_DIFFUSION", _filmDiffusion.size(), _disc.nComp * _disc.nParType, nSections);
+	checkSectionDependentField("PORE_DIFFUSION", _parDiffusion.size(), _disc.nComp * _disc.nParType, nSections);
+	checkSectionDependentField("SURFACE_DIFFUSION", _parSurfDiffusion.size(), _disc.strideBound[_disc.nParType], nSections);
+	checkSectionDependentField("PORE_ACCESSIBILITY", _poreAccessFactor.size(), _disc.nComp * _disc.nParType, nSections);
 }
 
 void GeneralRateModel2DFV::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx, const ConstSimulationState& simState, const AdJacobianParams& adJac)

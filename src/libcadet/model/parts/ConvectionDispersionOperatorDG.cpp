@@ -285,6 +285,7 @@ double AxialConvectionDispersionOperatorBaseCollocationDG::effectiveDispersion(c
  */
 void AxialConvectionDispersionOperatorBaseCollocationDG::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
 {
+	checkSectionDependentField("COL_DISPERSION", _colDispersion.size(), _nComp, nSections);
 	validateFlowDirectionSections(_dir, 1u, nSections, unitOpIdx);
 }
 
@@ -1012,6 +1013,7 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configure(UnitOpIdx
  */
 void VariableCrossSectionConvectionDispersionOperatorBaseDG::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
 {
+	checkSectionDependentField("COL_DISPERSION", _colDispersion.size(), _nComp, nSections);
 	validateFlowDirectionSections(_flowDirection, 1u, nSections, unitOpIdx);
 }
 

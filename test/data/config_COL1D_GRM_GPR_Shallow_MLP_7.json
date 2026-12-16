@@ -5172,7 +5172,6 @@
         "sections": {
             "NSEC": 2,
             "SECTION_CONTINUITY": [
-                0,
                 0
             ],
             "SECTION_TIMES": [
