@@ -47,6 +47,30 @@ namespace cadet
 	}
 
 	/**
+	 * @brief Checks a possibly section dependent field against the number of sections
+	 * @details A section dependent field holds either the values of a single section, which are then
+	 *          used in every section, or the values of all sections. Any other length describes
+	 *          different sections than the ones that are simulated. The number of sections is not
+	 *          known while the model is configured, so this check is made once it is.
+	 *          An empty field is not used by the model and is left to the model to reject.
+	 *
+	 * @param [in] dataSet Name of the field, used in the error message
+	 * @param [in] nValues Number of values the field holds
+	 * @param [in] nElements Number of values of a single section
+	 * @param [in] nSections Number of sections
+	 * @throws InvalidParameterException if the field holds neither one nor @p nSections sections
+	 */
+	inline void checkSectionDependentField(const std::string& dataSet, std::size_t nValues, std::size_t nElements, unsigned int nSections)
+	{
+		if ((nValues == 0) || (nValues == nElements) || (nValues == nElements * nSections))
+			return;
+
+		throw InvalidParameterException("Field " + dataSet + " has " + std::to_string(nValues) + " elements, but "
+			+ std::to_string(nElements) + " (one section) or " + std::to_string(nElements * nSections) + " ("
+			+ std::to_string(nSections) + " sections) are required");
+	}
+
+	/**
 	 * @brief Reads a scalar, possibly vectorial, parameter into a vector
 	 * @details This function automatically detects if the parameter is vectorial.
 	 *          If the user always wants a vectorial result, the single scalar value is
@@ -149,11 +173,9 @@ namespace cadet
 		dest.clear();
 		const std::vector<double> vals = paramProvider.getDoubleArray(dataSet);
 
-		if (vals.size() < nComp * nStates)
-		{
-			throw InvalidParameterException("Not enough elements in dataset " + dataSet + " (expected " + std::to_string(nComp * nStates)
-					+ " but got only " + std::to_string(vals.size()) + ")");
-		}
+		if (vals.size() != nComp * nStates)
+			throw InvalidParameterException("Field " + dataSet + " has " + std::to_string(vals.size()) + " elements, but "
+				+ std::to_string(nComp * nStates) + " are required");
 
 		for (unsigned int i = 0; i < nStates; ++i)
 		{
@@ -188,13 +210,14 @@ namespace cadet
 		dest.clear();
 		const std::vector<double> vals = paramProvider.getDoubleArray(dataSet);
 
+		const unsigned int nTotalStates = std::accumulate(nStates, nStates + nComp, 0u);
+		if (vals.size() != nTotalStates)
+			throw InvalidParameterException("Field " + dataSet + " has " + std::to_string(vals.size()) + " elements, but "
+				+ std::to_string(nTotalStates) + " are required");
+
 		unsigned int curIdx = 0;
 		for (unsigned int i = 0; i < nComp; ++i)
 		{
-			if (vals.size() < curIdx + nStates[i])
-				throw InvalidParameterException("Not enough elements in dataset " + dataSet + " (expected at least " + std::to_string(curIdx + nStates[i])
-					+ " but got only " + std::to_string(vals.size()) + ")");
-
 			dest.pushBackSlice(nStates[i]);
 			ValType* const destCur = dest[i];
 			for (unsigned int j = 0; j < nStates[i]; ++j, ++curIdx)
@@ -225,14 +248,18 @@ namespace cadet
 		dest.clear();
 		const std::vector<double> vals = paramProvider.getDoubleArray(dataSet);
 
+		unsigned int nTotalStates = 0;
+		for (unsigned int i = 0; i < nComp; ++i)
+			nTotalStates += nStates[i] * nStates[i];
+
+		if (vals.size() != nTotalStates)
+			throw InvalidParameterException("Field " + dataSet + " has " + std::to_string(vals.size()) + " elements, but "
+				+ std::to_string(nTotalStates) + " are required");
+
 		unsigned int curIdx = 0;
 		for (unsigned int i = 0; i < nComp; ++i)
 		{
 			const unsigned int curSize = nStates[i] * nStates[i];
-			if (vals.size() < curIdx + curSize)
-				throw InvalidParameterException("Not enough elements in dataset " + dataSet + " (expected at least " + std::to_string(curIdx + curSize)
-					+ " but got only " + std::to_string(vals.size()) + ")");
-
 			dest.pushBackSlice(curSize);
 			ValType* const destCur = dest[i];
 			for (unsigned int j = 0; j < curSize; ++j, ++curIdx)
@@ -257,15 +284,23 @@ namespace cadet
 	template <typename T>
 	inline T const* getSectionDependentSlice(const std::vector<T>& data, unsigned int nElements, unsigned int secIdx)
 	{
-		// Check if the vector contains enough elements
-		if (cadet_unlikely(data.size() >= nElements * (secIdx + 1)))
-		{
-			// Advance data pointer to correct position
-			T const* out = data.data();
-			return out + nElements * secIdx;
-		}
-		else
+		if (cadet_likely(data.size() == nElements))
 			return data.data();
+
+		// A parameter that the model does not use is left empty
+		if (data.empty())
+			return data.data();
+
+		// A length that covers neither one section nor all of them is rejected at configuration by
+		// checkSectionDependentField(), which knows the field name and the number of sections. Callers
+		// of this function are noexcept, so a length that slipped through must not throw here.
+		cadet_assert((nElements > 0) && ((data.size() % nElements) == 0));
+		cadet_assert(data.size() >= nElements * (secIdx + 1));
+
+		if (cadet_unlikely(data.size() < nElements * (secIdx + 1)))
+			return data.data();
+
+		return data.data() + nElements * secIdx;
 	}
 
 	/**
@@ -277,7 +312,6 @@ namespace cadet
 	 * @param [in] parTypeIdx Index of the current particle type
 	 * @param [in] secIdx Index of the current section
 	 * @return Pointer to the first element of the correct vectorial parameter array
-	 * @throws InvalidParameterException if the parameter is section dependent but has no entries for @p secIdx
 	 */
 	template <typename T>
 	inline T const* getPartypeSecDependentCompSlice(const std::vector<T>& data, model::MultiplexMode mode, unsigned int nParType, unsigned int nComp, unsigned int parTypeIdx, unsigned int secIdx)
@@ -292,20 +326,17 @@ namespace cadet
 			break;
 		case model::MultiplexMode::ComponentSection:
 		{
-			const unsigned int nSec = data.size() / nComp;
-			if (cadet_unlikely(secIdx >= nSec))
-				throw InvalidParameterException("Section dependent parameter has " + std::to_string(nSec)
-					+ " sections, but section " + std::to_string(secIdx) + " is reached");
-			return data.data() + secIdx * nComp;
+			// The values are stored for every particle type, even though they are the same for all of them
+			const unsigned int nSec = data.size() / nComp / nParType;
+			cadet_assert(secIdx < nSec);
+			return data.data() + ((secIdx < nSec) ? secIdx : 0) * nComp;
 		}
 			break;
 		case model::MultiplexMode::ComponentSectionType:
 		{
 			const unsigned int nSec = data.size() / nComp / nParType;
-			if (cadet_unlikely(secIdx >= nSec))
-				throw InvalidParameterException("Section dependent parameter has " + std::to_string(nSec)
-					+ " sections, but section " + std::to_string(secIdx) + " is reached");
-			return data.data() + parTypeIdx * nSec * nComp + secIdx * nComp;
+			cadet_assert(secIdx < nSec);
+			return data.data() + parTypeIdx * nSec * nComp + ((secIdx < nSec) ? secIdx : 0) * nComp;
 		}
 			break;
 		case model::MultiplexMode::RadialSection:
@@ -333,7 +364,6 @@ namespace cadet
 	 * @param [in] parTypeIdx Index of the current particle type
 	 * @param [in] secIdx Index of the current section
 	 * @return Pointer to the first element of the correct vectorial parameter array
-	 * @throws InvalidParameterException if the parameter is section dependent but has no entries for @p secIdx
 	 */
 	template <typename T>
 	inline T const* getPartypeSecDependentBndSlice(const std::vector<T>& data, model::MultiplexMode mode, unsigned int nParType, unsigned int* nBnd, unsigned int parTypeIdx, unsigned int secIdx)
@@ -350,20 +380,16 @@ namespace cadet
 		{
 			const unsigned int nBoundTotal = std::accumulate(nBnd, nBnd + nParType, 0);
 			const unsigned int nSec = data.size() / nBoundTotal;
-			if (cadet_unlikely(secIdx >= nSec))
-				throw InvalidParameterException("Section dependent parameter has " + std::to_string(nSec)
-					+ " sections, but section " + std::to_string(secIdx) + " is reached");
-			return data.data() + secIdx * nBoundTotal;
+			cadet_assert(secIdx < nSec);
+			return data.data() + ((secIdx < nSec) ? secIdx : 0) * nBoundTotal;
 		}
 			break;
 		case model::MultiplexMode::ComponentSectionType:
 		{
 			const unsigned int nBoundBeforeType = std::accumulate(nBnd, nBnd + parTypeIdx, 0);
 			const unsigned int nSec = data.size() / std::accumulate(nBnd, nBnd + nParType, 0);
-			if (cadet_unlikely(secIdx >= nSec))
-				throw InvalidParameterException("Section dependent parameter has " + std::to_string(nSec)
-					+ " sections, but section " + std::to_string(secIdx) + " is reached");
-			return data.data() + nBoundBeforeType * nSec + secIdx * nBnd[parTypeIdx];
+			cadet_assert(secIdx < nSec);
+			return data.data() + nBoundBeforeType * nSec + ((secIdx < nSec) ? secIdx : 0) * nBnd[parTypeIdx];
 		}
 		break;
 		case model::MultiplexMode::RadialSection:
@@ -393,22 +419,19 @@ namespace cadet
 	 * @param [in] data Vector with all parameter values (for every section, or just one)
 	 * @param [in] secIdx Index of the current section
 	 * @return The correct scalar parameter
-	 * @throws InvalidParameterException if the parameter is section dependent but has no entry for @p secIdx
 	 */
 	template <typename T>
 	inline const T& getSectionDependentScalar(const std::vector<T>& data, unsigned int secIdx)
 	{
 		if (cadet_unlikely(data.size() > 1))
 		{
-			// The number of sections is not known when parameters are read, so a short array is detected here
-			if (cadet_unlikely(secIdx >= data.size()))
-				throw InvalidParameterException("Section dependent parameter has " + std::to_string(data.size())
-					+ " entries, but section " + std::to_string(secIdx) + " is reached");
-			return data[secIdx];
+			cadet_assert(secIdx < data.size());
+			return data[(secIdx < data.size()) ? secIdx : 0];
 		}
 		else
 		{
-			cadet_assert(data.size() == 1);
+			cadet_assert(!data.empty());
+
 			return data[0];
 		}
 	}
@@ -814,11 +837,9 @@ namespace cadet
 	}
 
 	/**
-	 * @brief Selects the flow direction of one section, refusing an array that does not reach it
-	 * @details FLOW_DIRECTION is either one block for all sections or one block per section. An
-	 *          array that stops in between would leave the sections beyond it to the fallback of
-	 *          getSectionDependentSlice(), which runs them on the first block without saying so,
-	 *          see https://github.com/cadet/CADET-Core/issues/871.
+	 * @brief Selects the flow direction of one section
+	 * @details FLOW_DIRECTION is either one block for all sections or one block per section, which
+	 *          validateFlowDirectionSections() has checked at configuration.
 	 *
 	 * @param [in] direction Flow direction as read by readFlowDirection()
 	 * @param [in] nElements Entries of one block, one per radial zone or channel
@@ -832,14 +853,13 @@ namespace cadet
 
 		const unsigned int nSec = static_cast<unsigned int>(direction.size()) / nElements;
 
-		if (cadet_unlikely(secIdx >= nSec))
-			throw InvalidParameterException("Field FLOW_DIRECTION has " + std::to_string(nSec) + " sections, but section " + std::to_string(secIdx) + " is reached; state one block of " + std::to_string(nElements) + " for all sections or one block per section");
+		cadet_assert(secIdx < nSec);
 
-		return direction.data() + nElements * secIdx;
+		return direction.data() + nElements * ((secIdx < nSec) ? secIdx : 0);
 	}
 
 	/**
-	 * @brief Selects the flow direction of one section, refusing an array that does not reach it
+	 * @brief Selects the flow direction of one section
 	 * @details For a unit whose flow direction is a single number, see the overload above.
 	 */
 	inline double sectionFlowDirection(const std::vector<double>& direction, unsigned int secIdx)

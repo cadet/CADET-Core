@@ -337,6 +337,12 @@ namespace model
 		return bindingConfSuccess && dynReactionConfSuccess && filmDiffDepConfSuccess;
 	}
 
+	void HomogeneousParticle::checkSectionDependentParameters(unsigned int nSections) const
+	{
+		checkSectionDependentField("FILM_DIFFUSION", _filmDiffusion.size(), _nComp, nSections);
+		checkSectionDependentField("PORE_ACCESSIBILITY", _poreAccessFactor.size(), _nComp, nSections);
+	}
+
 	bool HomogeneousParticle::notifyDiscontinuousSectionTransition(double t, unsigned int secIdx)
 	{
 		return true;

@@ -362,8 +362,8 @@ public:
 			if (paramProvider->exists("CONST_COEFF"))
 			{
 				const std::vector<double> cons = paramProvider->getDoubleArray("CONST_COEFF");
-				if (cons.size() < nComp)
-					throw InvalidParameterException("Not enough elements in CONST_COEF (expected " + std::to_string(nComp) + ", got " + std::to_string(cons.size()) + " in section " + std::to_string(i) + ")");
+				if (cons.size() != nComp)
+					throw InvalidParameterException("Field CONST_COEFF of section " + std::to_string(i) + " has " + std::to_string(cons.size()) + " elements instead of one per component (" + std::to_string(nComp) + ")");
 
 				_const.insert(_const.end(), cons.begin(), cons.begin() + nComp);
 			}
@@ -373,8 +373,8 @@ public:
 			if (paramProvider->exists("LIN_COEFF"))
 			{
 				const std::vector<double> lin = paramProvider->getDoubleArray("LIN_COEFF");
-				if (lin.size() < nComp)
-					throw InvalidParameterException("Not enough elements in LIN_COEFF (expected " + std::to_string(nComp) + ", got " + std::to_string(lin.size()) + " in section " + std::to_string(i) + ")");
+				if (lin.size() != nComp)
+					throw InvalidParameterException("Field LIN_COEFF of section " + std::to_string(i) + " has " + std::to_string(lin.size()) + " elements instead of one per component (" + std::to_string(nComp) + ")");
 
 				_lin.insert(_lin.end(), lin.begin(), lin.begin() + nComp);
 			}
@@ -384,8 +384,8 @@ public:
 			if (paramProvider->exists("QUAD_COEFF"))
 			{
 				const std::vector<double> quad = paramProvider->getDoubleArray("QUAD_COEFF");
-				if (quad.size() < nComp)
-					throw InvalidParameterException("Not enough elements in QUAD_COEFF (expected " + std::to_string(nComp) + ", got " + std::to_string(quad.size()) + " in section " + std::to_string(i) + ")");
+				if (quad.size() != nComp)
+					throw InvalidParameterException("Field QUAD_COEFF of section " + std::to_string(i) + " has " + std::to_string(quad.size()) + " elements instead of one per component (" + std::to_string(nComp) + ")");
 
 				_quad.insert(_quad.end(), quad.begin(), quad.begin() + nComp);
 			}
@@ -395,8 +395,8 @@ public:
 			if (paramProvider->exists("CUBE_COEFF"))
 			{
 				const std::vector<double> cub = paramProvider->getDoubleArray("CUBE_COEFF");
-				if (cub.size() < nComp)
-					throw InvalidParameterException("Not enough elements in CUBE_COEFF (expected " + std::to_string(nComp) + ", got " + std::to_string(cub.size()) + " in section " + std::to_string(i) + ")");
+				if (cub.size() != nComp)
+					throw InvalidParameterException("Field CUBE_COEFF of section " + std::to_string(i) + " has " + std::to_string(cub.size()) + " elements instead of one per component (" + std::to_string(nComp) + ")");
 
 				_cub.insert(_cub.end(), cub.begin(), cub.begin() + nComp);
 			}

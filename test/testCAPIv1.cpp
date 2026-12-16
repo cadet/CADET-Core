@@ -1207,6 +1207,37 @@ int testStepWithoutInit(cdtAPIv1_1_0a2& api)
 }
 
 
+int testInitStepSizeLength(cdtAPIv1_1_0a2& api)
+{
+	std::cout << "\n=== Test: initializeSimulation rejects wrong INIT_STEP_SIZE lengths ===" << std::endl;
+
+	// One section, so one initial step size is expected
+	const std::vector<json> badStepSizes = { json::array({1e-6, 1e-6}), json::array() };
+
+	for (const json& stepSize : badStepSizes)
+	{
+		json simSpec = createSingleSectionLWEJson();
+		simSpec["solver"]["time_integrator"]["INIT_STEP_SIZE"] = stepSize;
+
+		JsonNavigator jn(simSpec);
+		cdtParameterProvider pp = makeParamProvider(&jn);
+
+		std::unique_ptr<cdtDriver, std::function<void(cdtDriver*)>> drv(api.createDriver(), [&api](cdtDriver* ptr)
+			{
+				api.deleteDriver(ptr);
+			}
+		);
+
+		const cdtResult res = api.initializeSimulation(drv.get(), &pp);
+		const std::string msg = "initializeSimulation rejects INIT_STEP_SIZE with " + std::to_string(stepSize.size()) + " entries";
+		check(CADET_ERR(res), msg.c_str());
+
+		api.endSimulation(drv.get());
+	}
+
+	return 0;
+}
+
 int main(int argc, char** argv)
 {
 	LibLoader loader(getLibBinaryPath());
@@ -1325,6 +1356,7 @@ int main(int argc, char** argv)
 	testIntermediateStateAccess(apiStep);
 	testEndWithoutInit(apiStep);
 	testStepWithoutInit(apiStep);
+	testInitStepSizeLength(apiStep);
 
 	if (testErrors > 0)
 		return 1;

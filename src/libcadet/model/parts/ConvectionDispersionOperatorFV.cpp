@@ -342,6 +342,7 @@ bool AxialConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, IPa
  */
 void AxialConvectionDispersionOperatorBaseFV::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
 {
+	checkSectionDependentField("COL_DISPERSION", _colDispersion.size(), _nComp, nSections);
 	validateFlowDirectionSections(_dir, 1u, nSections, unitOpIdx);
 }
 
@@ -1172,6 +1173,7 @@ bool RadialConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, IP
  */
 void RadialConvectionDispersionOperatorBaseFV::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
 {
+	checkSectionDependentField("COL_DISPERSION", _colDispersion.size(), _nComp, nSections);
 	validateFlowDirectionSections(_dir, 1u, nSections, unitOpIdx);
 }
 
@@ -2016,6 +2018,7 @@ bool FrustumConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, I
  */
 void FrustumConvectionDispersionOperatorBaseFV::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
 {
+	checkSectionDependentField("COL_DISPERSION", _colDispersion.size(), _nComp, nSections);
 	validateFlowDirectionSections(_dir, 1u, nSections, unitOpIdx);
 }
 

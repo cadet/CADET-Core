@@ -98,6 +98,13 @@ namespace parts
 		virtual void updateRadialDisc() = 0;
 
 		/**
+		 * @brief Checks the section dependent parameters of the operator against the number of sections
+		 * @param [in] nSections Number of sections
+		 * @throws InvalidParameterException if a field describes a different number of sections
+		 */
+		void checkSectionDependentParameters(unsigned int nSections) const;
+
+		/**
 		 * @brief Notifies the operator that a discontinuous section transition is in progress
 		 * @param [in] t Current time point
 		 * @param [in] secIdx Index of the new section that is about to be integrated

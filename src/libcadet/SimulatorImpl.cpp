@@ -1170,7 +1170,8 @@ namespace cadet
 
 	void Simulator::setSectionTimes(const std::vector<double>& sectionTimes)
 	{
-		setSectionTimes(sectionTimes, std::vector<bool>(sectionTimes.size() - 1, false));
+		// One flag per section transition, as the other overload expects
+		setSectionTimes(sectionTimes, std::vector<bool>((sectionTimes.size() > 2) ? sectionTimes.size() - 2 : 0, false));
 	}
 
 	void Simulator::setSectionTimes(const std::vector<double>& sectionTimes, const std::vector<bool>& sectionContinuity)
@@ -1185,7 +1186,7 @@ namespace cadet
 				throw InvalidParameterException("The end time of each section must be greater than its start time (failed for section " + std::to_string(i) + ")!");
 
 		// Every transition between two sections is looked up in the continuity flags
-		if (sectionContinuity.size() < sectionTimes.size() - 2)
+		if (sectionContinuity.size() != sectionTimes.size() - 2)
 			throw InvalidParameterException("SECTION_CONTINUITY has " + std::to_string(sectionContinuity.size())
 				+ " entries, but there are " + std::to_string(sectionTimes.size() - 2) + " section transitions");
 
@@ -1300,10 +1301,7 @@ namespace cadet
 				+ ") exceeds last entry of SECTION_TIMES (" + std::to_string(static_cast<double>(_sectionTimes.back())) + ")");
 
 		// Same for the initial step sizes, which are given either once or for each section
-		const std::size_t nSec = _sectionTimes.size() - 1;
-		if ((_initStepSize.size() > 1) && (_initStepSize.size() < nSec))
-			throw InvalidParameterException("INIT_STEP_SIZE has " + std::to_string(_initStepSize.size())
-				+ " entries, but there are " + std::to_string(nSec) + " sections (expected 1 or " + std::to_string(nSec) + ")");
+		checkInitStepSize();
 
 		_stoppedByCallback = false;
 
@@ -2171,8 +2169,19 @@ namespace cadet
 		_notification = nc;
 	}
 
+	void Simulator::checkInitStepSize() const
+	{
+		const std::size_t nSec = _sectionTimes.empty() ? 0 : _sectionTimes.size() - 1;
+		if ((_initStepSize.size() != 1) && (_initStepSize.size() != nSec))
+			throw InvalidParameterException("INIT_STEP_SIZE has " + std::to_string(_initStepSize.size())
+				+ " entries, but there are " + std::to_string(nSec) + " sections (expected 1 or " + std::to_string(nSec) + ")");
+	}
+
 	void Simulator::prepareIntegrator()
 	{
+		// The step sizes are read before the section times, so they are checked once both are known
+		checkInitStepSize();
+
 
 #ifdef CADET_PARALLELIZE
 	#ifdef CADET_TBB_GLOBALCTRL

@@ -64,6 +64,15 @@ MultiplexMode readAndRegisterMultiplexCompSecParam(IParameterProvider& paramProv
 	MultiplexMode mode = MultiplexMode::Independent;
 	std::vector<active> tmpVals;
 	readScalarParameterOrArray(tmpVals, paramProvider, name, 1);
+	if (tmpVals.empty())
+		throw InvalidParameterException("Field " + name + " has no elements");
+
+	// The particle types share one value vector, which is split into equally sized blocks,
+	// so a type that brings more or fewer values than its predecessors shifts all the others
+	if ((parTypeIdx > 0) && (valTypeOffset > 0) && (tmpVals.size() * parTypeIdx != static_cast<std::size_t>(valTypeOffset)))
+		throw InvalidParameterException("Field " + name + " of particle type " + std::to_string(parTypeIdx) + " has " + std::to_string(tmpVals.size())
+			+ " elements, but " + std::to_string(valTypeOffset / static_cast<int>(parTypeIdx)) + " are required, as every particle type covers the same sections");
+
 	if (paramProvider.exists(name + "_MULTIPLEX"))
 	{
 		const int modeConfig = paramProvider.getInt(name + "_MULTIPLEX");
@@ -140,7 +149,7 @@ MultiplexMode readAndRegisterMultiplexCompSecParam(IParameterProvider& paramProv
 }
 
 MultiplexMode readAndRegisterMultiplexBndCompSecParam(IParameterProvider& paramProvider, std::unordered_map<ParameterId, active*>& parameters, std::vector<active>& values, const std::string& name,
-	unsigned int nComp, unsigned int strideBound, unsigned int const* nBound, const unsigned int parTypeIdx, const bool parTypeDep, UnitOpIdx uoi, const int valTypeOffset)
+	unsigned int nComp, unsigned int strideBound, unsigned int const* nBound, const unsigned int parTypeIdx, const bool parTypeDep, UnitOpIdx uoi, const int valTypeOffset, const unsigned int strideBoundBeforeType)
 {
 	if (strideBound == 0)
 		return MultiplexMode::Component;
@@ -148,6 +157,16 @@ MultiplexMode readAndRegisterMultiplexBndCompSecParam(IParameterProvider& paramP
 	MultiplexMode mode = MultiplexMode::Independent;
 	std::vector<active> tmpVals;
 	readScalarParameterOrArray(tmpVals, paramProvider, name, 1);
+	if (tmpVals.empty())
+		throw InvalidParameterException("Field " + name + " has no elements");
+
+	// The particle types share one value vector, which is split by bound states per type,
+	// so every type has to cover the sections its predecessors cover
+	if ((strideBoundBeforeType > 0) && (valTypeOffset > 0) && (tmpVals.size() * strideBoundBeforeType != static_cast<std::size_t>(valTypeOffset) * strideBound))
+		throw InvalidParameterException("Field " + name + " of particle type " + std::to_string(parTypeIdx) + " has " + std::to_string(tmpVals.size())
+			+ " elements, but " + std::to_string(static_cast<std::size_t>(valTypeOffset) * strideBound / strideBoundBeforeType)
+			+ " are required, as every particle type covers the same sections");
+
 	if (paramProvider.exists(name + "_MULTIPLEX"))
 	{
 		const int modeConfig = paramProvider.getInt(name + "_MULTIPLEX");

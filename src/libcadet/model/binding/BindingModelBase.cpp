@@ -53,14 +53,13 @@ bool BindingModelBase::configureModelDiscretization(IParameterProvider& paramPro
 			// Treat an array with a single element as scalar
 			std::fill(_reactionQuasistationarity.begin(), _reactionQuasistationarity.end(), !static_cast<bool>(vecKin[0]));
 		}
-		else if (vecKin.size() < _reactionQuasistationarity.size())
+		else if (vecKin.size() != _reactionQuasistationarity.size())
 		{
-			// Error on too few elements
-			throw InvalidParameterException("IS_KINETIC has to have at least " + std::to_string(_reactionQuasistationarity.size()) + " elements");
+			throw InvalidParameterException("Field IS_KINETIC has " + std::to_string(vecKin.size()) + " elements, but 1 or "
+				+ std::to_string(_reactionQuasistationarity.size()) + " (one per bound state) are required");
 		}
 		else
 		{
-			// Copy what we need (ignore excess values)
 			for (std::size_t i = 0; i < _reactionQuasistationarity.size(); ++i)
 				_reactionQuasistationarity[i] = !static_cast<bool>(vecKin[i]);
 		}

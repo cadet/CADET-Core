@@ -1178,7 +1178,7 @@ cadet::JsonParameterProvider createPulseInjectionColumn(const std::string& uoTyp
 
 			sec["NSEC"] = 2;
 			sec["SECTION_TIMES"] = {0.0, 10.0, 150.0};
-			sec["SECTION_CONTINUITY"] = {false, false};
+			sec["SECTION_CONTINUITY"] = {false};
 
 			solver["sections"] = sec;
 		}
@@ -1543,7 +1543,7 @@ cadet::JsonParameterProvider createLinearBenchmark(bool dynamicBinding, bool non
 				sec["SECTION_TIMES"] = {0.0, 20.0 * 60.0, 2500.0};
 			else
 				sec["SECTION_TIMES"] = {0.0, 20.0 * 60.0, 100.0 * 60.0};
-			sec["SECTION_CONTINUITY"] = {false, false};
+			sec["SECTION_CONTINUITY"] = {false};
 
 			solver["sections"] = sec;
 		}

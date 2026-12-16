@@ -16,6 +16,7 @@
 #include "ParticleHelper.hpp"
 #include "ReactionModelTests.hpp"
 #include "JsonTestModels.hpp"
+#include "SimHelper.hpp"
 #include "Weno.hpp"
 #include "Utils.hpp"
 #include "UnitOperationTests.hpp"
@@ -660,8 +661,150 @@ TEST_CASE("GRM rejects a section dependent film diffusion with too few sections"
 	jpp.popScope();
 
 	cadet::Driver drv;
-	drv.configure(jpp);
-	REQUIRE_THROWS_WITH(drv.run(), Catch::Contains("Section dependent parameter has 2 sections, but section 2 is reached"));
+	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("Field FILM_DIFFUSION has 8 elements, but 4 (one section) or 12 (3 sections) are required"));
+}
+
+TEST_CASE("GRM rejects a section dependent film diffusion with too many sections", "[GRM],[FV],[Simulation],[CI]")
+{
+	// Four components and three sections, but film diffusion is given for four sections
+	cadet::JsonParameterProvider jpp = createLWE("GENERAL_RATE_MODEL", "FV");
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	jpp.pushScope("particle_type_000");
+	jpp.set("FILM_DIFFUSION", std::vector<double>(16, 6.9e-6));
+	jpp.popScope();
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("Field FILM_DIFFUSION has 16 elements, but 4 (one section) or 12 (3 sections) are required"));
+}
+
+TEST_CASE("GRM rejects a section dependent axial dispersion with too few sections", "[GRM],[FV],[Simulation],[CI]")
+{
+	// Three sections, but axial dispersion is only given for two of them, expanded to the four components
+	cadet::JsonParameterProvider jpp = createLWE("GENERAL_RATE_MODEL", "FV");
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	jpp.set("COL_DISPERSION", std::vector<double>(2, 5.75e-8));
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("Field COL_DISPERSION has 8 elements, but 4 (one section) or 12 (3 sections) are required"));
+}
+
+TEST_CASE("GRM rejects a particle type independent film diffusion with too few sections", "[GRM],[FV],[Simulation],[ParticleType],[CI]")
+{
+	// Four components, two particle types and three sections, but film diffusion is only given for two sections
+	cadet::JsonParameterProvider jpp = createLWE("GENERAL_RATE_MODEL", "FV");
+
+	const double parVolFrac[] = {0.3, 0.7};
+	cadet::test::particle::extendModelToManyParticleTypes(jpp, cadet::UnitOpIdx(0), 2, parVolFrac);
+
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	for (int type = 0; type < 2; ++type)
+	{
+		jpp.pushScope("particle_type_00" + std::to_string(type));
+		jpp.set("FILM_DIFFUSION", std::vector<double>(8, 6.9e-6));
+		jpp.set("FILM_DIFFUSION_PARTYPE_DEPENDENT", 0);
+		jpp.popScope();
+	}
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("Field FILM_DIFFUSION has 16 elements, but 8 (one section) or 24 (3 sections) are required"));
+}
+
+TEST_CASE("GRM rejects film diffusion of different length in each particle type", "[GRM],[FV],[Simulation],[ParticleType],[CI]")
+{
+	// Four components, two particle types and three sections, but the types cover two and four sections
+	cadet::JsonParameterProvider jpp = createLWE("GENERAL_RATE_MODEL", "FV");
+
+	const double parVolFrac[] = {0.3, 0.7};
+	cadet::test::particle::extendModelToManyParticleTypes(jpp, cadet::UnitOpIdx(0), 2, parVolFrac);
+
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	jpp.pushScope("particle_type_000");
+	jpp.set("FILM_DIFFUSION", std::vector<double>(8, 6.9e-6));
+	jpp.popScope();
+	jpp.pushScope("particle_type_001");
+	jpp.set("FILM_DIFFUSION", std::vector<double>(16, 6.9e-6));
+	jpp.popScope();
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("Field FILM_DIFFUSION of particle type 1 has 16 elements, but 8 are required"));
+}
+
+TEST_CASE("GRM rejects surface diffusion of different length in each particle type", "[GRM],[FV],[Simulation],[ParticleType],[CI]")
+{
+	// Four bound states per particle type and three sections, but the types cover two and one sections
+	cadet::JsonParameterProvider jpp = createLWE("GENERAL_RATE_MODEL", "FV");
+
+	const double parVolFrac[] = {0.3, 0.7};
+	cadet::test::particle::extendModelToManyParticleTypes(jpp, cadet::UnitOpIdx(0), 2, parVolFrac);
+
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	jpp.pushScope("particle_type_000");
+	jpp.set("SURFACE_DIFFUSION", std::vector<double>(8, 0.0));
+	jpp.popScope();
+	jpp.pushScope("particle_type_001");
+	jpp.set("SURFACE_DIFFUSION", std::vector<double>(4, 0.0));
+	jpp.popScope();
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("Field SURFACE_DIFFUSION of particle type 1 has 4 elements, but 8 are required"));
+}
+
+TEST_CASE("GRM rejects an empty film diffusion field", "[GRM],[FV],[Simulation],[CI]")
+{
+	cadet::JsonParameterProvider jpp = createLWE("GENERAL_RATE_MODEL", "FV");
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	jpp.pushScope("particle_type_000");
+	jpp.set("FILM_DIFFUSION", std::vector<double>());
+	jpp.popScope();
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("Field FILM_DIFFUSION has no elements"));
+}
+
+TEST_CASE("GRM rejects a binding dynamics array with too many entries", "[GRM],[FV],[Simulation],[CI]")
+{
+	// Four bound states, but the binding dynamics are given for five
+	cadet::JsonParameterProvider jpp = createLWE("GENERAL_RATE_MODEL", "FV");
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	jpp.pushScope("particle_type_000");
+	jpp.pushScope("adsorption");
+	jpp.set("IS_KINETIC", std::vector<int>(5, 1));
+	jpp.popScope();
+	jpp.popScope();
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("Field IS_KINETIC has 5 elements, but 1 or 4 (one per bound state) are required"));
+}
+
+TEST_CASE("GRM rejects Langmuir parameters with too many entries", "[GRM],[FV],[Simulation],[CI]")
+{
+	// Four components, but the Langmuir parameters are given for five
+	cadet::JsonParameterProvider jpp = createLWE("GENERAL_RATE_MODEL", "FV");
+	cadet::test::addLangmuirBindingModel(jpp, true, std::vector<double>(5, 1.0), std::vector<double>(5, 1.0), std::vector<double>(5, 10.0));
+
+	cadet::Driver drv;
+	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("MCL_KA, MCL_KD, and MCL_QMAX have to have exactly 4 elements each"));
 }
 
 #ifdef CADET_PARALLELIZE

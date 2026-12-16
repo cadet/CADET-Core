@@ -467,6 +467,10 @@ bool LumpedRateModelWithPoresFV<ConvDispOperator>::configure(IParameterProvider&
 	}
 
 	// Read vectorial parameters (which may also be section dependent; transport)
+	// The particle types append to these fields, so a reconfiguration starts over
+	_filmDiffusion.clear();
+	_poreAccessFactor.clear();
+
 	for (int parType = 0; parType < _disc.nParType; parType++)
 	{
 		paramProvider.pushScope("particle_type_" + std::string(3 - std::to_string(parType).length(), '0') + std::to_string(parType));
@@ -723,6 +727,16 @@ void LumpedRateModelWithPoresFV<ConvDispOperator>::useAnalyticJacobian(const boo
 	_analyticJac = false;
 	_jacobianAdDirs = numAdDirsForJacobian();
 #endif
+}
+
+template <typename ConvDispOperator>
+void LumpedRateModelWithPoresFV<ConvDispOperator>::setSectionTimes(double const* secTimes, bool const* secContinuity, unsigned int nSections)
+{
+	_convDispOp.checkSectionDependentParameters(nSections, _unitOpIdx);
+
+	// The multiplex readers have expanded the fields over all particle types by now
+	checkSectionDependentField("FILM_DIFFUSION", _filmDiffusion.size(), _disc.nComp * _disc.nParType, nSections);
+	checkSectionDependentField("PORE_ACCESSIBILITY", _poreAccessFactor.size(), _disc.nComp * _disc.nParType, nSections);
 }
 
 template <typename ConvDispOperator>

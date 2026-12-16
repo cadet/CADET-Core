@@ -838,6 +838,8 @@ bool TwoDimensionalConvectionDispersionOperatorDG::configure(UnitOpIdx unitOpIdx
  */
 void TwoDimensionalConvectionDispersionOperatorDG::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
 {
+	checkSectionDependentField("COL_DISPERSION_AXIAL", _axialDispersion.size(), _radNElem * _nComp, nSections);
+	checkSectionDependentField("COL_DISPERSION_RADIAL", _radialDispersion.size(), _radNElem * _nComp, nSections);
 	validateFlowDirectionSections(_flowDirection, _radNElem, nSections, unitOpIdx);
 }
 

@@ -25,7 +25,6 @@
       "UNIT_TYPE": "INLET",
       "sec_000": {
         "CONST_COEFF": [
-          1.0,
           1.0
         ],
         "CUBE_COEFF": [

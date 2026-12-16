@@ -42,10 +42,8 @@
   },
   "solver": {
     "sections": {
-      "NSEC": 2,
-      "SECTION_CONTINUITY": [
-        0
-      ],
+      "NSEC": 1,
+      "SECTION_CONTINUITY": [],
       "SECTION_TIMES": [
         0.0,
         60.0

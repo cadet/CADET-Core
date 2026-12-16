@@ -202,6 +202,13 @@ protected:
 	inline unsigned int numSensitivityAdDirections() const { return _sensitiveParams.slices(); }
 
 	/**
+	 * @brief Checks the initial step sizes against the section times
+	 * @details One step size for the whole simulation or one for each section is expected. Both
+	 *          are set independently of each other, so this is checked when the integration starts.
+	 */
+	void checkInitStepSize() const;
+
+	/**
 	 * @brief Sets the SECTION_TIMES parameter sensitive that matches the given parameter @p id
 	 * @param [in] id Parameter Id of the sensitive parameter
 	 * @param [in] adDirection AD direction assigned to this parameter

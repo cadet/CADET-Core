@@ -113,6 +113,9 @@ namespace model
 	 *          components in each particle type is given (read array of size nParType), the first component of each particle
 	 *          type is registered.
 	 *
+	 *          If the particle types share one value vector (i.e. valTypeOffset is nonzero), every type has to bring as many
+	 *          values as its predecessors, since the vector is split into equally sized blocks.
+	 *
 	 * @param [in] paramProvider ParameterProvider
 	 * @param [in] parameters Map to register the parameters in
 	 * @param [out] values Array to store the read parameters in
@@ -156,10 +159,11 @@ namespace model
 	 * @param [in] parTypeDep particle type dependence of parameter
 	 * @param [in] uoi Unit operation index
 	 * @param [in] valTypeOffset optional offset in value vector to current particle type
+	 * @param [in] strideBoundBeforeType number of bound states of the preceding particle types, if they share the value vector
 	 * @return Inferred or read multiplexing mode
 	 */
 	MultiplexMode readAndRegisterMultiplexBndCompSecParam(IParameterProvider& paramProvider, std::unordered_map<ParameterId, active*>& parameters, std::vector<active>& values, const std::string& name,
-		unsigned int nComp, unsigned strideBound, unsigned int const* nBound, const unsigned int parTypeIdx, const bool parTypeDep, UnitOpIdx uoi, const int valTypeOffset = 0);
+		unsigned int nComp, unsigned strideBound, unsigned int const* nBound, const unsigned int parTypeIdx, const bool parTypeDep, UnitOpIdx uoi, const int valTypeOffset = 0, const unsigned int strideBoundBeforeType = 0);
 
 /* For particle type specific particle models: only read/register one particle type */
 
