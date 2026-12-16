@@ -716,3 +716,50 @@ TEST_CASE("Column_2D rejects a FLOW_DIRECTION that does not cover the sections",
 	mb->destroyUnitOperation(unit);
 	cadet::destroyModelBuilder(mb);
 }
+
+TEST_CASE("Column_2D asks for the dispersion mode where the length is ambiguous", "[Column_2D],[GRM2D],[DG],[FV],[UnitOp],[CI]")
+{
+	// Two components, so two axial dispersion values are one for each component as well as one
+	// for each of two sections
+	for (const std::string spatialMethod : { "DG", "FV" })
+	{
+		INFO("Spatial method " << spatialMethod);
+
+		cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_2D_GRM", spatialMethod);
+		jpp.set("COL_DISPERSION_AXIAL", std::vector<double>{ 5.75e-8, 5.75e-8 });
+
+		cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+		REQUIRE(nullptr != mb);
+
+		cadet::IUnitOperation* const unit = cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb);
+		REQUIRE(nullptr != unit);
+
+		CHECK_THROWS_WITH(unit->setSectionTimes(nullptr, nullptr, 2), Catch::Matchers::Contains("set COL_DISPERSION_AXIAL_MULTIPLEX"));
+		CHECK_NOTHROW(unit->setSectionTimes(nullptr, nullptr, 3));
+
+		mb->destroyUnitOperation(unit);
+		cadet::destroyModelBuilder(mb);
+	}
+}
+
+TEST_CASE("Column_2D asks for the particle type volume fraction mode where the length is ambiguous", "[Column_2D],[GRM2D],[FV],[UnitOp],[ParticleType],[CI]")
+{
+	// As many axial cells as radial zones, so the volume fractions of two particle types are one
+	// value for each axial cell as well as one value for each radial zone
+	const double volFrac[] = { 0.3, 0.7 };
+	cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding("COLUMN_MODEL_2D_GRM", "FV");
+	cadet::test::particle::extendModelToManyParticleTypes(jpp, 2, volFrac);
+
+	jpp.pushScope("discretization");
+	jpp.set("AXIAL_NCOL", 3);
+	jpp.set("RADIAL_NCOL", 3);
+	jpp.popScope();
+	jpp.set("PAR_TYPE_VOLFRAC", std::vector<double>{ 0.3, 0.7, 0.3, 0.7, 0.3, 0.7 });
+
+	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+	REQUIRE(nullptr != mb);
+
+	CHECK_THROWS_WITH(cadet::test::unitoperation::createAndConfigureUnit(jpp, *mb), Catch::Matchers::Contains("set PAR_TYPE_VOLFRAC_MULTIPLEX"));
+
+	cadet::destroyModelBuilder(mb);
+}

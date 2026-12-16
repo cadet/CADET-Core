@@ -764,6 +764,65 @@ TEST_CASE("GRM rejects surface diffusion of different length in each particle ty
 	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("Field SURFACE_DIFFUSION of particle type 1 has 4 elements, but 8 are required"));
 }
 
+namespace
+{
+	/**
+	 * @brief Builds an LWE case whose number of sections equals its number of components
+	 */
+	cadet::JsonParameterProvider createLWEWithAsManySectionsAsComponents()
+	{
+		cadet::JsonParameterProvider jpp = createLWE("GENERAL_RATE_MODEL", "FV");
+
+		// Four components and three sections, so one more section is appended
+		jpp.pushScope("model");
+		jpp.pushScope("unit_001");
+		jpp.copy("sec_002", "sec_003");
+		jpp.popScope();
+		jpp.popScope();
+
+		cadet::test::setSectionTimes(jpp, {0.0, 10.0, 90.0, 1100.0, 1500.0});
+
+		jpp.pushScope("solver");
+		jpp.pushScope("sections");
+		jpp.set("NSEC", 4);
+		jpp.set("SECTION_CONTINUITY", std::vector<int>{0, 0, 0});
+		jpp.popScope();
+		jpp.popScope();
+
+		return jpp;
+	}
+}
+
+TEST_CASE("GRM rejects an axial dispersion that fits two multiplex modes", "[GRM],[FV],[Simulation],[CI]")
+{
+	// Four components and four sections, so four values are one per component as well as one per section
+	cadet::JsonParameterProvider jpp = createLWEWithAsManySectionsAsComponents();
+
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	jpp.set("COL_DISPERSION", std::vector<double>(4, 5.75e-8));
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("set COL_DISPERSION_MULTIPLEX"));
+}
+
+TEST_CASE("GRM accepts an ambiguous axial dispersion with a given multiplex mode", "[GRM],[FV],[Simulation],[CI]")
+{
+	cadet::JsonParameterProvider jpp = createLWEWithAsManySectionsAsComponents();
+
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	jpp.set("COL_DISPERSION", std::vector<double>(4, 5.75e-8));
+	jpp.set("COL_DISPERSION_MULTIPLEX", 1);
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	REQUIRE_NOTHROW(drv.configure(jpp));
+}
+
 TEST_CASE("GRM rejects an empty film diffusion field", "[GRM],[FV],[Simulation],[CI]")
 {
 	cadet::JsonParameterProvider jpp = createLWE("GENERAL_RATE_MODEL", "FV");

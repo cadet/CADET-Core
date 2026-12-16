@@ -119,7 +119,7 @@
 `PAR_TYPE_VOLFRAC_MULTIPLEX`
 
 : Multiplexing mode of $\texttt{PAR_TYPE_VOLFRAC}$. Determines whether $\texttt{PAR_TYPE_VOLFRAC}$ is treated as radial- and/or section-independent.
-  This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{PAR_TYPE_VOLFRAC}$. Valid modes are:
+  This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{PAR_TYPE_VOLFRAC}$, except when two modes share that length, for instance when $\texttt{AXIAL_NCOL} = \texttt{RADIAL_NELEM} > 1$, where this field is required. Valid modes are:
 
   0. Radial-independent, axial-independent; length of $\texttt{PAR_TYPE_VOLFRAC}$ is $\texttt{NPARTYPE}$
   1. Radial-dependent, axial-independent; length of $\texttt{PAR_TYPE_VOLFRAC}$ is $\texttt{RADIAL_NELEM} \cdot \texttt{NPARTYPE}$; ordering is radial-major
@@ -173,7 +173,7 @@
 
 `COL_DISPERSION_AXIAL_MULTIPLEX`
 
-: Multiplexing mode of $\texttt{COL_DISPERSION_AXIAL}$. Determines whether $\texttt{COL_DISPERSION_AXIAL}$ is treated as component-, radial-, and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{COL_DISPERSION_AXIAL}$. Valid modes are:
+: Multiplexing mode of $\texttt{COL_DISPERSION_AXIAL}$. Determines whether $\texttt{COL_DISPERSION_AXIAL}$ is treated as component-, radial-, and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{COL_DISPERSION_AXIAL}$, except when two modes share that length, for instance when $\texttt{NSEC} = \texttt{NCOMP} > 1$, where this field is required. Valid modes are:
 
   0. Component-independent, radial-independent, section-independent; length of $\texttt{COL_DISPERSION_AXIAL}$ is 1
   1. Component-independent, radial-dependent, section-independent; length of $\texttt{COL_DISPERSION_AXIAL}$ is $\texttt{RADIAL_NELEM}$
@@ -206,7 +206,7 @@
 
 `COL_DISPERSION_RADIAL_MULTIPLEX`
 
-: Multiplexing mode of $\texttt{COL_DISPERSION_RADIAL}$. Determines whether $\texttt{COL_DISPERSION_RADIAL}$ is treated as component-, radial-, and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{COL_DISPERSION_RADIAL}$. Valid modes are:
+: Multiplexing mode of $\texttt{COL_DISPERSION_RADIAL}$. Determines whether $\texttt{COL_DISPERSION_RADIAL}$ is treated as component-, radial-, and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{COL_DISPERSION_RADIAL}$, except when two modes share that length, for instance when $\texttt{NSEC} = \texttt{NCOMP} > 1$, where this field is required. Valid modes are:
 
   0. Component-independent, radial-independent, section-independent; length of $\texttt{COL_DISPERSION_RADIAL}$ is 1
   1. Component-independent, radial-dependent, section-independent; length of $\texttt{COL_DISPERSION_RADIAL}$ is $\texttt{RADIAL_NELEM}$

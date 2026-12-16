@@ -253,7 +253,11 @@ bool AxialConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, IPa
 
 	readScalarParameterOrArray(_colDispersion, paramProvider, "COL_DISPERSION", 1);
 	checkColDispersion(_colDispersion);
-	if (paramProvider.exists("COL_DISPERSION_MULTIPLEX"))
+
+	// The values are expanded over the components below, so the given length is kept for the mode check
+	_dispersionGivenLength = _colDispersion.size();
+	_dispersionMultiplexGiven = paramProvider.exists("COL_DISPERSION_MULTIPLEX");
+	if (_dispersionMultiplexGiven)
 	{
 		const int mode = paramProvider.getInt("COL_DISPERSION_MULTIPLEX");
 		if ((mode < 0) || (mode > 3))
@@ -343,6 +347,7 @@ bool AxialConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, IPa
 void AxialConvectionDispersionOperatorBaseFV::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
 {
 	checkSectionDependentField("COL_DISPERSION", _colDispersion.size(), _nComp, nSections);
+	checkAmbiguousMultiplexField("COL_DISPERSION", _dispersionGivenLength, _dispersionMultiplexGiven, {{"component", _nComp}, {"section", nSections}});
 	validateFlowDirectionSections(_dir, 1u, nSections, unitOpIdx);
 }
 
@@ -1082,7 +1087,11 @@ bool RadialConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, IP
 
 	readScalarParameterOrArray(_colDispersion, paramProvider, "COL_DISPERSION", 1);
 	checkColDispersion(_colDispersion);
-	if (paramProvider.exists("COL_DISPERSION_MULTIPLEX"))
+
+	// The values are expanded over the components below, so the given length is kept for the mode check
+	_dispersionGivenLength = _colDispersion.size();
+	_dispersionMultiplexGiven = paramProvider.exists("COL_DISPERSION_MULTIPLEX");
+	if (_dispersionMultiplexGiven)
 	{
 		const int mode = paramProvider.getInt("COL_DISPERSION_MULTIPLEX");
 		if ((mode < 0) || (mode > 3))
@@ -1174,6 +1183,7 @@ bool RadialConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, IP
 void RadialConvectionDispersionOperatorBaseFV::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
 {
 	checkSectionDependentField("COL_DISPERSION", _colDispersion.size(), _nComp, nSections);
+	checkAmbiguousMultiplexField("COL_DISPERSION", _dispersionGivenLength, _dispersionMultiplexGiven, {{"component", _nComp}, {"section", nSections}});
 	validateFlowDirectionSections(_dir, 1u, nSections, unitOpIdx);
 }
 
@@ -1930,7 +1940,11 @@ bool FrustumConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, I
 
 	readScalarParameterOrArray(_colDispersion, paramProvider, "COL_DISPERSION", 1);
 	checkColDispersion(_colDispersion);
-	if (paramProvider.exists("COL_DISPERSION_MULTIPLEX"))
+
+	// The values are expanded over the components below, so the given length is kept for the mode check
+	_dispersionGivenLength = _colDispersion.size();
+	_dispersionMultiplexGiven = paramProvider.exists("COL_DISPERSION_MULTIPLEX");
+	if (_dispersionMultiplexGiven)
 	{
 		const int mode = paramProvider.getInt("COL_DISPERSION_MULTIPLEX");
 		if ((mode < 0) || (mode > 3))
@@ -2019,6 +2033,7 @@ bool FrustumConvectionDispersionOperatorBaseFV::configure(UnitOpIdx unitOpIdx, I
 void FrustumConvectionDispersionOperatorBaseFV::checkSectionDependentParameters(unsigned int nSections, UnitOpIdx unitOpIdx) const
 {
 	checkSectionDependentField("COL_DISPERSION", _colDispersion.size(), _nComp, nSections);
+	checkAmbiguousMultiplexField("COL_DISPERSION", _dispersionGivenLength, _dispersionMultiplexGiven, {{"component", _nComp}, {"section", nSections}});
 	validateFlowDirectionSections(_dir, 1u, nSections, unitOpIdx);
 }
 

@@ -583,7 +583,13 @@ bool ColumnModel2D::configure(IParameterProvider& paramProvider)
 		throw InvalidParameterException("The required parameter \"PAR_TYPE_VOLFRAC\" was not found");
 
 	if (paramProvider.exists("PAR_TYPE_VOLFRAC"))
+	{
+		// The reader expands the values over all axes, so the given length is checked beforehand
+		checkAmbiguousMultiplexField("PAR_TYPE_VOLFRAC", paramProvider.numElements("PAR_TYPE_VOLFRAC"), paramProvider.exists("PAR_TYPE_VOLFRAC_MULTIPLEX"),
+			{"particle type", _disc.nParType}, {{"axial node", _disc.axNPoints}, {"radial node", _disc.radNPoints}});
+
 		_parTypeVolFracMode = readAndRegisterMultiplexParam(paramProvider, _parameters, _parTypeVolFrac, "PAR_TYPE_VOLFRAC", _disc.axNPoints, _disc.radNPoints, _disc.nParType, _unitOpIdx);
+	}
 	else if (_disc.nParType == 1)
 	{
 		_parTypeVolFrac.resize(_disc.axNPoints * _disc.radNPoints, 1.0);

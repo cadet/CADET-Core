@@ -29,6 +29,8 @@
 #include <vector>
 #include <numeric>
 #include <cmath>
+#include <algorithm>
+#include <initializer_list>
 
 namespace cadet
 {
@@ -68,6 +70,93 @@ namespace cadet
 		throw InvalidParameterException("Field " + dataSet + " has " + std::to_string(nValues) + " elements, but "
 			+ std::to_string(nElements) + " (one section) or " + std::to_string(nElements * nSections) + " ("
 			+ std::to_string(nSections) + " sections) are required");
+	}
+
+	/**
+	 * @brief An axis a multiplexed field may vary over
+	 */
+	struct MultiplexAxis
+	{
+		char const* name; //!< Name of the axis, used in the error message
+		std::size_t extent; //!< Number of values the field holds when it varies over this axis
+	};
+
+	/**
+	 * @brief Checks a field whose multiplex mode is inferred from its length
+	 * @details A multiplexed field varies over a subset of its axes, and its length is the product of
+	 *          their extents. Two such subsets can share a length, for instance one value per component
+	 *          and one value per section when there are as many sections as components. The length does
+	 *          not say which one the user means, so the mode is asked for.
+	 *
+	 *          Subsets that differ only in axes of extent one hold the same values in the same order,
+	 *          so they are not told apart.
+	 *
+	 * @param [in] dataSet Name of the field, used in the error message
+	 * @param [in] nValues Number of values the field holds, as the user has given them
+	 * @param [in] modeGiven Determines whether the user has given the multiplex mode of the field
+	 * @param [in] fixedAxis Axis the field varies over in every mode
+	 * @param [in] axes Axes the field may vary over
+	 */
+	inline void checkAmbiguousMultiplexField(const std::string& dataSet, std::size_t nValues, bool modeGiven, const MultiplexAxis& fixedAxis, std::initializer_list<MultiplexAxis> axes)
+	{
+		if (modeGiven || (nValues == 0) || (fixedAxis.extent == 0))
+			return;
+
+		const std::vector<MultiplexAxis> axis(axes);
+		std::vector<std::size_t> foundModes;
+		std::vector<std::string> description;
+
+		for (std::size_t mode = 0; mode < (static_cast<std::size_t>(1) << axis.size()); ++mode)
+		{
+			std::size_t length = fixedAxis.extent;
+			std::size_t effectiveMode = 0;
+			std::string variesOver = (fixedAxis.extent > 1) ? std::string(fixedAxis.name) : std::string();
+
+			for (std::size_t i = 0; i < axis.size(); ++i)
+			{
+				if (!(mode & (static_cast<std::size_t>(1) << i)))
+					continue;
+
+				length *= axis[i].extent;
+
+				// An axis that holds a single point does not tell two modes apart
+				if (axis[i].extent > 1)
+				{
+					effectiveMode |= static_cast<std::size_t>(1) << i;
+					variesOver += (variesOver.empty() ? "" : " and ") + std::string(axis[i].name);
+				}
+			}
+
+			if ((length != nValues) || (std::find(foundModes.begin(), foundModes.end(), effectiveMode) != foundModes.end()))
+				continue;
+
+			foundModes.push_back(effectiveMode);
+			description.push_back(variesOver.empty() ? std::string("a single value") : "one value per " + variesOver);
+		}
+
+		if (description.size() < 2)
+			return;
+
+		std::string modes = description[0];
+		for (std::size_t i = 1; i < description.size(); ++i)
+			modes += " as well as " + description[i];
+
+		throw InvalidParameterException("Field " + dataSet + " has " + std::to_string(nValues) + " elements, which is "
+			+ modes + ", so set " + dataSet + "_MULTIPLEX");
+	}
+
+	/**
+	 * @brief Checks a field whose multiplex mode is inferred from its length
+	 * @details Checks a field that holds a single value for a point of every axis
+	 *
+	 * @param [in] dataSet Name of the field, used in the error message
+	 * @param [in] nValues Number of values the field holds, as the user has given them
+	 * @param [in] modeGiven Determines whether the user has given the multiplex mode of the field
+	 * @param [in] axes Axes the field may vary over
+	 */
+	inline void checkAmbiguousMultiplexField(const std::string& dataSet, std::size_t nValues, bool modeGiven, std::initializer_list<MultiplexAxis> axes)
+	{
+		checkAmbiguousMultiplexField(dataSet, nValues, modeGiven, MultiplexAxis{"value", 1}, axes);
 	}
 
 	/**

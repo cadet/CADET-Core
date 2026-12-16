@@ -695,3 +695,25 @@ TEST_CASE("MCT numerical Benchmark comparison with langmuir binding LRM (2 chann
 
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "000", absTol, relTol, disc, false, 2);
 }
+
+TEST_CASE("MCT asks for the dispersion mode where the length is ambiguous", "[MCT],[UnitOp],[CI]")
+{
+	// Two channels, so two dispersion values are one for each channel as well as one for each of
+	// two sections
+	cadet::JsonParameterProvider jpp = createMCT({ 1.0, 1.0 }, { 1.0, 1.0 }, { 1.0, 1.0 }, { 1.0, 1.0 }, { 0.0, 0.0, 0.0, 0.0 });
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	jpp.set("COL_DISPERSION", std::vector<double>{ 5.75e-8, 5.75e-8 });
+
+	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
+	REQUIRE(nullptr != mb);
+
+	cadet::IUnitOperation* const unit = createAndConfigureUnit(*mb, jpp, 3);
+	REQUIRE(nullptr != unit);
+
+	CHECK_THROWS_WITH(unit->setSectionTimes(nullptr, nullptr, 2), Catch::Matchers::Contains("set COL_DISPERSION_MULTIPLEX"));
+	CHECK_NOTHROW(unit->setSectionTimes(nullptr, nullptr, 3));
+
+	mb->destroyUnitOperation(unit);
+	cadet::destroyModelBuilder(mb);
+}
