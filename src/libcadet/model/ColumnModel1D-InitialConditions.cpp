@@ -1456,15 +1456,10 @@ void ColumnModel1D<ConvDispOperator>::consistentInitialBulkLiquidEquilibriumSens
 		return;
 
 	Indexer idxr(_disc);
-	const unsigned int nMoieties = cm.numMoieties();
 	const unsigned int probSize = _disc.nComp;
 	LinearBufferAllocator tlmAlloc = threadLocalMem.get();
 	BufferedArray<double> matrixBuffer = tlmAlloc.array<double>(probSize * probSize);
-	BufferedArray<double> rhsBuffer = tlmAlloc.array<double>(probSize);
-	BufferedArray<double> scaleBuffer = tlmAlloc.array<double>(probSize);
 	BufferedArray<lapackInt_t> pivotBuffer = tlmAlloc.array<lapackInt_t>(probSize);
-	double* const rhs = static_cast<double*>(rhsBuffer);
-	double* const scaleFactors = static_cast<double*>(scaleBuffer);
 	linalg::DenseMatrixView jacobianMatrix(static_cast<double*>(matrixBuffer),
 		static_cast<lapackInt_t*>(pivotBuffer), probSize, probSize);
 
@@ -1472,32 +1467,11 @@ void ColumnModel1D<ConvDispOperator>::consistentInitialBulkLiquidEquilibriumSens
 	{
 		const int pointOffset = idxr.offsetC() + point * idxr.strideColNode();
 		const ColumnPosition colPos{_convDispOp.relativeCoordinate(point), 0.0, 0.0};
-		jacobianMatrix.setAll(0.0);
-		for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
-		{
-			for (unsigned int comp = 0; comp < probSize; ++comp)
-				jacobianMatrix.native(moiety, comp) = cm.conservedMoietyMatrix()(moiety, comp);
-		}
-		unsigned int eqIdx = 0;
-		for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
-		{
-			if (!reaction)
-				continue;
 
-			reaction->analyticEquilibriumJacobian(simTime.t, simTime.secIdx, colPos, probSize,
-				vecStateY + pointOffset, eqIdx, nMoieties, jacobianMatrix.row(nMoieties), tlmAlloc.manageRemainingMemory());
-		}
-		cadet_assert(eqIdx == _reaction.conservedMoieties("liquid").numEquilibriumReactions());
-
-		cm.applyToVector(rhs, vecSensY + pointOffset, probSize);
-		for (unsigned int reaction = 0; reaction < cm.numEquilibriumReactions(); ++reaction)
-			rhs[nMoieties + reaction] = -adRes[pointOffset + nMoieties + reaction].getADValue(param);
-
-		jacobianMatrix.rowScaleFactors(scaleFactors);
-		jacobianMatrix.scaleRows(scaleFactors);
-		jacobianMatrix.factorize();
-		jacobianMatrix.solve(scaleFactors, rhs);
-		std::copy_n(rhs, probSize, vecSensY + pointOffset);
+		if (!solveLiquidEquilibriumSensitivity(cm, _reaction.getDynReactionVector("liquid"), jacobianMatrix,
+			simTime.t, simTime.secIdx, colPos, vecStateY + pointOffset, adRes + pointOffset, param,
+			vecSensY + pointOffset, probSize, tlmAlloc))
+			LOG(Error) << "Consistent liquid equilibrium sensitivity initialization failed at axial point " << point;
 	}
 }
 
@@ -1513,15 +1487,10 @@ void ColumnModel1D<ConvDispOperator>::consistentInitialParticleLiquidEquilibrium
 		return;
 
 	Indexer idxr(_disc);
-	const unsigned int nMoieties = cm.numMoieties();
 	const unsigned int probSize = _disc.nComp;
 	LinearBufferAllocator tlmAlloc = threadLocalMem.get();
 	BufferedArray<double> matrixBuffer = tlmAlloc.array<double>(probSize * probSize);
-	BufferedArray<double> rhsBuffer = tlmAlloc.array<double>(probSize);
-	BufferedArray<double> scaleBuffer = tlmAlloc.array<double>(probSize);
 	BufferedArray<lapackInt_t> pivotBuffer = tlmAlloc.array<lapackInt_t>(probSize);
-	double* const rhs = static_cast<double*>(rhsBuffer);
-	double* const scaleFactors = static_cast<double*>(scaleBuffer);
 	linalg::DenseMatrixView jacobianMatrix(static_cast<double*>(matrixBuffer),
 		static_cast<lapackInt_t*>(pivotBuffer), probSize, probSize);
 
@@ -1533,32 +1502,11 @@ void ColumnModel1D<ConvDispOperator>::consistentInitialParticleLiquidEquilibrium
 			const int shellOffset = particleOffset + shell * idxr.strideParNode(type);
 			const ColumnPosition colPos{_convDispOp.relativeCoordinate(point), 0.0,
 				_particles[type]->relativeCoordinate(shell)};
-			jacobianMatrix.setAll(0.0);
-			for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
-			{
-				for (unsigned int comp = 0; comp < probSize; ++comp)
-					jacobianMatrix.native(moiety, comp) = cm.conservedMoietyMatrix()(moiety, comp);
-			}
-			unsigned int eqIdx = 0;
-			for (auto const* reaction : reactionSystem.getDynReactionVector("liquid"))
-			{
-				if (!reaction)
-					continue;
 
-				reaction->analyticEquilibriumJacobian(simTime.t, simTime.secIdx, colPos, probSize,
-					vecStateY + shellOffset, eqIdx, nMoieties, jacobianMatrix.row(nMoieties), tlmAlloc.manageRemainingMemory());
-			}
-			cadet_assert(eqIdx == reactionSystem.conservedMoieties("liquid").numEquilibriumReactions());
-
-			cm.applyToVector(rhs, vecSensY + shellOffset, probSize);
-			for (unsigned int reaction = 0; reaction < cm.numEquilibriumReactions(); ++reaction)
-				rhs[nMoieties + reaction] = -adRes[shellOffset + nMoieties + reaction].getADValue(param);
-
-			jacobianMatrix.rowScaleFactors(scaleFactors);
-			jacobianMatrix.scaleRows(scaleFactors);
-			jacobianMatrix.factorize();
-			jacobianMatrix.solve(scaleFactors, rhs);
-			std::copy_n(rhs, probSize, vecSensY + shellOffset);
+			if (!solveLiquidEquilibriumSensitivity(cm, reactionSystem.getDynReactionVector("liquid"), jacobianMatrix,
+				simTime.t, simTime.secIdx, colPos, vecStateY + shellOffset, adRes + shellOffset, param,
+				vecSensY + shellOffset, probSize, tlmAlloc))
+				LOG(Error) << "Consistent particle liquid equilibrium sensitivity initialization failed for particle type " << type << " at axial point " << point << " and shell " << shell;
 		}
 	}
 }

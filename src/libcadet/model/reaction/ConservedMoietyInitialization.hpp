@@ -20,6 +20,7 @@
 
 #include "model/reaction/ConservedMoieties.hpp"
 #include "model/ReactionModel.hpp"
+#include "AutoDiff.hpp"
 #include "nonlin/Solver.hpp"
 #include "linalg/DenseMatrix.hpp"
 #include "linalg/Norms.hpp"
@@ -140,6 +141,110 @@ inline bool solveLiquidRapidEquilibrium(const ConservedMoieties& cm, const std::
 		std::copy_n(solution, nComp, c);
 
 	return validFinalIterate;
+}
+
+/**
+ * @brief Solves the linearized equilibrium system of a liquid phase at one point
+ * @details Assembles the matrix that the time derivative and the sensitivity systems share, the
+ *          conserved moieties @f$ L @f$ in the upper rows and the equilibrium equations linearized
+ *          about @p c in the lower ones, and solves it for @p rhs.
+ *
+ *          The caller owns the loop over its points and the matrix, which it may reuse, and gives
+ *          the right hand side the meaning its own system needs.
+ * @param [in] cm Conserved moieties of the liquid phase
+ * @param [in] reactions Reaction models of the liquid phase
+ * @param [in,out] jacobianMatrix Matrix of size @p nComp x @p nComp that is assembled and factorized
+ * @param [in] t Current time point
+ * @param [in] secIdx Index of the current section
+ * @param [in] colPos Position of the point the concentrations belong to
+ * @param [in] c Liquid phase concentrations of the point the equations are linearized about
+ * @param [in,out] rhs Right hand side of size @p nComp, which is replaced by the solution
+ * @param [in] nComp Number of components
+ * @param [in] tlmAlloc Memory for the solve
+ * @return @c true if the system was solved, otherwise @c false
+ */
+inline bool solveLiquidEquilibriumSystem(const ConservedMoieties& cm, const std::vector<IDynamicReactionModel*>& reactions,
+	linalg::detail::DenseMatrixBase& jacobianMatrix, double t, unsigned int secIdx, const ColumnPosition& colPos,
+	double const* const c, double* const rhs, unsigned int nComp, LinearBufferAllocator tlmAlloc)
+{
+	const Eigen::MatrixXd& L = cm.conservedMoietyMatrix();
+	const unsigned int nMoieties = cm.numMoieties();
+
+	cadet_assert(nMoieties + cm.numEquilibriumReactions() == nComp);
+
+	jacobianMatrix.setAll(0.0);
+
+	// Upper part: conserved moieties
+	for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
+	{
+		for (unsigned int comp = 0; comp < nComp; ++comp)
+			jacobianMatrix.native(moiety, comp) = L(moiety, comp);
+	}
+
+	// Lower part: equilibrium equations
+	unsigned int eqIdx = 0;
+	for (auto const* reaction : reactions)
+	{
+		if (!reaction)
+			continue;
+
+		reaction->analyticEquilibriumJacobian(t, secIdx, colPos, nComp, c, eqIdx, nMoieties,
+			jacobianMatrix.row(nMoieties), tlmAlloc.manageRemainingMemory());
+	}
+
+	cadet_assert(eqIdx == cm.numEquilibriumReactions());
+
+	BufferedArray<double> scaleBuffer = tlmAlloc.array<double>(nComp);
+	double* const scaleFactors = static_cast<double*>(scaleBuffer);
+
+	jacobianMatrix.rowScaleFactors(scaleFactors);
+	jacobianMatrix.scaleRows(scaleFactors);
+
+	return jacobianMatrix.factorize() && jacobianMatrix.solve(scaleFactors, rhs);
+}
+
+/**
+ * @brief Projects the initial sensitivity of a liquid phase onto its equilibrium at one point
+ * @details Keeps the conserved moieties of the given sensitivity and solves the linearized
+ *          equilibrium equations for the remaining directions, whose right hand side holds
+ *          @f$ -\partial g / \partial p @f$ taken from the AD residual.
+ *
+ *          The sensitivity is left untouched if the system cannot be solved, so that a failed
+ *          factorization does not write a garbage iterate into it.
+ * @param [in] cm Conserved moieties of the liquid phase
+ * @param [in] reactions Reaction models of the liquid phase
+ * @param [in,out] jacobianMatrix Matrix of size @p nComp x @p nComp that is assembled and factorized
+ * @param [in] t Current time point
+ * @param [in] secIdx Index of the current section
+ * @param [in] colPos Position of the point the concentrations belong to
+ * @param [in] c Liquid phase concentrations of the point the equations are linearized about
+ * @param [in] adRes AD residual of the point, starting at its first component
+ * @param [in] param Index of the sensitive parameter
+ * @param [in,out] sens Liquid phase sensitivities of the point, which are updated for consistency
+ * @param [in] nComp Number of components
+ * @param [in] tlmAlloc Memory for the solve
+ * @return @c true if the system was solved, otherwise @c false
+ */
+inline bool solveLiquidEquilibriumSensitivity(const ConservedMoieties& cm, const std::vector<IDynamicReactionModel*>& reactions,
+	linalg::detail::DenseMatrixBase& jacobianMatrix, double t, unsigned int secIdx, const ColumnPosition& colPos,
+	double const* const c, active const* const adRes, unsigned int param, double* const sens, unsigned int nComp,
+	LinearBufferAllocator tlmAlloc)
+{
+	const unsigned int nMoieties = cm.numMoieties();
+	const unsigned int nEq = cm.numEquilibriumReactions();
+
+	BufferedArray<double> rhsBuffer = tlmAlloc.array<double>(nComp);
+	double* const rhs = static_cast<double*>(rhsBuffer);
+
+	cm.applyToVector(rhs, sens, nComp);
+	for (unsigned int eq = 0; eq < nEq; ++eq)
+		rhs[nMoieties + eq] = -adRes[nMoieties + eq].getADValue(param);
+
+	if (!solveLiquidEquilibriumSystem(cm, reactions, jacobianMatrix, t, secIdx, colPos, c, rhs, nComp, tlmAlloc))
+		return false;
+
+	std::copy_n(rhs, nComp, sens);
+	return true;
 }
 
 } // namespace model
