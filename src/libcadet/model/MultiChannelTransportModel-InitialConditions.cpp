@@ -11,6 +11,7 @@
 // =============================================================================
 
 #include "model/MultiChannelTransportModel.hpp"
+#include "model/reaction/ConservedMoietyInitialization.hpp"
 #include "ParamReaderHelper.hpp"
 #include "AdUtils.hpp"
 #include "SimulationTypes.hpp"
@@ -215,10 +216,10 @@ void MultiChannelTransportModel::consistentInitialState(const SimulationTime& si
 		return;
 
 	Indexer idxr(_disc);
-	const Eigen::MatrixXd& L = cm.conservedMoietyMatrix();
-	const unsigned int nMoieties = cm.numMoieties();
-	const unsigned int nEq = cm.numEquilibriumReactions();
 	const unsigned int probSize = _disc.nComp;
+
+	if (cm.numMoieties() + cm.numEquilibriumReactions() != probSize)
+		throw InvalidParameterException("MultiChannelTransportModel consistent initialization: Invalid equilibrium initialization size");
 
 	// The nonlinear solver factorizes this matrix, so it has to own its pivot array
 	linalg::DenseMatrix jacobianMatrix;
@@ -233,67 +234,8 @@ void MultiChannelTransportModel::consistentInitialState(const SimulationTime& si
 		const double z = (0.5 + static_cast<double>(axialCell)) / static_cast<double>(_disc.nCol);
 		const ColumnPosition colPos{z, static_cast<double>(channelCell), 0.0};
 
-		BufferedArray<double> solutionBuffer = tlmAlloc.array<double>(probSize);
-		double* const solution = static_cast<double*>(solutionBuffer);
-		std::copy_n(cLocal, probSize, solution);
-
-		BufferedArray<double> conservedBuffer = tlmAlloc.array<double>(probSize);
-		double* const conserved = static_cast<double*>(conservedBuffer);
-		cm.applyToVector(conserved, cLocal, probSize);
-
-		BufferedArray<double> nonlinMemBuffer = tlmAlloc.array<double>(_nonlinearSolver->workspaceSize(probSize));
-		double* const nonlinMem = static_cast<double*>(nonlinMemBuffer);
-
-		std::function<bool(double const* const, linalg::detail::DenseMatrixBase&)> jacFunc = [&](double const* const x, linalg::detail::DenseMatrixBase& mat)
-		{
-			mat.setAll(0.0);
-
-			// Upper part: conserved moieties
-			for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
-			{
-				for (unsigned int comp = 0; comp < probSize; ++comp)
-					mat.native(moiety, comp) = L(moiety, comp);
-			}
-
-			// Lower part: equilibrium equations
-			unsigned int eqIdx = 0;
-			for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
-			{
-				if (reaction)
-					reaction->analyticEquilibriumJacobian(simTime.t, simTime.secIdx, colPos, probSize, x, eqIdx, nMoieties, mat.row(nMoieties), tlmAlloc.manageRemainingMemory());
-			}
-
-			return eqIdx == nEq;
-		};
-
-		std::function<bool(double const* const, double* const)> resFunc = [&](double const* const x, double* const r)
-		{
-			// Upper part: conserved moieties
-			cm.applyToVector(r, x, probSize);
-			for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
-				r[moiety] -= conserved[moiety];
-
-			// Lower part: equilibrium equations
-			unsigned int eqIdx = 0;
-			for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
-			{
-				if (reaction)
-					reaction->residualEquilibriumFlux(simTime.t, simTime.secIdx, colPos, probSize, x, r + nMoieties, eqIdx, tlmAlloc.manageRemainingMemory());
-			}
-
-			return eqIdx == nEq;
-		};
-
-		const bool success = _nonlinearSolver->solve(resFunc, jacFunc, errorTol, solution, nonlinMem, jacobianMatrix, probSize);
-
-		// Composite solvers can report a failed intermediate method even if a
-		// subsequent method has produced a valid final iterate.
-		const bool validFinalIterate = success
-			|| (resFunc(solution, nonlinMem) && (linalg::linfNorm(nonlinMem, probSize) <= errorTol));
-
-		if (validFinalIterate)
-			std::copy_n(solution, probSize, cLocal);
-		else
+		if (!solveLiquidRapidEquilibrium(cm, _reaction.getDynReactionVector("liquid"), *_nonlinearSolver, jacobianMatrix,
+			simTime.t, simTime.secIdx, colPos, cLocal, probSize, errorTol, tlmAlloc))
 			LOG(Error) << "Consistent liquid equilibrium initialization failed at bulk cell " << colCell;
 	}
 }
@@ -316,7 +258,6 @@ void MultiChannelTransportModel::solveBulkTimeDerivativeSystem(const SimulationT
 		return;
 
 	Indexer idxr(_disc);
-	const Eigen::MatrixXd& L = cm.conservedMoietyMatrix();
 	const unsigned int nMoieties = cm.numMoieties();
 	const unsigned int nEq = cm.numEquilibriumReactions();
 
@@ -324,8 +265,6 @@ void MultiChannelTransportModel::solveBulkTimeDerivativeSystem(const SimulationT
 	jacobianMatrix.resize(_disc.nComp, _disc.nComp);
 
 	LinearBufferAllocator tlmAlloc = threadLocalMem.get();
-	BufferedArray<double> scaleBuffer = tlmAlloc.array<double>(_disc.nComp);
-	double* const scaleFactors = static_cast<double*>(scaleBuffer);
 
 	for (unsigned int colCell = 0; colCell < _disc.nCol * _disc.nChannel; ++colCell)
 	{
@@ -335,28 +274,12 @@ void MultiChannelTransportModel::solveBulkTimeDerivativeSystem(const SimulationT
 		const double z = (0.5 + static_cast<double>(axialCell)) / static_cast<double>(_disc.nCol);
 		const ColumnPosition colPos{z, static_cast<double>(channelCell), 0.0};
 
-		jacobianMatrix.setAll(0.0);
-
-		// Moiety rows: dF / dyDot = L
-		for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
-		{
-			for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
-				jacobianMatrix.native(moiety, comp) = L(moiety, comp);
-		}
-
-		// Equilibrium rows: dg / dc * cDot = -dg / dt, explicitly time-dependent equilibrium equations are not supported yet
-		unsigned int eqIdx = 0;
-		for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
-		{
-			if (reaction)
-				reaction->analyticEquilibriumJacobian(simTime.t, simTime.secIdx, colPos, _disc.nComp, vecStateY + offset, eqIdx, nMoieties, jacobianMatrix.row(nMoieties), tlmAlloc.manageRemainingMemory());
-		}
-		cadet_assert(eqIdx == nEq);
+		// Moiety rows: dF / dyDot = L, equilibrium rows: dg / dc * cDot = -dg / dt,
+		// where explicitly time-dependent equilibrium equations are not supported yet
 		std::fill_n(rhs + offset + nMoieties, nEq, 0.0);
 
-		jacobianMatrix.rowScaleFactors(scaleFactors);
-		jacobianMatrix.scaleRows(scaleFactors);
-		if (!jacobianMatrix.factorize() || !jacobianMatrix.solve(scaleFactors, rhs + offset))
+		if (!solveLiquidEquilibriumSystem(cm, _reaction.getDynReactionVector("liquid"), jacobianMatrix,
+			simTime.t, simTime.secIdx, colPos, vecStateY + offset, rhs + offset, _disc.nComp, tlmAlloc))
 			LOG(Error) << "Solving the time derivative system failed at bulk cell " << colCell;
 	}
 }
@@ -648,15 +571,7 @@ void MultiChannelTransportModel::consistentInitialSensitivity(const SimulationTi
 		// of each block and solve dg / dc * s = -dg / dp
 		if (cm.hasRapidEquilibrium())
 		{
-			const Eigen::MatrixXd& L = cm.conservedMoietyMatrix();
-			const unsigned int nMoieties = cm.numMoieties();
-			const unsigned int nEq = cm.numEquilibriumReactions();
-
 			LinearBufferAllocator tlmAlloc = threadLocalMem.get();
-			BufferedArray<double> rhsBuffer = tlmAlloc.array<double>(_disc.nComp);
-			BufferedArray<double> scaleBuffer = tlmAlloc.array<double>(_disc.nComp);
-			double* const rhs = static_cast<double*>(rhsBuffer);
-			double* const scaleFactors = static_cast<double*>(scaleBuffer);
 
 			for (unsigned int colCell = 0; colCell < _disc.nCol * _disc.nChannel; ++colCell)
 			{
@@ -666,33 +581,10 @@ void MultiChannelTransportModel::consistentInitialSensitivity(const SimulationTi
 				const double z = (0.5 + static_cast<double>(axialCell)) / static_cast<double>(_disc.nCol);
 				const ColumnPosition colPos{z, static_cast<double>(channelCell), 0.0};
 
-				// Upper part: conserved moieties, lower part: linearized equilibrium equations
-				jacobianMatrix.setAll(0.0);
-				for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
-				{
-					for (unsigned int comp = 0; comp < _disc.nComp; ++comp)
-						jacobianMatrix.native(moiety, comp) = L(moiety, comp);
-				}
-
-				unsigned int eqIdx = 0;
-				for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
-				{
-					if (reaction)
-						reaction->analyticEquilibriumJacobian(simTime.t, simTime.secIdx, colPos, _disc.nComp, simState.vecStateY + offset, eqIdx, nMoieties, jacobianMatrix.row(nMoieties), tlmAlloc.manageRemainingMemory());
-				}
-				cadet_assert(eqIdx == nEq);
-
-				// The equilibrium rows of the (transformed) residual hold dg / dp
-				cm.applyToVector(rhs, sensY + offset, _disc.nComp);
-				for (unsigned int eq = 0; eq < nEq; ++eq)
-					rhs[nMoieties + eq] = -adRes[offset + nMoieties + eq].getADValue(param);
-
-				jacobianMatrix.rowScaleFactors(scaleFactors);
-				jacobianMatrix.scaleRows(scaleFactors);
-				if (!jacobianMatrix.factorize() || !jacobianMatrix.solve(scaleFactors, rhs))
+				if (!solveLiquidEquilibriumSensitivity(cm, _reaction.getDynReactionVector("liquid"), jacobianMatrix,
+					simTime.t, simTime.secIdx, colPos, simState.vecStateY + offset, adRes + offset, param,
+					sensY + offset, _disc.nComp, tlmAlloc))
 					LOG(Error) << "Consistent liquid equilibrium sensitivity initialization failed at bulk cell " << colCell;
-
-				std::copy_n(rhs, _disc.nComp, sensY + offset);
 			}
 		}
 
