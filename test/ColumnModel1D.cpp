@@ -2263,6 +2263,122 @@ TEST_CASE("Column_1D conserves mass for an axially varying COL_POROSITY on an an
 	CHECK(relativeDefect < 1e-8);
 }
 
+TEST_CASE("Column_1D preserves a free stream on an axially varying COL_POROSITY", "[AxialColumn1D],[SmoothlyVaryingColumn1D],[DG],[DG1D],[Simulation],[CI]")
+{
+	const double pi = 3.14159265358979323846;
+	const double areaLargeEnd = 4347.826086956522;
+	const double c0 = 1.0;
+
+	const std::function<double(double)> porosity = [=](double normalizedPos) { return 0.3 + 0.1 * std::sin(pi * normalizedPos); };
+	const std::function<double(double)> area = [=](double normalizedPos) { return areaLargeEnd * (1.0 + 0.5 * std::sin(pi * normalizedPos)); };
+
+	// The particle phase is decoupled from the bulk by a vanishing film diffusion, so that the bulk
+	// balance is left with transport alone. The benchmark is non-binding and carries no reaction.
+	const auto setting = [=](const std::function<void(cadet::JsonParameterProvider&)>& modifyUnit)
+		{
+			cadet::JsonParameterProvider jpp = createLinearBenchmark(false, true, "COLUMN_MODEL_1D_LRMP", "DG");
+
+			cadet::test::column::DGParams disc(0, 3, 4);
+			disc.setDisc(jpp);
+
+			jpp.pushScope("model");
+			jpp.pushScope("unit_000");
+
+			jpp.set("INIT_C", std::vector<double>{ c0 });
+
+			jpp.pushScope("particle_type_000");
+			jpp.set("FILM_DIFFUSION", std::vector<double>{ 0.0 });
+			jpp.popScope();
+
+			// The nodal fields depend on the grid and thus have to be set after the discretization
+			modifyUnit(jpp);
+
+			jpp.popScope();
+
+			// Feed the concentration the column is loaded with, over every section
+			jpp.pushScope("unit_001");
+			for (const std::string& section : { "sec_000", "sec_001" })
+			{
+				jpp.pushScope(section);
+				jpp.set("CONST_COEFF", std::vector<double>{ c0 });
+				jpp.popScope();
+			}
+			jpp.popScope();
+			jpp.popScope();
+
+			// The interior of the column, and not only its outlet, has to stay flat
+			jpp.pushScope("return");
+			jpp.pushScope("unit_000");
+			jpp.set("WRITE_SOLUTION_BULK", true);
+			jpp.popScope();
+			jpp.popScope();
+
+			// A uniform state is a steady state, so the tolerances are tightened to the level of the
+			// round-off the assertion below works at and cannot mask a drift
+			jpp.pushScope("solver");
+			jpp.pushScope("time_integrator");
+			jpp.set("ABSTOL", 1e-14);
+			jpp.set("RELTOL", 1e-12);
+			jpp.popScope();
+			jpp.popScope();
+
+			return jpp;
+		};
+
+	const auto checkUniform = [=](cadet::JsonParameterProvider jpp)
+		{
+			cadet::Driver drv;
+			drv.configure(jpp);
+			drv.run();
+
+			cadet::InternalStorageUnitOpRecorder const* const data = drv.solution()->unitOperation(0);
+
+			REQUIRE(data->numComponents() == 1);
+			REQUIRE(data->numDataPoints() > 1);
+			REQUIRE(data->numAxialPoints() > 1);
+
+			double outletDefect = 0.0;
+			double const* const outlet = data->outlet();
+			for (unsigned int i = 0; i < data->numDataPoints() * data->numOutletPorts() * data->numComponents(); ++i)
+				outletDefect = std::max(outletDefect, std::abs(outlet[i] - c0));
+
+			double bulkDefect = 0.0;
+			double const* const bulk = data->bulk();
+			for (unsigned int i = 0; i < data->numDataPoints() * data->numAxialPoints() * data->numComponents(); ++i)
+				bulkDefect = std::max(bulkDefect, std::abs(bulk[i] - c0));
+
+			INFO("worst outlet deviation from c0: " << std::scientific << std::setprecision(3) << outletDefect);
+			INFO("worst bulk deviation from c0:   " << std::scientific << std::setprecision(3) << bulkDefect);
+
+			CHECK(outletDefect < 1e-12 * c0);
+			CHECK(bulkDefect < 1e-12 * c0);
+		};
+
+	SECTION("Varying porosity on a varying cross section area")
+	{
+		checkUniform(setting([=](cadet::JsonParameterProvider& jpp) { setAxiallyVaryingPorosity(jpp, area, porosity); }));
+	}
+
+	SECTION("Varying porosity at a constant cross section area")
+	{
+		checkUniform(setting([=](cadet::JsonParameterProvider& jpp) { setAxiallyVaryingPorosity(jpp, porosity); }));
+	}
+
+	SECTION("Varying cross section area at a constant porosity")
+	{
+		checkUniform(setting([=](cadet::JsonParameterProvider& jpp) { setSmoothlyVaryingGeometry(jpp, area); }));
+	}
+
+	SECTION("Varying porosity with reversed flow")
+	{
+		checkUniform(setting([=](cadet::JsonParameterProvider& jpp)
+			{
+				setAxiallyVaryingPorosity(jpp, area, porosity);
+				jpp.set("FLOW_DIRECTION", std::vector<double>{ -1.0 });
+			}));
+	}
+}
+
 TEST_CASE("Smoothly varying Column_1D over-integrates the flow through area on request", "[SmoothlyVaryingColumn1D],[DG],[DG1D],[Simulation],[CI]")
 {
 	// FLOW_AREA_QUADRATURE_POLYDEG raises the degree the element integrals of the weight are
