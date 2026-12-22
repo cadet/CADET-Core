@@ -1,14 +1,14 @@
-// =============================================================================
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// =================================================================================
 //  CADET
-//  
+//
 //  Copyright © 2008-present: The CADET-Core Authors
 //            Please see the AUTHORS.md file.
-//  
+//
 //  All rights reserved. This program and the accompanying materials
-//  are made available under the terms of the GNU Public License v3.0 (or, at
-//  your option, any later version) which accompanies this distribution, and
-//  is available at http://www.gnu.org/licenses/gpl.html
-// =============================================================================
+//  are made available under the terms of the GNU Affero General Public
+//  License v3.0 (or, at your option, any later version).
+// =================================================================================
 
 #include <catch.hpp>
 #include "Approx.hpp"
@@ -2297,7 +2297,7 @@ TEST_CASE("Column_1D preserves a free stream on an axially varying COL_POROSITY"
 
 			// Feed the concentration the column is loaded with, over every section
 			jpp.pushScope("unit_001");
-			for (const std::string& section : { "sec_000", "sec_001" })
+			for (const char* section : { "sec_000", "sec_001" })
 			{
 				jpp.pushScope(section);
 				jpp.set("CONST_COEFF", std::vector<double>{ c0 });
