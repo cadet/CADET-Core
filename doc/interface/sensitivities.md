@@ -74,7 +74,7 @@
 
 `SENS_REACTION`
 
-: Reaction index ($-1$ if parameter is independent of reactions)
+: Reaction index within its reaction group ($-1$ if parameter is independent of reactions). The group itself is named by `SENS_SECTION`, see {ref}`ffreaction`.
 
   ```{list-table}
 
@@ -96,7 +96,7 @@
 
 `SENS_SECTION`
 
-: Section index ($-1$ if parameter is independent of sections)
+: Section index ($-1$ if parameter is independent of sections). For a parameter of a reaction group, which is never section dependent, this field carries the index of the group instead, see {ref}`ffreaction`. A $-1$ then addresses the one group that holds the parameter and is rejected when several groups hold it.
 
   ```{list-table}
 

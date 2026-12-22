@@ -29,7 +29,9 @@
 #include <functional>
 #include <vector>
 #include <algorithm>
+#include <iomanip>
 #include <iterator>
+#include <sstream>
 
 inline void setFlowRateFilter(cadet::JsonParameterProvider& jpp, double filter)
 {
@@ -415,6 +417,150 @@ TEST_CASE("CSTR initial volume sensitivity vs analytic solution (V constant) w/o
 		[](double t) {
 			return 1.0;
 	});
+}
+
+/**
+ * @brief Adds a mass action law reaction group with a single irreversible reaction to the tank
+ * @param [in,out] jpp ParameterProvider of the full model
+ * @param [in] group Index of the reaction group within the liquid phase
+ * @param [in] stoichiometry Stoichiometric coefficients of the reaction, one per component
+ * @param [in] kFwd Forward rate constant
+ */
+inline void addLiquidMassActionLawGroup(cadet::JsonParameterProvider& jpp, unsigned int group, const std::vector<double>& stoichiometry, double kFwd)
+{
+	std::ostringstream ss;
+	ss << "liquid_reaction_" << std::setfill('0') << std::setw(3) << group;
+
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+
+	jpp.set("NREAC_LIQUID", static_cast<int>(group) + 1);
+	jpp.addScope(ss.str());
+	jpp.pushScope(ss.str());
+
+	jpp.set("TYPE", "MASS_ACTION_LAW");
+	jpp.set("MAL_KFWD", std::vector<double>{kFwd});
+	jpp.set("MAL_KBWD", std::vector<double>{0.0});
+	jpp.set("MAL_STOICHIOMETRY", stoichiometry);
+
+	jpp.popScope();
+	jpp.popScope();
+	jpp.popScope();
+}
+
+/**
+ * @brief Creates a batch tank of four components that holds one mole of A and one of C
+ * @details The tank neither takes in nor gives off anything, so a first order reaction A -> B of
+ *          rate kA leaves A(t) = exp(-kA t) behind, and likewise for C.
+ * @return Model without reactions, ready for addLiquidMassActionLawGroup()
+ */
+inline cadet::JsonParameterProvider createReactingBatchTank()
+{
+	cadet::JsonParameterProvider jpp = createCSTRBenchmark(1, 1.0, 0.1);
+
+	for (cadet::UnitOpIdx unit = 0; unit < 3; ++unit)
+		cadet::test::setNumberOfComponents(jpp, unit, 4);
+
+	cadet::test::setSectionTimes(jpp, {0.0, 1.0});
+	cadet::test::setInitialConditions(jpp, {1.0, 0.0, 1.0, 0.0}, {}, 1.0);
+
+	// Sizes the inlet coefficients to four components, all of which stay zero
+	for (unsigned int comp = 0; comp < 4; ++comp)
+		cadet::test::setInletProfile(jpp, 0, comp, 0.0, 0.0, 0.0, 0.0);
+
+	cadet::test::setFlowRates(jpp, 0, 0.0, 0.0, 0.0);
+
+	return jpp;
+}
+
+/**
+ * @brief Creates a batch tank holding two independent irreversible first order reactions
+ * @details The reactions A -> B and C -> D sit in separate mass action law groups, so both call
+ *          their rate MAL_KFWD of reaction 0 and only the group index tells them apart.
+ * @param [in] kA Rate constant of A -> B, the reaction of group 0
+ * @param [in] kC Rate constant of C -> D, the reaction of group 1
+ * @return Runnable model
+ */
+inline cadet::JsonParameterProvider createTwoReactionGroupTestCase(double kA, double kC)
+{
+	cadet::JsonParameterProvider jpp = createReactingBatchTank();
+
+	addLiquidMassActionLawGroup(jpp, 0, {-1.0, 1.0, 0.0, 0.0}, kA);
+	addLiquidMassActionLawGroup(jpp, 1, {0.0, 0.0, -1.0, 1.0}, kC);
+
+	return jpp;
+}
+
+/**
+ * @brief Checks the sensitivity of a batch tank with respect to the rate of one of its reactions
+ * @details The rate of one reaction only moves the two components of that reaction, with the
+ *          educt losing what the product gains.
+ * @param [in,out] jpp Model carrying exactly one sensitivity
+ * @param [in] educt Index of the component consumed by the reaction the rate belongs to
+ * @param [in] k Value of the rate
+ */
+inline void runReactionGroupSensSim(cadet::JsonParameterProvider& jpp, unsigned int educt, double k)
+{
+	cadet::Driver drv;
+	drv.configure(jpp);
+	drv.run();
+
+	REQUIRE(drv.simulator()->numSensParams() == 1);
+
+	cadet::InternalStorageUnitOpRecorder const* const simData = drv.solution()->unitOperation(0);
+	double const* sens = simData->sensOutlet(0);
+	double const* time = drv.solution()->time();
+
+	for (unsigned int i = 0; i < simData->numDataPoints(); ++i, sens += 4, ++time)
+	{
+		CAPTURE(*time);
+		CAPTURE(educt);
+
+		const double dEduct = -(*time) * std::exp(-k * (*time));
+
+		CHECK(sens[educt] == cadet::test::makeApprox(dEduct, 1e-6, 1e-8));
+		CHECK(sens[educt + 1] == cadet::test::makeApprox(-dEduct, 1e-6, 1e-8));
+		CHECK(sens[2 - educt] == cadet::test::makeApprox(0.0, 1e-6, 1e-8));
+		CHECK(sens[3 - educt] == cadet::test::makeApprox(0.0, 1e-6, 1e-8));
+	}
+}
+
+TEST_CASE("CSTR mass action law sensitivity addresses the reaction group by SENS_SECTION", "[CSTR],[Simulation],[AD],[Sensitivity],[ReactionModel],[MassActionLaw],[CI]")
+{
+	const double kA = 1.0;
+	const double kC = 2.0;
+
+	// Index of the reaction group whose rate is made sensitive, and the rate it holds
+	const unsigned int group = GENERATE(0u, 1u);
+	const double k = (group == 0) ? kA : kC;
+
+	cadet::JsonParameterProvider jpp = createTwoReactionGroupTestCase(kA, kC);
+	cadet::test::addSensitivity(jpp, "MAL_KFWD", cadet::makeParamId("MAL_KFWD", 0, cadet::CompIndep, 0, cadet::BoundStateIndep, 0, group), 1e-10);
+	cadet::test::returnSensitivities(jpp, 0);
+
+	runReactionGroupSensSim(jpp, 2 * group, k);
+}
+
+TEST_CASE("CSTR mass action law sensitivity takes the only reaction group without SENS_SECTION", "[CSTR],[Simulation],[AD],[Sensitivity],[ReactionModel],[MassActionLaw],[CI]")
+{
+	const double kA = 1.0;
+
+	cadet::JsonParameterProvider jpp = createReactingBatchTank();
+	addLiquidMassActionLawGroup(jpp, 0, {-1.0, 1.0, 0.0, 0.0}, kA);
+	cadet::test::addSensitivity(jpp, "MAL_KFWD", cadet::makeParamId("MAL_KFWD", 0, cadet::CompIndep, 0, cadet::BoundStateIndep, 0, cadet::SectionIndep), 1e-10);
+	cadet::test::returnSensitivities(jpp, 0);
+
+	runReactionGroupSensSim(jpp, 0, kA);
+}
+
+TEST_CASE("CSTR rejects a mass action law sensitivity that leaves the reaction group open", "[CSTR],[Simulation],[AD],[Sensitivity],[ReactionModel],[MassActionLaw],[CI]")
+{
+	cadet::JsonParameterProvider jpp = createTwoReactionGroupTestCase(1.0, 2.0);
+	cadet::test::addSensitivity(jpp, "MAL_KFWD", cadet::makeParamId("MAL_KFWD", 0, cadet::CompIndep, 0, cadet::BoundStateIndep, 0, cadet::SectionIndep), 1e-10);
+	cadet::test::returnSensitivities(jpp, 0);
+
+	cadet::Driver drv;
+	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("reaction groups"));
 }
 
 TEST_CASE("CSTR initial condition read and apply correctly", "[CSTR],[InitialConditions],[CI]")

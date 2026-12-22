@@ -292,19 +292,26 @@ struct ReactionSystem
             // Configure each reaction
             for (unsigned int reac = 0; reac < nReac; ++reac)
             {
-                // Skip null reactions or those that don't require configuration
-                if (!dynReaction[reac] || !dynReaction[ reac]->requiresConfiguration())
+                if (!dynReaction[reac])
                     continue;
 
-                // Create reaction scope key
-                char reactionKey[32];
-                snprintf(reactionKey, sizeof(reactionKey), "%s_reaction_%03d", phaseType.c_str(), reac);
-                paramProvider.pushScope(reactionKey); //scope reaction_xxx
+                // Only reactions that require configuration read an input group of their own
+                if (dynReaction[reac]->requiresConfiguration())
+                {
+                    // Create reaction scope key
+                    char reactionKey[32];
+                    snprintf(reactionKey, sizeof(reactionKey), "%s_reaction_%03d", phaseType.c_str(), reac);
+                    paramProvider.pushScope(reactionKey); //scope reaction_xxx
 
-                // Configure the reaction model
-                dynReactionConfSuccess = dynReaction[reac]->configure(paramProvider, unitOpIdx, parType) && dynReactionConfSuccess;
+                    // Configure the reaction model
+                    dynReactionConfSuccess = dynReaction[reac]->configure(paramProvider, unitOpIdx, parType) && dynReactionConfSuccess;
 
-                paramProvider.popScope();//scope reaction_xxx
+                    paramProvider.popScope();//scope reaction_xxx
+                }
+
+                // Tell the freshly registered parameters which group they belong to, so that the
+                // local reaction indices of two groups no longer address the same parameter
+                dynReaction[reac]->setReactionGroupIndex(reac);
             }
 
             if (hasEquilibriumReactions(phaseType))
@@ -315,7 +322,119 @@ struct ReactionSystem
 
             return dynReactionConfSuccess;
         }
-        
+
+        /**
+         * @brief Finds the reaction group of a phase that holds a parameter
+         * @details Every group writes its index into the section field of its parameter ids, see
+         *          IDynamicReactionModel::setReactionGroupIndex(). A request that names a group is
+         *          answered by that group alone. A request that leaves the field at @c SectionIndep,
+         *          which is what @c SENS_SECTION = @c -1 reads as, is answered by the one group that
+         *          holds the parameter. With a single group, the only case before reaction groups
+         *          were introduced, that is always the group asked for.
+         * @param [in] phaseType Phase to search
+         * @param [in] pId Parameter id, with or without a group index
+         * @param [out] resolved Parameter id of the group that was found, carrying its group index
+         * @return The group that holds the parameter, or @c nullptr if no group of the phase does
+         * @throws InvalidParameterException if the request names no group and several groups hold it
+         */
+        IDynamicReactionModel* findReactionGroup(const std::string& phaseType, const ParameterId& pId, ParameterId& resolved)
+        {
+            const auto& dynReaction = getDynReactionVector(phaseType);
+
+            IDynamicReactionModel* found = nullptr;
+            unsigned int foundGroup = 0;
+
+            for (unsigned int reac = 0; reac < dynReaction.size(); ++reac)
+            {
+                if (!dynReaction[reac])
+                    continue;
+
+                ParameterId candidate = pId;
+                if (pId.section == SectionIndep)
+                    candidate.section = static_cast<SectionIdx>(reac);
+                else if (static_cast<unsigned int>(pId.section) != reac)
+                    continue;
+
+                if (!dynReaction[reac]->hasParameter(candidate))
+                    continue;
+
+                if (found)
+                    throw InvalidParameterException("Parameter " + to_string(pId) + " is held by the reaction groups "
+                        + std::to_string(foundGroup) + " and " + std::to_string(reac) + " of the " + phaseType
+                        + " phase; name the reaction group in SENS_SECTION");
+
+                found = dynReaction[reac];
+                foundGroup = reac;
+                resolved = candidate;
+            }
+
+            return found;
+        }
+
+        /**
+         * @brief Sets the value of a parameter of a reaction group of a phase
+         * @param [in] phaseType Phase to search
+         * @param [in] pId Parameter id, see findReactionGroup()
+         * @param [in] value Value of the parameter
+         * @return @c true if the parameter was set, otherwise @c false
+         */
+        template <typename param_t>
+        bool setParameter(const std::string& phaseType, const ParameterId& pId, param_t value)
+        {
+            ParameterId resolved = pId;
+            IDynamicReactionModel* const group = findReactionGroup(phaseType, pId, resolved);
+
+            return group && group->setParameter(resolved, value);
+        }
+
+        /**
+         * @brief Sets the value of a parameter of a reaction group of a phase that is sensitive
+         * @param [in] phaseType Phase to search
+         * @param [in] pId Parameter id, see findReactionGroup()
+         * @param [in] value Value of the parameter
+         * @param [in] sensParams Set of sensitive parameters
+         * @return @c true if the parameter was set, otherwise @c false
+         */
+        bool setSensitiveParameterValue(const std::string& phaseType, const ParameterId& pId, double value, const std::unordered_set<active*>& sensParams)
+        {
+            ParameterId resolved = pId;
+            IDynamicReactionModel* const group = findReactionGroup(phaseType, pId, resolved);
+            if (!group)
+                return false;
+
+            active* const param = group->getParameter(resolved);
+            if (!param || !contains(sensParams, param))
+                return false;
+
+            param->setValue(value);
+            return true;
+        }
+
+        /**
+         * @brief Makes a parameter of a reaction group of a phase sensitive
+         * @param [in] phaseType Phase to search
+         * @param [in] pId Parameter id, see findReactionGroup()
+         * @param [in] adDirection AD direction assigned to the parameter
+         * @param [in] adValue Value of the AD seed
+         * @param [in,out] sensParams Set of sensitive parameters
+         * @return @c true if the parameter was made sensitive, otherwise @c false
+         */
+        bool setSensitiveParameter(const std::string& phaseType, const ParameterId& pId, unsigned int adDirection, double adValue, std::unordered_set<active*>& sensParams)
+        {
+            ParameterId resolved = pId;
+            IDynamicReactionModel* const group = findReactionGroup(phaseType, pId, resolved);
+            if (!group)
+                return false;
+
+            active* const param = group->getParameter(resolved);
+            if (!param)
+                return false;
+
+            sensParams.insert(param);
+            param->setADValue(adDirection, adValue);
+            return true;
+        }
+
         /**
          * @brief Builds the conserved-moiety reformulation for the quasi-stationary reactions of a phase
          * @details Computes the left nullspace of the stoichiometry of the phase's equilibrium reactions,

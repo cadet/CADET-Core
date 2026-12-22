@@ -1555,7 +1555,7 @@ bool StirredTankModel::setParameter(const ParameterId& pId, double value)
 			}
 		}
 
-		if (model::setParameter(pId, value, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setParameter("liquid", pId, value))
 			return true;
 	}
 
@@ -1582,7 +1582,7 @@ bool StirredTankModel::setParameter(const ParameterId& pId, int value)
 
 	if (pId.unitOperation == _unitOpIdx)
 	{
-		if (model::setParameter(pId, value, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setParameter("liquid", pId, value))
 			return true;
 	}
 
@@ -1609,7 +1609,7 @@ bool StirredTankModel::setParameter(const ParameterId& pId, bool value)
 
 	if (pId.unitOperation == _unitOpIdx)
 	{
-		if (model::setParameter(pId, value, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setParameter("liquid", pId, value))
 			return true;
 	}
 
@@ -1639,7 +1639,7 @@ void StirredTankModel::setSensitiveParameterValue(const ParameterId& pId, double
 			}
 		}
 
-		if (model::setSensitiveParameterValue(pId, value, _sensParams, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setSensitiveParameterValue("liquid", pId, value, _sensParams))
 			return;
 	}
 
@@ -1678,7 +1678,7 @@ bool StirredTankModel::setSensitiveParameter(const ParameterId& pId, unsigned in
 			}
 		}
 
-		if (model::setSensitiveParameter(pId, adDirection, adValue, _sensParams, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setSensitiveParameter("liquid", pId, adDirection, adValue, _sensParams))
 		{
 			LOG(Debug) << "Found parameter " << pId << " in DynamicBulkReactionModel: Dir " << adDirection << " is set to " << adValue;
 			return true;

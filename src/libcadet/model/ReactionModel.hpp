@@ -111,6 +111,22 @@ public:
 	virtual bool configure(IParameterProvider& paramProvider, UnitOpIdx unitOpIdx, ParticleTypeIdx parTypeIdx) = 0;
 
 	/**
+	 * @brief Writes the index of the reaction group this model is onto its parameter ids
+	 * @details A phase of a unit operation or particle holds several reaction groups
+	 *          (@c liquid_reaction_YYY), each of which numbers its reactions from zero. Their
+	 *          parameter ids would therefore collide, so the group index is written into the
+	 *          section field, which no reaction parameter uses. A sensitivity request names the
+	 *          group in @c SENS_SECTION, or leaves it at @c -1 to address the only group that
+	 *          holds the parameter.
+	 *
+	 *          Called by ReactionSystem::configure() right after configure(), which is what fills
+	 *          the parameter map in the first place.
+	 *
+	 * @param [in] groupIdx Index of the reaction group within its phase
+	 */
+	virtual void setReactionGroupIndex(unsigned int groupIdx) = 0;
+
+	/**
 	 * @brief Sets external functions for this dynamic reaction model
 	 * @details The external functions are not owned by this IDynamicReactionModel.
 	 * 
