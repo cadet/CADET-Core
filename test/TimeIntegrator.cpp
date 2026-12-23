@@ -11,7 +11,7 @@
 // =============================================================================
 
 #include <idas/idas.h>
-#include <idas/idas_impl.h>
+#include <idas/idas_ls.h>
 #include "TimeIntegrator.hpp"
 
 #include <vector>
@@ -52,7 +52,7 @@ namespace
 	 * @brief IDAS error handler function
 	 * @details Handles errors reported by the IDAS solver. See section 4.6.2 of the IDAS manual for details.
 	 */
-	void idasErrorHandler(int error_code, const char* module, const char* function, char* msg, void* eh_data)
+	void idasErrorHandler(int line, const char* function, const char* module, const char* msg, int error_code, void* eh_data, SUNContext sunCtx)
 	{
 		std::ostringstream oss;
 		oss << "In function '" << function << "' of module '" << module << "', error code '" << getIDAReturnFlagName(error_code) << "':\n" << msg;
@@ -83,20 +83,6 @@ namespace
 		return sim->model()->residualWithJacobian(t, secIdx, NVEC_DATA(y), NVEC_DATA(yDot), NVEC_DATA(res));
 	}
 
-	/**
-	* @brief IDAS wrapper function to call the model's linearSolve() method
-	*/
-	int linearSolveWrapper(IDAMem IDA_mem, N_Vector rhs, N_Vector weight, N_Vector y, N_Vector yDot, N_Vector res)
-	{
-		cadet::test::TimeIntegrator* const sim = static_cast<cadet::test::TimeIntegrator*>(IDA_mem->ida_lmem);
-		const double t = IDA_mem->ida_tn;
-		const double alpha = IDA_mem->ida_cj;
-		const double tol = IDA_mem->ida_epsNewt;
-
-		LOG(Trace) << "==> Solve at t = " << t << " alpha = " << alpha << " tol = " << tol;
-
-		return sim->model()->linearSolve(t, alpha, tol, NVEC_DATA(rhs), NVEC_DATA(weight), NVEC_DATA(y), NVEC_DATA(yDot));
-	}
 }
 
 namespace cadet
@@ -105,7 +91,8 @@ namespace cadet
 namespace test
 {
 
-	TimeIntegrator::TimeIntegrator() : _model(nullptr), _idaMemBlock(nullptr), _vecStateY(nullptr),
+	TimeIntegrator::TimeIntegrator() : _model(nullptr), _idaMemBlock(nullptr), _sunCtx(nullptr),
+		_linearSolver(nullptr), _linearSolverWeight(nullptr), _vecStateY(nullptr),
 		_vecStateYdot(nullptr), _absTol(1, 1.0e-8), _relTol(1.0e-6), _initStepSize(1, 1.0e-6), 
         _maxSteps(10000), _maxStepSize(0.0), _maxNewtonIter(3), _maxErrorTestFail(7), _maxConvTestFail(10),
 		_curSec(0)
@@ -119,28 +106,98 @@ namespace test
 		if (_vecStateY)
 			NVec_Destroy(_vecStateY);
 
+		// Not owned: points to the weight vector IDAS passes in linearSolverSetScalingVectors()
+		_linearSolverWeight = nullptr;
+
+		if (_linearSolver)
+			SUNLinSolFreeEmpty(_linearSolver);
+
 		if (_idaMemBlock)
 			IDAFree(&_idaMemBlock);
+
+		if (_sunCtx)
+			SUNContext_Free(&_sunCtx);
+	}
+
+	SUNLinearSolver_Type TimeIntegrator::linearSolverGetType(SUNLinearSolver)
+	{
+		return SUNLINEARSOLVER_MATRIX_EMBEDDED;
+	}
+
+	int TimeIntegrator::linearSolverSetScalingVectors(SUNLinearSolver ls, N_Vector weight, N_Vector)
+	{
+		static_cast<TimeIntegrator*>(ls->content)->_linearSolverWeight = weight;
+		return SUN_SUCCESS;
+	}
+
+	int TimeIntegrator::linearSolverSolve(SUNLinearSolver ls, SUNMatrix, N_Vector x, N_Vector rhs, double tol)
+	{
+		TimeIntegrator* const sim = static_cast<TimeIntegrator*>(ls->content);
+
+		double t;
+		double alpha;
+		N_Vector y;
+		N_Vector yDot;
+		N_Vector unusedPred;
+		N_Vector unusedWeight;
+		N_Vector unusedRes;
+		void* unusedUserData;
+
+		IDAGetNonlinearSystemData(sim->_idaMemBlock, &t, &unusedPred, &unusedWeight, &y, &yDot, &unusedRes, &alpha, &unusedUserData);
+
+		LOG(Trace) << "==> Solve at t = " << t << " alpha = " << alpha << " tol = " << tol;
+
+		// The model returns the solution in rhs, IDAS expects it in x
+		const int ret = sim->_model->linearSolve(t, alpha, tol, NVEC_DATA(rhs), NVEC_DATA(sim->_linearSolverWeight), NVEC_DATA(y), NVEC_DATA(yDot));
+		N_VScale(1.0, rhs, x);
+
+		// IDAS silently treats a code outside its own list as a successful solve, which would leave
+		// the Newton iteration with a stale solution vector. The 0 / +1 / -1 convention of
+		// IDiffEqModel::linearSolve() is not in that list and has to be translated.
+		if (ret == 0)
+			return SUN_SUCCESS;
+		if (ret > 0)
+			return SUNLS_LUFACT_FAIL; // recoverable: IDAS retries with a smaller step
+
+		return SUN_ERR_EXT_FAIL;
+	}
+
+	void TimeIntegrator::configureLinearSolver()
+	{
+		_linearSolver = SUNLinSolNewEmpty(_sunCtx);
+		_linearSolver->content = this;
+		_linearSolver->ops->gettype = &linearSolverGetType;
+		_linearSolver->ops->solve = &linearSolverSolve;
+		_linearSolver->ops->setscalingvectors = &linearSolverSetScalingVectors;
+
+		IDASetLinearSolver(_idaMemBlock, _linearSolver, nullptr);
+
+		// Both factors are meant to adapt the Newton convergence factor to an iterative solver.
+		// The model solves the system directly, so they are left at one.
+		IDASetEpsLin(_idaMemBlock, 1.0);
+		IDASetLSNormFactor(_idaMemBlock, 1.0);
 	}
 
 	void TimeIntegrator::initializeModel(IDiffEqModel& model)
 	{
 		_model = &model;
 
+		SUNContext_Create(SUN_COMM_NULL, &_sunCtx);
+
 		// Allocate and initialize state vectors
 		const unsigned int nDOFs = _model->numDofs();
-		_vecStateY = NVec_New(nDOFs);
-		_vecStateYdot = NVec_New(nDOFs);
+		_vecStateY = NVec_New(nDOFs, _sunCtx);
+		_vecStateYdot = NVec_New(nDOFs, _sunCtx);
 
 		// Initialize with all zeros, correct initial conditions will be set later
 		NVec_Const(0.0, _vecStateY);
 		NVec_Const(0.0, _vecStateYdot);
 
 		// Create IDAS internal memory
-		_idaMemBlock = IDACreate();
+		_idaMemBlock = IDACreate(_sunCtx);
 
-		// IDAS Step 4.1: Specify error handler function
-		IDASetErrHandlerFn(_idaMemBlock, &idasErrorHandler, this);
+		// Specify error handler function
+		SUNContext_PushErrHandler(_sunCtx, &idasErrorHandler, this);
 
 		// IDAS Step 5: Initialize the solver
 		_model->applyInitialCondition(NVEC_DATA(_vecStateY), NVEC_DATA(_vecStateYdot));
@@ -154,7 +211,11 @@ namespace test
 		// IDAS Step 6: Specify integration tolerances (S: scalar; V: array)
 		updateMainErrorTolerances();
 
+		// Attach user data structure
+		IDASetUserData(_idaMemBlock, this);
+
 		// IDAS Step 7.1: Set optional inputs
+		configureLinearSolver();
 
 		// Set time integrator parameters
 		IDASetMaxNumSteps(_idaMemBlock, _maxSteps);
@@ -162,24 +223,6 @@ namespace test
 		IDASetMaxNonlinIters(_idaMemBlock, _maxNewtonIter);
 		IDASetMaxErrTestFails(_idaMemBlock, _maxErrorTestFail);
 		IDASetMaxConvFails(_idaMemBlock, _maxConvTestFail);
-
-		// Specify the linear solver.
-		IDAMem IDA_mem = static_cast<IDAMem>(_idaMemBlock);
-
-		IDA_mem->ida_lsolve         = &linearSolveWrapper;
-		IDA_mem->ida_lmem           = this;
-		IDA_mem->ida_linit          = nullptr;
-		IDA_mem->ida_lsetup         = nullptr;
-		IDA_mem->ida_lperf          = nullptr;
-		IDA_mem->ida_lfree          = nullptr;
-//		IDA_mem->ida_efun           = &weightWrapper;
-//		IDA_mem->ida_user_efun      = 1;
-#if CADET_SUNDIALS_IFACE <= 2
-		IDA_mem->ida_setupNonNull   = false;
-#endif
-
-		// Attach user data structure
-		IDASetUserData(_idaMemBlock, this);
 	}
 
 	void TimeIntegrator::configureTimeIntegrator(double relTol, double absTol, double initStepSize, unsigned int maxSteps, double maxStepSize)
@@ -221,7 +264,7 @@ namespace test
 				return;
 
             const unsigned int nDofs = _model->numDofs();
-			N_Vector absTolTemp = NVec_New(nDofs);
+			N_Vector absTolTemp = NVec_New(nDofs, _sunCtx);
 
 			// Check whether user has given us full absolute error for all (pure) DOFs
 			if (_absTol.size() >= nDofs)
@@ -436,12 +479,15 @@ namespace test
 					// Eventually call some routine
 					break;
 				case IDA_TSTOP_RETURN:
-					// Section end time was reached (in previous step)
-					if (!writeAtUserTimes && (endTime == _sectionTimes.back()))
+					// The stop time of the current section was reached. IDAS reports this instead of
+					// IDA_SUCCESS when the requested output time coincides with the stop time, so the
+					// solution still has to be written whenever tOut has been reached.
+					if (!(tOut > curT))
 					{
-						// Write a solution for the ultimate endTime in the last section,
-						// when we write at integration times.
-    					_model->saveSolution(curT, NVEC_DATA(_vecStateY), NVEC_DATA(_vecStateYdot));
+						_model->saveSolution(curT, NVEC_DATA(_vecStateY), NVEC_DATA(_vecStateYdot));
+
+						if (writeAtUserTimes)
+							++it;
 					}
 
 					break;
