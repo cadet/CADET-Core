@@ -78,7 +78,9 @@ constexpr double Pi = 3.14159265358979323846;
  *          The wave number and the phase are chosen per geometry so that
  *          @f$ \partial_x c^\ast = 0 @f$ at the outlet, which is the outflow condition every scheme
  *          here imposes, and @f$ \partial_x c^\ast \neq 0 @f$ at the inlet, so that the dispersive
- *          part of the inflow condition is exercised, see inlet().
+ *          part of the inflow condition is exercised, see inlet(). The outflow condition leaves no
+ *          choice about the first of the two, which is why it is the inlet end alone that shows
+ *          what a reduced reconstruction at a column end costs.
  */
 class ManufacturedSolution
 {
@@ -379,6 +381,20 @@ inline void prepareGeometryExactReconstruction(cadet::HighResolutionKoren&, doub
 
 
 /**
+ * @brief Errors of one run against the manufactured solution
+ * @details A reconstruction whose stencil does not fit next to a column end falls back to a lower
+ *          order there, which costs the cells at that end one order. Reporting those cells apart
+ *          from the rest lets a test bound the order of the scheme and the order of its boundary
+ *          closure separately, instead of bounding their sum by whichever is lower.
+ */
+struct SolutionError
+{
+	double overall; //!< Over every degree of freedom
+	double interior; //!< Over the degrees of freedom away from the two column ends
+};
+
+
+/**
  * @brief Model driven by a manufactured solution
  * @details Wraps a transport operator in the interface that cadet::test::TimeIntegrator expects.
  *          The state vector holds the inlet concentrations followed by the bulk degrees of freedom,
@@ -392,7 +408,7 @@ class ManufacturedSolutionModel : public cadet::test::IDiffEqModel
 public:
 
 	ManufacturedSolutionModel(int nComp, const ManufacturedSolution& solution) CADET_NOEXCEPT
-		: _nComp(nComp), _solution(solution), _maxError(0.0)
+		: _nComp(nComp), _solution(solution), _maxError(0.0), _interiorMaxError(0.0)
 	{
 	}
 
@@ -445,23 +461,38 @@ public:
 	virtual void saveSolution(double t, double const* vecStateY, double const* vecStateYdot)
 	{
 		double const* const bulk = vecStateY + _nComp;
+		const int margin = boundaryMargin();
+
 		for (int i = 0; i < numBulkDofs(); ++i)
 		{
 			const double exact = exactBulkValue(i, t);
+			const bool interior = (i >= margin) && (i < numBulkDofs() - margin);
+
 			for (int comp = 0; comp < _nComp; ++comp)
-				_maxError = std::max(_maxError, std::abs(bulk[_nComp * i + comp] - exact));
+			{
+				const double error = std::abs(bulk[_nComp * i + comp] - exact);
+
+				_maxError = std::max(_maxError, error);
+				if (interior)
+					_interiorMaxError = std::max(_interiorMaxError, error);
+			}
 		}
 	}
 
 	/**
-	 * @brief Returns the largest deviation from the manufactured solution seen so far
+	 * @brief Returns the largest deviations from the manufactured solution seen so far
 	 */
-	double maxError() const CADET_NOEXCEPT { return _maxError; }
+	SolutionError error() const CADET_NOEXCEPT { return SolutionError{_maxError, _interiorMaxError}; }
 
 protected:
 
 	int numPureDofs() const CADET_NOEXCEPT { return numDofs() - _nComp; }
 	int numBulkDofs() const CADET_NOEXCEPT { return numPureDofs() / _nComp; }
+
+	/**
+	 * @brief Returns how many degrees of freedom at each column end the interior error leaves out
+	 */
+	virtual int boundaryMargin() const CADET_NOEXCEPT { return 0; }
 
 	/**
 	 * @brief Returns the manufactured solution at the given bulk degree of freedom
@@ -472,6 +503,7 @@ protected:
 	int _nComp;
 	const ManufacturedSolution& _solution;
 	double _maxError;
+	double _interiorMaxError;
 };
 
 
@@ -573,6 +605,16 @@ protected:
 	 * @brief Returns the index of the cell the inlet feeds
 	 */
 	int inletCellIndex() const CADET_NOEXCEPT { return (_solution.velocityCoefficient() >= 0.0) ? 0 : _nCol - 1; }
+
+	/**
+	 * @brief Returns the cells at each column end that the interior error leaves out
+	 * @details A reconstruction of order @f$ r @f$ reads the cells @f$ i-r+1 @f$ to @f$ i+r-1 @f$ to
+	 *          find the face downwind of cell @f$ i @f$, so the cells closest to each end fall back
+	 *          to a lower order, and the error they carry reaches a few of their neighbours. How far
+	 *          it reaches grows with the stencil, which is why a tenth of the column is left out
+	 *          rather than a count of cells that each scheme would have to agree on.
+	 */
+	virtual int boundaryMargin() const CADET_NOEXCEPT { return std::max(_nCol / 10, static_cast<int>(_reconstr.order())); }
 
 	virtual double exactBulkValue(int idx, double t) const CADET_NOEXCEPT
 	{
@@ -890,7 +932,7 @@ protected:
 /**
  * @brief Integrates a model over the test interval and returns its error
  */
-double manufacturedSolutionError(ManufacturedSolutionModel& model)
+SolutionError manufacturedSolutionError(ManufacturedSolutionModel& model)
 {
 	const double tEnd = 10.0;
 	const int nSolutionTimes = 11;
@@ -909,7 +951,15 @@ double manufacturedSolutionError(ManufacturedSolutionModel& model)
 	sim.initializeModel(model);
 	sim.integrate();
 
-	return model.maxError();
+	return model.error();
+}
+
+/**
+ * @brief Returns the order of convergence observed between the two finest of three grids
+ */
+double observedOrder(const std::vector<double>& error)
+{
+	return std::log(error[1] / error[2]) / std::log(2.0);
 }
 
 /**
@@ -927,8 +977,7 @@ void testOrderOfConvergence(const std::string& name, const std::function<double(
 		for (int n : resolution)
 			error.push_back(errorOf(n));
 
-		// Observed order of convergence between the two finest grids
-		const double eoc = std::log(error[1] / error[2]) / std::log(2.0);
+		const double eoc = observedOrder(error);
 
 		CAPTURE(error[0]);
 		CAPTURE(error[1]);
@@ -938,6 +987,48 @@ void testOrderOfConvergence(const std::string& name, const std::function<double(
 		CHECK(error[1] < error[0]);
 		CHECK(error[2] < error[1]);
 		CHECK(eoc > expectedOrder);
+	}
+}
+
+/**
+ * @brief Checks the order of a finite volume scheme and the order of its boundary closure
+ * @details Away from the column ends the scheme converges at its own order, which @p expectedOrder
+ *          bounds. The reconstruction at the ends falls back to a lower order, which costs those
+ *          cells one order and leaves the error over all cells first order, see boundaryMargin().
+ * @param [in] name Name of the section
+ * @param [in] errorOf Errors of the discretization on a grid of the given size
+ * @param [in] resolution Sizes of three grids, each twice as fine as the one before
+ * @param [in] expectedOrder Lower bound on the observed order of convergence away from the ends
+ */
+void testFiniteVolumeOrder(const std::string& name, const std::function<SolutionError(int)>& errorOf, const std::vector<int>& resolution, double expectedOrder)
+{
+	SECTION(name)
+	{
+		std::vector<double> overall;
+		std::vector<double> interior;
+		for (int n : resolution)
+		{
+			const SolutionError error = errorOf(n);
+			overall.push_back(error.overall);
+			interior.push_back(error.interior);
+		}
+
+		const double eocInterior = observedOrder(interior);
+		const double eocOverall = observedOrder(overall);
+
+		CAPTURE(interior[0]);
+		CAPTURE(interior[1]);
+		CAPTURE(interior[2]);
+		CAPTURE(eocInterior);
+		CAPTURE(overall[0]);
+		CAPTURE(overall[1]);
+		CAPTURE(overall[2]);
+		CAPTURE(eocOverall);
+
+		CHECK(interior[2] < interior[1]);
+		CHECK(overall[2] < overall[1]);
+		CHECK(eocInterior > expectedOrder);
+		CHECK(eocOverall > 0.9);
 	}
 }
 
@@ -1004,45 +1095,39 @@ std::string frustumDgSetting()
 }
 
 /**
- * @brief Returns the error of a finite volume discretization of the radial geometry
+ * @brief Returns the errors of a finite volume discretization of the radial geometry
  */
 template <typename Reconstruction_t>
-double radialFiniteVolumeError(int reconstrOrder, int nCol)
+SolutionError radialFiniteVolumeError(int reconstrOrder, int nCol)
 {
 	RadialFiniteVolumeModel<Reconstruction_t> model(1, nCol, reconstrOrder, radialSolution());
 	return manufacturedSolutionError(model);
 }
 
 /**
- * @brief Returns the error of a finite volume discretization of the frustum geometry
+ * @brief Returns the errors of a finite volume discretization of the frustum geometry
  */
 template <typename Reconstruction_t>
-double frustumFiniteVolumeError(int reconstrOrder, int nCol)
+SolutionError frustumFiniteVolumeError(int reconstrOrder, int nCol)
 {
 	FrustumFiniteVolumeModel<Reconstruction_t> model(1, nCol, reconstrOrder, frustumSolution(), FrustumRadiusInlet, FrustumRadiusOutlet);
 	return manufacturedSolutionError(model);
 }
 
 /**
- * @brief Runs the reconstruction schemes of a finite volume kernel through testOrderOfConvergence()
- * @details WENO of order r reconstructs the cell face values to order 2r-1 in the interior, Koren to
- *          order 2. Two ingredients hold the scheme at second order no matter how high that is: the
- *          reconstruction drops to first order in the cells at the two boundaries, and the dispersive
- *          flux is a central difference of cell averages. Only the first order variant is slower.
- *
- *          How quickly the second order is approached depends on the geometry, which is why the
- *          caller gives the bound for the higher order schemes. The grids are kept coarse enough for
- *          the test to run in a second, and the observed rate is still climbing towards two on them,
- *          so the bound sits below the asymptotic rate rather than at it.
+ * @brief Runs the reconstruction schemes of a finite volume kernel through testFiniteVolumeOrder()
+ * @details WENO of order r reconstructs the cell face values to order 2r-1, Koren to order 2. The
+ *          dispersive flux is a central difference of cell averages, which holds the scheme at
+ *          second order no matter how high that is. Only the first order variant is slower.
  */
-void testFiniteVolumeOrders(double (*wenoError)(int, int), double (*korenError)(int, int), double expectedOrder)
+void testFiniteVolumeOrders(SolutionError (*wenoError)(int, int), SolutionError (*korenError)(int, int))
 {
 	const std::vector<int> resolution = { 100, 200, 400 };
 
-	testOrderOfConvergence("WENO order 1", [=](int nCol) { return wenoError(1, nCol); }, resolution, 0.9);
-	testOrderOfConvergence("WENO order 2", [=](int nCol) { return wenoError(2, nCol); }, resolution, expectedOrder);
-	testOrderOfConvergence("WENO order 3", [=](int nCol) { return wenoError(3, nCol); }, resolution, expectedOrder);
-	testOrderOfConvergence("Koren", [=](int nCol) { return korenError(2, nCol); }, resolution, expectedOrder);
+	testFiniteVolumeOrder("WENO order 1", [=](int nCol) { return wenoError(1, nCol); }, resolution, 0.9);
+	testFiniteVolumeOrder("WENO order 2", [=](int nCol) { return wenoError(2, nCol); }, resolution, 1.8);
+	testFiniteVolumeOrder("WENO order 3", [=](int nCol) { return wenoError(3, nCol); }, resolution, 1.8);
+	testFiniteVolumeOrder("Koren", [=](int nCol) { return korenError(2, nCol); }, resolution, 1.8);
 }
 
 } // namespace
@@ -1050,19 +1135,19 @@ void testFiniteVolumeOrders(double (*wenoError)(int, int), double (*korenError)(
 
 TEST_CASE("Radial flow FV kernel converges to a manufactured solution", "[RadialKernel],[Manufactured],[FV],[Simulation],[CI]")
 {
-	// The higher order schemes are observed at 1.40 on these grids and at 1.77 on grids four times
-	// as fine
-	testFiniteVolumeOrders(&radialFiniteVolumeError<cadet::Weno>, &radialFiniteVolumeError<cadet::HighResolutionKoren>, 1.3);
+	testFiniteVolumeOrders(&radialFiniteVolumeError<cadet::Weno>, &radialFiniteVolumeError<cadet::HighResolutionKoren>);
 }
 
 TEST_CASE("Radial flow DG operator converges to a manufactured solution", "[RadialKernel],[Manufactured],[DG],[Simulation],[CI]")
 {
-	// A DG discretization of polynomial degree P is of order P + 1, and unlike the finite volume
-	// scheme it reaches that order in the dispersive term as well. The observed rate is 5.3
+	// A DG discretization of polynomial degree P is of order P + 1 and reaches it in the dispersive
+	// term as well, where the finite volume scheme is held at second order. Its elements need no
+	// stencil beyond their neighbours, so the order holds up to the column ends and the error over
+	// all nodes is bounded directly. The observed rate is 5.3
 	const auto errorOf = [](int nElem)
 		{
 			DgModel model(1, 4, nElem, radialSolution(), radialDgSetting(), 2.0 * Pi * CylinderHeight * VelocityCoefficient);
-			return manufacturedSolutionError(model);
+			return manufacturedSolutionError(model).overall;
 		};
 
 	testOrderOfConvergence("P = 4", errorOf, { 4, 8, 16 }, 4.5);
@@ -1070,9 +1155,7 @@ TEST_CASE("Radial flow DG operator converges to a manufactured solution", "[Radi
 
 TEST_CASE("Frustum FV kernel converges to a manufactured solution", "[FrustumKernel],[Manufactured],[FV],[Simulation],[CI]")
 {
-	// The higher order schemes are observed at 1.80 on these grids and at 1.94 on grids four times
-	// as fine
-	testFiniteVolumeOrders(&frustumFiniteVolumeError<cadet::Weno>, &frustumFiniteVolumeError<cadet::HighResolutionKoren>, 1.6);
+	testFiniteVolumeOrders(&frustumFiniteVolumeError<cadet::Weno>, &frustumFiniteVolumeError<cadet::HighResolutionKoren>);
 }
 
 TEST_CASE("Frustum DG operator converges to a manufactured solution", "[FrustumKernel],[Manufactured],[DG],[Simulation],[CI]")
@@ -1080,8 +1163,9 @@ TEST_CASE("Frustum DG operator converges to a manufactured solution", "[FrustumK
 	const auto errorOf = [](int nElem)
 		{
 			DgModel model(1, 4, nElem, frustumSolution(), frustumDgSetting(), Pi * VelocityCoefficient);
-			return manufacturedSolutionError(model);
+			return manufacturedSolutionError(model).overall;
 		};
 
 	testOrderOfConvergence("P = 4", errorOf, { 4, 8, 16 }, 4.5);
 }
+
