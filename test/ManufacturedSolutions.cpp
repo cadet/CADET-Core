@@ -40,6 +40,7 @@
 #include "linalg/EigenSolverWrapper.hpp"
 #include "model/ParameterDependence.hpp"
 #include "model/parts/ConvectionDispersionOperatorDG.hpp"
+#include "model/parts/FrustumConvectionDispersionKernelFV.hpp"
 #include "model/parts/RadialConvectionDispersionKernelFV.hpp"
 
 #include <algorithm>
@@ -287,6 +288,65 @@ protected:
 };
 
 
+/**
+ * @brief Manufactured solution for a conical frustum in axial flow
+ * @details The transport coordinate runs along the flow path and the flow through area is
+ *          @f$ \pi R(x)^2 @f$ with a radius that is linear in @f$ x @f$, so the reduced area is
+ *          @f$ R(x)^2 @f$ and the velocity coefficient is @f$ Q / \pi @f$.
+ */
+class FrustumManufacturedSolution : public ManufacturedSolution
+{
+public:
+
+	/**
+	 * @param [in] length Length of the frustum
+	 * @param [in] radiusInlet Radius at the inlet, which is the large end
+	 * @param [in] radiusOutlet Radius at the outlet, which is the small end
+	 */
+	FrustumManufacturedSolution(double length, double radiusInlet, double radiusOutlet, double velocityCoefficient, double dispersion) CADET_NOEXCEPT
+		: ManufacturedSolution(0.0, length, velocityCoefficient, dispersion,
+			// The inlet sits at x = 0, where the gradient of an unshifted cosine would vanish, so
+			// the profile is shifted by an eighth of a wave. The wave number then follows from the
+			// requirement that the gradient vanishes at the outlet
+			(3.0 * Pi - 0.25 * Pi) / length, 0.25 * Pi),
+		  _radiusInlet(radiusInlet), _slope((radiusOutlet - radiusInlet) / length)
+	{
+	}
+
+protected:
+
+	double radius(double x) const CADET_NOEXCEPT { return _radiusInlet + _slope * x; }
+
+	double area(double x) const CADET_NOEXCEPT override { return radius(x) * radius(x); }
+	double areaDerivative(double x) const CADET_NOEXCEPT override { return 2.0 * _slope * radius(x); }
+
+	double areaMoment(double left, double right) const CADET_NOEXCEPT override
+	{
+		// \int R(x)^2 dx over a cell is the volume of the frustum it spans, divided by pi
+		const double rLeft = radius(left);
+		const double rRight = radius(right);
+
+		return (right - left) * (rLeft * rLeft + rLeft * rRight + rRight * rRight) / 3.0;
+	}
+
+	double cosineAreaMoment(double left, double right) const CADET_NOEXCEPT override
+	{
+		// \int R(x)^2 cos(k x + p) dx = sin(k x + p) (R^2 - 2 R'^2 / k^2) / k + 2 R' R cos(k x + p) / k^2
+		const double k = waveNumber();
+		const auto antiderivative = [&](double x)
+		{
+			return std::sin(angle(x)) * (area(x) - 2.0 * _slope * _slope / (k * k)) / k
+				+ 2.0 * _slope * radius(x) * std::cos(angle(x)) / (k * k);
+		};
+
+		return antiderivative(right) - antiderivative(left);
+	}
+
+	double _radiusInlet; //!< Radius at the inlet
+	double _slope; //!< Slope @f$ R'(x) @f$ of the radius
+};
+
+
 inline void configureReconstruction(cadet::Weno& weno, int order)
 {
 	weno.order(order);
@@ -298,6 +358,23 @@ inline void configureReconstruction(cadet::HighResolutionKoren& koren, int order
 {
 	koren.order(order);
 	koren.epsilon(1e-10);
+}
+
+/**
+ * @brief Precomputes the coefficients the frustum kernel reconstructs its face values with
+ * @details The degrees of freedom of the kernel are averages weighted with the cross section area
+ *          @f$ \pi R(x)^2 @f$, and WENO reconstructs the face values from exactly those averages.
+ * @param [in] radiusInlet Radius at the inlet, the constant coefficient of @f$ R @f$
+ * @param [in] slope Slope of the radius, the linear coefficient of @f$ R @f$
+ * @param [in] faces Coordinates of the cell faces
+ */
+inline void prepareGeometryExactReconstruction(cadet::Weno& weno, double radiusInlet, double slope, const std::vector<double>& faces)
+{
+	weno.prepareGeometryExactCoefficients(radiusInlet, slope, 2, faces);
+}
+
+inline void prepareGeometryExactReconstruction(cadet::HighResolutionKoren&, double, double, const std::vector<double>&)
+{
 }
 
 
@@ -400,9 +477,9 @@ protected:
 
 /**
  * @brief Finite volume model driven by a manufactured solution
- * @details Holds what the kernel of any geometry needs: the band Jacobian that it fills, its
- *          factorization, the equidistant grid and the cell averages the cells carry. A derived
- *          class contributes the kernel call and the geometry it needs.
+ * @details Shares everything the radial and the frustum kernel have in common: the band Jacobian
+ *          that the kernels fill, its factorization, the equidistant grid and the cell averages the
+ *          cells carry. A derived class contributes the kernel call and the geometry it needs.
  */
 template <typename Reconstruction_t>
 class FiniteVolumeModel : public ManufacturedSolutionModel
@@ -587,6 +664,85 @@ protected:
 
 
 /**
+ * @brief Finite volume model of a conical frustum in axial flow
+ */
+template <typename Reconstruction_t>
+class FrustumFiniteVolumeModel : public FiniteVolumeModel<Reconstruction_t>
+{
+public:
+
+	typedef FiniteVolumeModel<Reconstruction_t> Base;
+
+	FrustumFiniteVolumeModel(int nComp, int nCol, int reconstrOrder, const ManufacturedSolution& solution, double radiusInlet, double radiusOutlet)
+		: Base(nComp, nCol, reconstrOrder, solution), _params{}
+	{
+		const double length = solution.outletCoordinate() - solution.inletCoordinate();
+		const double slope = (radiusOutlet - radiusInlet) / length;
+
+		std::vector<double> faces(nCol + 1, 0.0);
+		std::vector<double> faceRadius(nCol + 1, 0.0);
+		for (int i = 0; i <= nCol; ++i)
+		{
+			faces[i] = this->cellBound(i);
+			faceRadius[i] = radiusInlet + slope * faces[i];
+		}
+
+		_faceRadiusSq = std::vector<cadet::active>(nCol + 1, 0.0);
+		for (int i = 0; i <= nCol; ++i)
+			_faceRadiusSq[i] = faceRadius[i] * faceRadius[i];
+
+		// The volume of the frustum a cell spans, which is the measure the kernel divides its cell
+		// balance by
+		_cellVolume = std::vector<cadet::active>(nCol, 0.0);
+		for (int i = 0; i < nCol; ++i)
+		{
+			const double left = faceRadius[i];
+			const double right = faceRadius[i + 1];
+			_cellVolume[i] = Pi * (faces[i + 1] - faces[i]) * (left * left + left * right + right * right) / 3.0;
+		}
+
+		prepareGeometryExactReconstruction(this->_reconstr, radiusInlet, slope, faces);
+
+		_params.u = solution.velocityCoefficient();
+		_params.colLength = length;
+		_params.disp = this->_dispersion.data();
+		_params.cellCenters = this->_cellCenters.data();
+		_params.cellFaces = this->_cellBounds.data();
+		_params.cellFaceRadiusSq = _faceRadiusSq.data();
+		_params.cellVolume = _cellVolume.data();
+		_params.reconstructionDerivatives = this->_reconstrDerivatives.data();
+		_params.reconstruction = &this->_reconstr;
+		_params.stencilMemory = &this->_stencilMemory;
+		_params.strideCell = nComp;
+		_params.nComp = nComp;
+		_params.nCol = nCol;
+		_params.offsetToInlet = 0;
+		_params.offsetToBulk = nComp;
+		_params.parDep = this->_parDep.get();
+		_params.gridEquidistant = true;
+		_params.gridFaces = nullptr;
+	}
+
+protected:
+
+	virtual int kernelResidual(double time, int secIdx, double const* vecStateY, double const* vecStateYdot, double* res)
+	{
+		return cadet::model::parts::convdisp::residualKernelFrustum<double, double, double, Reconstruction_t, cadet::linalg::BandMatrix::RowIterator, true>(
+			cadet::SimulationTime{time, static_cast<unsigned int>(secIdx)}, vecStateY, vecStateYdot, res, this->_jac.row(0), _params);
+	}
+
+	virtual double inletConvectionCoefficient() const CADET_NOEXCEPT
+	{
+		return Pi * _params.u / static_cast<double>(_cellVolume[this->inletCellIndex()]);
+	}
+
+	std::vector<cadet::active> _faceRadiusSq;
+	std::vector<cadet::active> _cellVolume;
+	cadet::model::parts::convdisp::FrustumFlowParameters<double, Reconstruction_t> _params;
+};
+
+
+/**
  * @brief Creates the parameter dependencies a transport operator asks for while it is configured
  */
 class ParameterDependenceConfigHelper : public DummyConfigHelper
@@ -607,7 +763,7 @@ public:
  * @brief Discontinuous Galerkin model driven by a manufactured solution
  * @details Drives the transport operator that every one-dimensional geometry with a varying cross
  *          section shares. It is configured from a parameter provider, so the geometry enters as the
- *          JSON that a unit operation would be given, see radialDgSetting().
+ *          JSON that a unit operation would be given, see radialDgSetting() and frustumDgSetting().
  *
  *          Its degrees of freedom are point values at the interpolation nodes, which is why it is
  *          the pointwise source term of the manufactured solution that it subtracts.
@@ -794,6 +950,10 @@ const double CylinderHeight = 0.1;
 const double InnerRadius = 1.0;
 const double OuterRadius = 4.0;
 
+const double FrustumLength = 3.0;
+const double FrustumRadiusInlet = 2.0;
+const double FrustumRadiusOutlet = 1.0;
+
 //! Volumetric flow rate divided by the constant factor of the flow through area
 const double VelocityCoefficient = 1.2732395447351628;
 
@@ -803,6 +963,12 @@ const double Dispersion = 1e-2;
 const RadialManufacturedSolution& radialSolution()
 {
 	static const RadialManufacturedSolution solution(InnerRadius, OuterRadius, VelocityCoefficient, Dispersion);
+	return solution;
+}
+
+const FrustumManufacturedSolution& frustumSolution()
+{
+	static const FrustumManufacturedSolution solution(FrustumLength, FrustumRadiusInlet, FrustumRadiusOutlet, VelocityCoefficient, Dispersion);
 	return solution;
 }
 
@@ -824,6 +990,19 @@ std::string radialDgSetting()
 	})json";
 }
 
+std::string frustumDgSetting()
+{
+	return R"json({
+		"GEOMETRY": "CONICAL_FRUSTUM",
+		"CROSS_SECTION_AREA_LARGE_END": )json" + std::to_string(Pi * FrustumRadiusInlet * FrustumRadiusInlet) + R"json(,
+		"CROSS_SECTION_AREA_SMALL_END": )json" + std::to_string(Pi * FrustumRadiusOutlet * FrustumRadiusOutlet) + R"json(,
+		"BED_LENGTH": )json" + std::to_string(FrustumLength) + R"json(,
+		"COL_DISPERSION": )json" + std::to_string(Dispersion) + R"json(,
+		"FLOW_DIRECTION": 1.0,
+		"discretization": {}
+	})json";
+}
+
 /**
  * @brief Returns the error of a finite volume discretization of the radial geometry
  */
@@ -831,6 +1010,16 @@ template <typename Reconstruction_t>
 double radialFiniteVolumeError(int reconstrOrder, int nCol)
 {
 	RadialFiniteVolumeModel<Reconstruction_t> model(1, nCol, reconstrOrder, radialSolution());
+	return manufacturedSolutionError(model);
+}
+
+/**
+ * @brief Returns the error of a finite volume discretization of the frustum geometry
+ */
+template <typename Reconstruction_t>
+double frustumFiniteVolumeError(int reconstrOrder, int nCol)
+{
+	FrustumFiniteVolumeModel<Reconstruction_t> model(1, nCol, reconstrOrder, frustumSolution(), FrustumRadiusInlet, FrustumRadiusOutlet);
 	return manufacturedSolutionError(model);
 }
 
@@ -873,6 +1062,24 @@ TEST_CASE("Radial flow DG operator converges to a manufactured solution", "[Radi
 	const auto errorOf = [](int nElem)
 		{
 			DgModel model(1, 4, nElem, radialSolution(), radialDgSetting(), 2.0 * Pi * CylinderHeight * VelocityCoefficient);
+			return manufacturedSolutionError(model);
+		};
+
+	testOrderOfConvergence("P = 4", errorOf, { 4, 8, 16 }, 4.5);
+}
+
+TEST_CASE("Frustum FV kernel converges to a manufactured solution", "[FrustumKernel],[Manufactured],[FV],[Simulation],[CI]")
+{
+	// The higher order schemes are observed at 1.80 on these grids and at 1.94 on grids four times
+	// as fine
+	testFiniteVolumeOrders(&frustumFiniteVolumeError<cadet::Weno>, &frustumFiniteVolumeError<cadet::HighResolutionKoren>, 1.6);
+}
+
+TEST_CASE("Frustum DG operator converges to a manufactured solution", "[FrustumKernel],[Manufactured],[DG],[Simulation],[CI]")
+{
+	const auto errorOf = [](int nElem)
+		{
+			DgModel model(1, 4, nElem, frustumSolution(), frustumDgSetting(), Pi * VelocityCoefficient);
 			return manufacturedSolutionError(model);
 		};
 
