@@ -31,26 +31,6 @@ endif()
 add_executable(testLogging testLogging.cpp)
 target_link_libraries(testLogging PRIVATE CADET::CompileOptions)
 
-if (ENABLE_TEST_RADIAL)
-	add_executable(testRadialKernel testRadialKernel.cpp TimeIntegrator.cpp ${CMAKE_SOURCE_DIR}/src/libcadet/Logging.cpp ${CMAKE_SOURCE_DIR}/src/libcadet/AutoDiff.cpp ${CMAKE_SOURCE_DIR}/src/libcadet/model/paramdep/ParameterDependenceBase.cpp)
-	target_link_libraries(testRadialKernel PRIVATE CADET::CompileOptions CADET::AD SUNDIALS::sundials_idas ${SUNDIALS_NVEC_TARGET} ${EIGEN_TARGET} )
-	target_include_directories(testRadialKernel PRIVATE ${CMAKE_SOURCE_DIR}/test ${CMAKE_BINARY_DIR}/src/libcadet)
-
-	if (ENABLE_GRM_2D)
-		target_include_directories(testRadialKernel PRIVATE ${CMAKE_BINARY_DIR}/src/libcadet)
-		if (SUPERLU_FOUND)
-			target_link_libraries(testRadialKernel PRIVATE SuperLU::SuperLU)
-		endif()
-		if (UMFPACK_FOUND)
-			target_link_libraries(testRadialKernel PRIVATE UMFPACK::UMFPACK)
-		endif()
-	endif()
-
-	list(APPEND TEST_NONLINALG_TARGETS testRadialKernel)
-	list(APPEND TEST_HDF5_TARGETS testRadialKernel)
-endif()
-
-
 # CATCH unit tests
 set(LIBCADET_SHARED_LIBFILE "$<TARGET_FILE:libcadet_shared>")
 configure_file("${CMAKE_CURRENT_SOURCE_DIR}/Paths.cpp.in" "${CMAKE_CURRENT_BINARY_DIR}/Paths.cpp.in" @ONLY)
@@ -74,6 +54,7 @@ add_executable(testRunner testRunner.cpp JsonTestModels.cpp ColumnTests.cpp Unit
 	Crystallization.cpp
 	CSTR-Residual.cpp CSTR-Simulation.cpp CSTR-Particles.cpp
 	ConvectionDispersionOperatorFV.cpp
+	ManufacturedSolutions.cpp TimeIntegrator.cpp
 	CellKernelTests.cpp
 	BindingModelTests.cpp BindingModels.cpp BindingModelAutoJacobian.cpp
 	ReactionModelTests.cpp ReactionModels.cpp ConservedMoieties.cpp
