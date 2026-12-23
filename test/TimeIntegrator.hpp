@@ -22,7 +22,6 @@
 #include <unordered_map>
 
 #include "SundialsVector.hpp"
-#include <idas/idas_impl.h>
 
 #include "cadet/cadetCompilerInfo.hpp"
 
@@ -198,9 +197,43 @@ protected:
 
     void updateMainErrorTolerances();
 
+	/**
+	 * @brief Hands IDAS a linear solver that forwards to IDiffEqModel::linearSolve()
+	 * @details Since SUNDIALS 4 the time integrator reaches its linear solver through the generic
+	 *          SUNLinearSolver interface instead of the internal @c ida_lsolve hook. The model
+	 *          assembles and factorizes the full system matrix itself, so an empty solver object
+	 *          carrying nothing but the three callbacks below is all that IDAS needs.
+	 */
+	void configureLinearSolver();
+
+	/**
+	 * @brief Reports the type of the linear solver to IDAS
+	 * @details Announcing a matrix embedded solver keeps IDAS from scaling the tolerance that is
+	 *          handed to linearSolverSolve() as it would for an iterative solver.
+	 */
+	static SUNLinearSolver_Type linearSolverGetType(SUNLinearSolver);
+
+	/**
+	 * @brief Solves the linear system by calling IDiffEqModel::linearSolve()
+	 * @param [in] ls Linear solver object, carries the TimeIntegrator in its content field
+	 * @param [in,out] x Solution of the linear system
+	 * @param [in] rhs Right hand side of the linear system
+	 * @param [in] tol Error tolerance from the outer Newton iteration
+	 * @return A SUNDIALS error code
+	 */
+	static int linearSolverSolve(SUNLinearSolver ls, SUNMatrix, N_Vector x, N_Vector rhs, double tol);
+
+	/**
+	 * @brief Receives the error weights that IDAS uses in the current Newton iteration
+	 */
+	static int linearSolverSetScalingVectors(SUNLinearSolver ls, N_Vector weight, N_Vector);
+
 	IDiffEqModel* _model; //!< Simulated model, not owned by the Simulator
 
 	void* _idaMemBlock; //!< IDAS internal memory
+	SUNContext _sunCtx; //!< SUNDIALS context that owns every SUNDIALS object of this integrator
+	SUNLinearSolver _linearSolver; //!< Linear solver object that forwards to the model
+	N_Vector _linearSolverWeight; //!< Error weights of the current Newton iteration, owned by IDAS
 
 	/**
 	 * @brief Determines whether the transition from section i to section i+1 is continuous.
