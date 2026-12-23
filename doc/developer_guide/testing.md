@@ -81,9 +81,10 @@ Add these tests to the CI workflow by adding a `[CI]` flag.
 ### Manufactured solution
 
 If no analytical solution is available for your model, you can use a so-called "manufactured solution" to verify your implementation.
-A manufactured solution was implemented e.g. for the radial flow model, see `test/ManufacturedSolutions.cpp`.
-These tests drive the kernel of a spatial discretization directly and integrate it in time with the small DAE solver in `test/TimeIntegrator.cpp`, so that neither a unit operation nor the simulator is involved.
+A manufactured solution was implemented e.g. for the radial flow geometry, in both the finite volume and the discontinuous Galerkin discretization, see `test/ManufacturedSolutions.cpp`.
+These tests drive the transport operator of a spatial discretization directly and integrate it in time with the small DAE solver in `test/TimeIntegrator.cpp`, so that neither a unit operation nor the simulator is involved.
 The error against the manufactured solution is measured on a sequence of refined grids, and the test asserts the resulting experimental order of convergence.
+The manufactured solution itself is written once per geometry, as the flow through area and its moments, and is shared by the discretizations: a finite volume scheme is given the cell averages, a discontinuous Galerkin scheme the point values at its interpolation nodes.
 
 ### General CADET-Core testing procedure
 
