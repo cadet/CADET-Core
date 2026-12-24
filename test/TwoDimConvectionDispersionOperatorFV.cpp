@@ -205,14 +205,14 @@ void testBulk2DJacobianSparsityWeno(int wenoOrder, bool forwardFlow)
 	}
 }
 
-TEST_CASE("TwoDimensionalConvectionDispersionOperatorFV Jacobian forward vs backward flow", "[2D],[Operator],[Residual],[Jacobian]")
+TEST_CASE("TwoDimensionalConvectionDispersionOperatorFV Jacobian forward vs backward flow", "[2D],[Operator],[Residual],[Jacobian],[CI]")
 {
 	// Test all WENO orders
 	for (unsigned int i = 1; i <= cadet::Weno::maxOrder(); ++i)
 		testBulk2DJacobianWenoForwardBackward(i);
 }
 
-TEST_CASE("TwoDimensionalConvectionDispersionOperatorFV Jacobian sparsity pattern vs FD", "[2D],[Operator],[Residual],[Jacobian],[SparseMatrix]")
+TEST_CASE("TwoDimensionalConvectionDispersionOperatorFV Jacobian sparsity pattern vs FD", "[2D],[Operator],[Residual],[Jacobian],[SparseMatrix],[CI]")
 {
 	SECTION("Forward flow")
 	{

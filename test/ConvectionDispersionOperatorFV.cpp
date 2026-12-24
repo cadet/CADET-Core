@@ -666,26 +666,26 @@ void testBulkJacobianSparseBandedWeno(int wenoOrder, bool forwardFlow)
 	}
 }
 
-TEST_CASE("AxialConvectionDispersionOperator residual forward vs backward flow", "[Operator],[AxialFlow],[Residual]")
+TEST_CASE("AxialConvectionDispersionOperator residual forward vs backward flow", "[Operator],[AxialFlow],[Residual],[CI]")
 {
 	// Test all WENO orders
 	for (unsigned int i = 1; i <= cadet::Weno::maxOrder(); ++i)
 		testResidualBulkWenoForwardBackward<cadet::model::parts::AxialConvectionDispersionOperatorFV>(i);
 }
 
-TEST_CASE("AxialConvectionDispersionOperator time derivative Jacobian vs FD", "[Operator],[AxialFlow],[Residual],[Jacobian]")
+TEST_CASE("AxialConvectionDispersionOperator time derivative Jacobian vs FD", "[Operator],[AxialFlow],[Residual],[Jacobian],[CI]")
 {
 	testTimeDerivativeBulkJacobianFD<cadet::model::parts::AxialConvectionDispersionOperatorFV>(1e-6, 0.0, 1e-5);
 }
 
-TEST_CASE("AxialConvectionDispersionOperator Jacobian forward vs backward flow", "[Operator],[AxialFlow],[Residual],[Jacobian],[AD]")
+TEST_CASE("AxialConvectionDispersionOperator Jacobian forward vs backward flow", "[Operator],[AxialFlow],[Residual],[Jacobian],[AD],[CI]")
 {
 	// Test all WENO orders
 	for (unsigned int i = 1; i <= cadet::Weno::maxOrder(); ++i)
 		testBulkJacobianWenoForwardBackward<cadet::model::parts::AxialConvectionDispersionOperatorFV>(i);
 }
 
-TEST_CASE("AxialConvectionDispersionKernelFV Jacobian sparsity pattern vs FD", "[Operator],[AxialFlow],[Residual],[Jacobian],[SparseMatrix]")
+TEST_CASE("AxialConvectionDispersionKernelFV Jacobian sparsity pattern vs FD", "[Operator],[AxialFlow],[Residual],[Jacobian],[SparseMatrix],[CI]")
 {
 	SECTION("Forward flow")
 	{
@@ -701,7 +701,7 @@ TEST_CASE("AxialConvectionDispersionKernelFV Jacobian sparsity pattern vs FD", "
 	}
 }
 
-TEST_CASE("AxialConvectionDispersionKernelFV Jacobian sparse vs banded", "[Operator],[AxialFlow],[Jacobian],[SparseMatrix]")
+TEST_CASE("AxialConvectionDispersionKernelFV Jacobian sparse vs banded", "[Operator],[AxialFlow],[Jacobian],[SparseMatrix],[CI]")
 {
 	SECTION("Forward flow")
 	{
@@ -718,26 +718,26 @@ TEST_CASE("AxialConvectionDispersionKernelFV Jacobian sparse vs banded", "[Opera
 }
 
 
-TEST_CASE("RadialConvectionDispersionOperator residual forward vs backward flow", "[Operator],[RadialFlow],[Residual]")
+TEST_CASE("RadialConvectionDispersionOperator residual forward vs backward flow", "[Operator],[RadialFlow],[Residual],[CI]")
 {
 	// Test all WENO orders
 	for (unsigned int i = 1; i <= 1; ++i)
 		testResidualBulkWenoForwardBackward<cadet::model::parts::RadialConvectionDispersionOperatorFV>(i, "RADIAL_GENERAL_RATE_MODEL", false);
 }
 
-TEST_CASE("RadialConvectionDispersionOperator time derivative Jacobian vs FD", "[Operator],[RadialFlow],[Residual],[Jacobian]")
+TEST_CASE("RadialConvectionDispersionOperator time derivative Jacobian vs FD", "[Operator],[RadialFlow],[Residual],[Jacobian],[CI]")
 {
 	testTimeDerivativeBulkJacobianFD<cadet::model::parts::RadialConvectionDispersionOperatorFV>(1e-6, 0.0, 1e-5, "RADIAL_GENERAL_RATE_MODEL");
 }
 
-TEST_CASE("RadialConvectionDispersionOperator Jacobian forward vs backward flow", "[Operator],[RadialFlow],[Residual],[Jacobian],[AD]")
+TEST_CASE("RadialConvectionDispersionOperator Jacobian forward vs backward flow", "[Operator],[RadialFlow],[Residual],[Jacobian],[AD],[CI]")
 {
 	// Test all WENO orders
 	for (unsigned int i = 1; i <= 1; ++i)
 		testBulkJacobianWenoForwardBackward<cadet::model::parts::RadialConvectionDispersionOperatorFV>(i, "RADIAL_GENERAL_RATE_MODEL");
 }
 
-TEST_CASE("RadialConvectionDispersionKernelFV Jacobian sparsity pattern vs FD", "[Operator],[RadialFlow],[Residual],[Jacobian],[SparseMatrix]")
+TEST_CASE("RadialConvectionDispersionKernelFV Jacobian sparsity pattern vs FD", "[Operator],[RadialFlow],[Residual],[Jacobian],[SparseMatrix],[CI]")
 {
 	SECTION("Forward flow")
 	{
@@ -753,7 +753,7 @@ TEST_CASE("RadialConvectionDispersionKernelFV Jacobian sparsity pattern vs FD", 
 	}
 }
 
-TEST_CASE("RadialConvectionDispersionKernelFV Jacobian sparse vs banded", "[Operator],[RadialFlow],[Jacobian],[SparseMatrix]")
+TEST_CASE("RadialConvectionDispersionKernelFV Jacobian sparse vs banded", "[Operator],[RadialFlow],[Jacobian],[SparseMatrix],[CI]")
 {
 	SECTION("Forward flow")
 	{
@@ -923,7 +923,7 @@ void testBulkJacobianSparseBandedKoren(bool forwardFlow)
 	}
 }
 
-TEST_CASE("RadialConvectionDispersionKernelFV Koren Jacobian sparsity pattern vs FD", "[Operator],[RadialFlow],[Residual],[Jacobian],[SparseMatrix],[Koren]")
+TEST_CASE("RadialConvectionDispersionKernelFV Koren Jacobian sparsity pattern vs FD", "[Operator],[RadialFlow],[Residual],[Jacobian],[SparseMatrix],[Koren],[CI]")
 {
 	SECTION("Forward flow")
 	{
@@ -935,7 +935,7 @@ TEST_CASE("RadialConvectionDispersionKernelFV Koren Jacobian sparsity pattern vs
 	}
 }
 
-TEST_CASE("RadialConvectionDispersionKernelFV Koren Jacobian sparse vs banded", "[Operator],[RadialFlow],[Jacobian],[SparseMatrix],[Koren]")
+TEST_CASE("RadialConvectionDispersionKernelFV Koren Jacobian sparse vs banded", "[Operator],[RadialFlow],[Jacobian],[SparseMatrix],[Koren],[CI]")
 {
 	SECTION("Forward flow")
 	{
