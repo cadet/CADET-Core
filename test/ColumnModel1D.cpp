@@ -1829,7 +1829,7 @@ TEST_CASE("Radial Column_1D pure convection dispersion numerical benchmark", "[R
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, false);
 }
 
-TEST_CASE("Radial Column_1D as LRMP numerical Benchmark for SMA LWE case", "[RadialColumn1D],[DG],[DG1D],[Simulation],[Reference]")
+TEST_CASE("Radial Column_1D as LRMP numerical Benchmark for SMA LWE case", "[RadialColumn1D],[DG],[DG1D],[Simulation],[Reference],[CI]")
 {
 	const std::string& modelFilePath = std::string("/data/config_radialLRMP_reqSMA_4comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_radialLRMP_reqSMA_4comp_benchmark1_DG_P3Z8.h5");
@@ -1858,7 +1858,7 @@ TEST_CASE("Frustum Column_1D as GRM LWE forward vs backward flow", "[FrustumColu
 	cadet::test::column::testForwardBackward("FRUSTUM_COLUMN_MODEL_1D_GRM", disc, 1e-10, 1e-6);
 }
 
-TEST_CASE("Frustum Column_1D as LRMP numerical Benchmark for SMA LWE case", "[FrustumColumn1D],[DG],[DG1D],[Simulation],[Reference]")
+TEST_CASE("Frustum Column_1D as LRMP numerical Benchmark for SMA LWE case", "[FrustumColumn1D],[DG],[DG1D],[Simulation],[Reference],[CI]")
 {
 	const std::string& modelFilePath = std::string("/data/config_frustumLRMP_reqSMA_4comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_frustumLRMP_reqSMA_4comp_benchmark1_DG_P3Z8.h5");
