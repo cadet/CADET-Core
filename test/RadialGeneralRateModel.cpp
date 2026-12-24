@@ -166,9 +166,20 @@ TEST_CASE("Radial GRM with two component linear binding Jacobian", "[RadGRM],[Un
 	cadet::test::column::testJacobianAD(jpp);
 }
 
-TEST_CASE("Radial GRM LWE one vs two identical particle types match", "[RadGRM],[Simulation],[ParticleType]")
+TEST_CASE("Radial GRM LWE one vs two identical particle types match", "[RadGRM],[Simulation],[ParticleType],[CI]")
 {
-	cadet::test::particle::testOneVsTwoIdenticalParticleTypes("RADIAL_GENERAL_RATE_MODEL", "FV", 2e-8, 5e-5);
+	cadet::JsonParameterProvider jpp = createLWE("RADIAL_GENERAL_RATE_MODEL", "FV");
+
+	// One and two identical particle types pose the same problem, so the runs differ only by
+	// integration error; keep it below the algebraic identity this test checks
+	jpp.pushScope("solver");
+	jpp.pushScope("time_integrator");
+	jpp.set("ABSTOL", 1e-12);
+	jpp.set("RELTOL", 1e-10);
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::test::particle::testOneVsTwoIdenticalParticleTypes(jpp, 2e-8, 5e-5);
 }
 
 TEST_CASE("Radial GRM LWE separate identical particle types match", "[RadGRM],[Simulation],[ParticleType],[CI]")
