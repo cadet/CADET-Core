@@ -90,7 +90,7 @@ namespace
 	}
 }
 
-TEST_CASE("Linear graph all ports all comps no cycles", "[Graph]")
+TEST_CASE("Linear graph all ports all comps no cycles", "[Graph],[CI]")
 {
 	const int nUnits = 4;
 	const std::vector<int> connections = {
@@ -108,7 +108,7 @@ TEST_CASE("Linear graph all ports all comps no cycles", "[Graph]")
 	REQUIRE(!cycle);
 }
 
-TEST_CASE("Linear graph specific ports all comps no cycles", "[Graph]")
+TEST_CASE("Linear graph specific ports all comps no cycles", "[Graph],[CI]")
 {
 	const int nUnits = 4;
 	const std::vector<int> connections = {
@@ -126,7 +126,7 @@ TEST_CASE("Linear graph specific ports all comps no cycles", "[Graph]")
 	REQUIRE(!cycle);
 }
 
-TEST_CASE("Linear graph all ports specific comps no cycles", "[Graph]")
+TEST_CASE("Linear graph all ports specific comps no cycles", "[Graph],[CI]")
 {
 	const int nUnits = 4;
 	const std::vector<int> connections = {
@@ -150,7 +150,7 @@ TEST_CASE("Linear graph all ports specific comps no cycles", "[Graph]")
 	REQUIRE(!cycle);
 }
 
-TEST_CASE("Linear graph specific ports and comps no cycles", "[Graph]")
+TEST_CASE("Linear graph specific ports and comps no cycles", "[Graph],[CI]")
 {
 	const int nUnits = 4;
 	const std::vector<int> connections = {
@@ -174,7 +174,7 @@ TEST_CASE("Linear graph specific ports and comps no cycles", "[Graph]")
 	REQUIRE(!cycle);
 }
 
-TEST_CASE("Two ports linear graph specific ports all comps no cycles", "[Graph]")
+TEST_CASE("Two ports linear graph specific ports all comps no cycles", "[Graph],[CI]")
 {
 	/*
 	         1     1     1
@@ -203,7 +203,7 @@ TEST_CASE("Two ports linear graph specific ports all comps no cycles", "[Graph]"
 	REQUIRE(!cycle);
 }
 
-TEST_CASE("Two ports linear graph specific ports and comps no cycles", "[Graph]")
+TEST_CASE("Two ports linear graph specific ports and comps no cycles", "[Graph],[CI]")
 {
 	/*
 	         1     1     1
@@ -244,7 +244,7 @@ TEST_CASE("Two ports linear graph specific ports and comps no cycles", "[Graph]"
 	REQUIRE(!cycle);
 }
 
-TEST_CASE("N to 1 to N graph specific ports all comps no cycles", "[Graph]")
+TEST_CASE("N to 1 to N graph specific ports all comps no cycles", "[Graph],[CI]")
 {
 	/*
 	    O--\     /--O
@@ -269,7 +269,7 @@ TEST_CASE("N to 1 to N graph specific ports all comps no cycles", "[Graph]")
 	REQUIRE(!cycle);
 }
 
-TEST_CASE("N to 1 to N graph all ports specific comps no cycles", "[Graph]")
+TEST_CASE("N to 1 to N graph all ports specific comps no cycles", "[Graph],[CI]")
 {
 	/*
 	    O--\     /--O
@@ -294,7 +294,7 @@ TEST_CASE("N to 1 to N graph all ports specific comps no cycles", "[Graph]")
 	REQUIRE(!cycle);
 }
 
-TEST_CASE("Linear graph specific ports twisted comps no cycles", "[Graph]")
+TEST_CASE("Linear graph specific ports twisted comps no cycles", "[Graph],[CI]")
 {
 	const int nUnits = 4;
 	const std::vector<int> connections = {
@@ -318,7 +318,7 @@ TEST_CASE("Linear graph specific ports twisted comps no cycles", "[Graph]")
 	REQUIRE(!cycle);
 }
 
-TEST_CASE("Two cycles graph mixed ports all comps", "[Graph]")
+TEST_CASE("Two cycles graph mixed ports all comps", "[Graph],[CI]")
 {
 	/*
 	    ___________________
@@ -348,7 +348,7 @@ TEST_CASE("Two cycles graph mixed ports all comps", "[Graph]")
 	REQUIRE(cycle);
 }
 
-TEST_CASE("N to 1 graph specific ports mixed comps no cycles", "[Graph]")
+TEST_CASE("N to 1 graph specific ports mixed comps no cycles", "[Graph],[CI]")
 {
 	/*
 	    O--\     
@@ -374,7 +374,7 @@ TEST_CASE("N to 1 graph specific ports mixed comps no cycles", "[Graph]")
 	REQUIRE(!cycle);
 }
 
-TEST_CASE("Self loop graph all ports all comps with cycles", "[Graph]")
+TEST_CASE("Self loop graph all ports all comps with cycles", "[Graph],[CI]")
 {
 	/*
 	    O--\     
@@ -398,7 +398,7 @@ TEST_CASE("Self loop graph all ports all comps with cycles", "[Graph]")
 	REQUIRE(cycle);
 }
 
-TEST_CASE("Two connected components graph all ports all comps no cycles", "[Graph]")
+TEST_CASE("Two connected components graph all ports all comps no cycles", "[Graph],[CI]")
 {
 	/*
 	    O--\     
@@ -425,7 +425,7 @@ TEST_CASE("Two connected components graph all ports all comps no cycles", "[Grap
 	REQUIRE(!cycle);
 }
 
-TEST_CASE("Multi connected components graph all ports all comps no cycles", "[Graph]")
+TEST_CASE("Multi connected components graph all ports all comps no cycles", "[Graph],[CI]")
 {
 	/*
 		9 Units
@@ -450,7 +450,7 @@ TEST_CASE("Multi connected components graph all ports all comps no cycles", "[Gr
 	REQUIRE(!cycle);
 }
 
-TEST_CASE("Multi connected components graph all ports all comps no cycles 2", "[Graph]")
+TEST_CASE("Multi connected components graph all ports all comps no cycles 2", "[Graph],[CI]")
 {
 	/*
 		9 Units

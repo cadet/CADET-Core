@@ -95,7 +95,7 @@ namespace
 	}
 }
 
-TEST_CASE("CellKernel time derivative Jacobian multiplier vs matrix", "[CellKernel],[Jacobian]")
+TEST_CASE("CellKernel time derivative Jacobian multiplier vs matrix", "[CellKernel],[Jacobian],[CI]")
 {
 	const double relTol = 1e-15;
 	const double absTol = 1e-15;
@@ -163,7 +163,7 @@ TEST_CASE("CellKernel time derivative Jacobian multiplier vs matrix", "[CellKern
 	}
 }
 
-TEST_CASE("CellKernel time derivative Jacobian analytic vs FD", "[CellKernel],[Jacobian]")
+TEST_CASE("CellKernel time derivative Jacobian analytic vs FD", "[CellKernel],[Jacobian],[CI]")
 {
 	const unsigned int nComp = 5;
 	const unsigned int nBound[] = {1, 0, 2, 1, 1};
@@ -238,7 +238,7 @@ TEST_CASE("CellKernel time derivative Jacobian analytic vs FD", "[CellKernel],[J
 	}
 }
 
-TEST_CASE("CellKernel Jacobian analytic vs AD", "[CellKernel],[Jacobian],[AD]")
+TEST_CASE("CellKernel Jacobian analytic vs AD", "[CellKernel],[Jacobian],[AD],[CI]")
 {
 	// Enable AD before any active is created below (porosity, pore access factors, and the binding
 	// model's parameters): an active only zeroes its gradient over the currently set number of
@@ -333,7 +333,7 @@ TEST_CASE("CellKernel Jacobian analytic vs AD", "[CellKernel],[Jacobian],[AD]")
 	}
 }
 
-TEST_CASE("CellKernel time derivative Jacobian analytic vs FD with dummy reaction", "[CellKernel],[Jacobian]")
+TEST_CASE("CellKernel time derivative Jacobian analytic vs FD with dummy reaction", "[CellKernel],[Jacobian],[CI]")
 {
 	const unsigned int nComp = 5;
 	const unsigned int nBound[] = {1, 0, 2, 1, 1};
@@ -420,7 +420,7 @@ TEST_CASE("CellKernel time derivative Jacobian analytic vs FD with dummy reactio
 	}
 }
 
-TEST_CASE("CellKernel Jacobian analytic vs AD with dummy reaction", "[CellKernel],[Jacobian],[AD]")
+TEST_CASE("CellKernel Jacobian analytic vs AD with dummy reaction", "[CellKernel],[Jacobian],[AD],[CI]")
 {
 	// Enable AD before any active is created below (porosity, pore access factors, and the binding
 	// model's parameters): an active only zeroes its gradient over the currently set number of

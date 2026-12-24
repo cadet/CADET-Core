@@ -21,7 +21,7 @@
 
 #include "MatrixHelper.hpp"
 
-TEST_CASE("Extract subset of BandMatrix", "[BandMatrix],[Subset],[LinAlg]")
+TEST_CASE("Extract subset of BandMatrix", "[BandMatrix],[Subset],[LinAlg],[CI]")
 {
 	using cadet::linalg::BandMatrix;
 	using cadet::linalg::DenseMatrix;

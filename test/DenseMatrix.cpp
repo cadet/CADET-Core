@@ -137,17 +137,17 @@ void testDenseSubmatrixFromBanded()
 	testSubMatrixMultiply<Matrix_t>(bm, 2, -1, 1, 3, {11, 12, 13});
 }
 
-TEST_CASE("Dense submatrix from BandMatrix", "[DenseMatrix],[LinAlg]")
+TEST_CASE("Dense submatrix from BandMatrix", "[DenseMatrix],[LinAlg],[CI]")
 {
 	testDenseSubmatrixFromBanded<cadet::linalg::BandMatrix>();
 }
 
-TEST_CASE("Dense submatrix from FactorizableBandMatrix", "[DenseMatrix],[LinAlg]")
+TEST_CASE("Dense submatrix from FactorizableBandMatrix", "[DenseMatrix],[LinAlg],[CI]")
 {
 	testDenseSubmatrixFromBanded<cadet::linalg::FactorizableBandMatrix>();
 }
 
-TEST_CASE("DenseMatrix LU solves", "[DenseMatrix],[LinAlg]")
+TEST_CASE("DenseMatrix LU solves", "[DenseMatrix],[LinAlg],[CI]")
 {
 	using cadet::linalg::DenseMatrix;
 
@@ -169,7 +169,7 @@ TEST_CASE("DenseMatrix LU solves", "[DenseMatrix],[LinAlg]")
 	REQUIRE(cadet::linalg::linfNorm(y.data(), y.size()) <= 1e-13);
 }
 
-TEST_CASE("DenseMatrix QR solves", "[DenseMatrix],[LinAlg]")
+TEST_CASE("DenseMatrix QR solves", "[DenseMatrix],[LinAlg],[CI]")
 {
 	using cadet::linalg::DenseMatrix;
 
@@ -192,7 +192,7 @@ TEST_CASE("DenseMatrix QR solves", "[DenseMatrix],[LinAlg]")
 	REQUIRE(cadet::linalg::linfNorm(y.data(), y.size()) <= 1e-13);
 }
 
-TEST_CASE("DenseMatrix LU vs QR factorization", "[DenseMatrix],[LinAlg]")
+TEST_CASE("DenseMatrix LU vs QR factorization", "[DenseMatrix],[LinAlg],[CI]")
 {
 	using cadet::linalg::DenseMatrix;
 
