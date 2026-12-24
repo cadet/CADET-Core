@@ -758,7 +758,7 @@ TEST_CASE("ModelSystem time derivative Jacobian FD vs analytic", "[ModelSystem],
 	destroyModelBuilder(mb);
 }
 
-TEST_CASE("ModelSystem sensitivity Jacobians", "[ModelSystem],[Sensitivity]")
+TEST_CASE("ModelSystem sensitivity Jacobians", "[ModelSystem],[Sensitivity],[CI]")
 {
 	const double h = 5e-5;
 	const double absTol = 5e-8;

@@ -220,8 +220,8 @@ bool AxialConvectionDispersionOperatorBaseCollocationDG::configure(UnitOpIdx uni
 	else
 	{
 		// Infer component dependence of COL_DISPERSION:
-		//   size not divisible by NCOMP -> component independent
-		_dispersionCompIndep = ((_colDispersion.size() % _nComp) != 0);
+		//   size not divisible by NCOMP, or only one component -> component independent
+		_dispersionCompIndep = (_nComp == 1) || ((_colDispersion.size() % _nComp) != 0);
 	}
 
 	// Expand _colDispersion to make it component dependent
@@ -255,7 +255,10 @@ bool AxialConvectionDispersionOperatorBaseCollocationDG::configure(UnitOpIdx uni
 			parameters[makeParamId(hashString("COL_DISPERSION"), unitOpIdx, CompIndep, ParTypeIndep, BoundStateIndep, ReactionIndep, SectionIndep)] = &_colDispersion[0];
 		}
 	}
-	else
+
+	// With a single component the component-dependent id addresses the same values,
+	// so it is registered as well and both spellings keep working
+	if (!_dispersionCompIndep || (_nComp == 1))
 		registerParam2DArray(parameters, _colDispersion, [=](bool multi, unsigned int sec, unsigned int comp) { return makeParamId(hashString("COL_DISPERSION"), unitOpIdx, comp, ParTypeIndep, BoundStateIndep, ReactionIndep, multi ? sec : SectionIndep); }, _nComp);
 
 	parameters[makeParamId(hashString("VELOCITY"), unitOpIdx, CompIndep, ParTypeIndep, BoundStateIndep, ReactionIndep, SectionIndep)] = &_curVelocity;
@@ -957,7 +960,7 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configure(UnitOpIdx
 	}
 	else
 	{
-		_dispersionCompIndep = ((_colDispersion.size() % _nComp) != 0);
+		_dispersionCompIndep = (_nComp == 1) || ((_colDispersion.size() % _nComp) != 0);
 	}
 
 	if (_dispersionCompIndep)
@@ -987,7 +990,10 @@ bool VariableCrossSectionConvectionDispersionOperatorBaseDG::configure(UnitOpIdx
 			parameters[makeParamId(hashString("COL_DISPERSION"), unitOpIdx, CompIndep, ParTypeIndep, BoundStateIndep, ReactionIndep, SectionIndep)] = &_colDispersion[0];
 		}
 	}
-	else
+
+	// With a single component the component-dependent id addresses the same values,
+	// so it is registered as well and both spellings keep working
+	if (!_dispersionCompIndep || (_nComp == 1))
 		registerParam2DArray(parameters, _colDispersion, [=](bool multi, unsigned int sec, unsigned int comp) {
 		return makeParamId(hashString("COL_DISPERSION"), unitOpIdx, comp, ParTypeIndep, BoundStateIndep, ReactionIndep, multi ? static_cast<int>(sec) : SectionIndep);
 			}, _nComp);
