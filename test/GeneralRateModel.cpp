@@ -113,8 +113,8 @@ TEST_CASE("GRM numerical Benchmark with parameter sensitivities for SMA LWE case
 	// The sensitivities of param_000 and param_001 peak at about 3e7 and 1e9 and deviate from the reference by
 	// up to 1e-6 of their peak. The absolute tolerance only applies near their zero crossings, where 1e-6 was
 	// below double precision relative to the peak (measured deviation there up to 5.4e-6).
-	const std::vector<double> absTol = { 1e-4, 1e-3, 1e-3, 1e-6 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> absTol = { 0.0001, 0.02, 1, 1e-06 };
+	const std::vector<double> relTol = { 1e-08, 0.0005, 0.005, 1e-08 };
 
 	cadet::test::column::FVParams disc(16, 2);
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "000", absTol, relTol, disc, true);
