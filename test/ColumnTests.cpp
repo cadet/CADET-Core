@@ -1671,13 +1671,16 @@ namespace column
 
 	void testFwdSensSolutionFD(const std::string& uoType, const std::string& spatialMethod, bool disableSensErrorTest, double const* fdStepSize, double const* absTols, double const* relTols, double const* passRates)
 	{
+		// A two dimensional bulk names its dispersion per direction
+		char const* const dispersionField = isTwoDimensionalBulk(uoType) ? "COL_DISPERSION_AXIAL" : "COL_DISPERSION";
+
 		const std::vector<cadet::ParameterId> params = {
-			cadet::makeParamId("COL_DISPERSION", 0, cadet::CompIndep, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep),
+			cadet::makeParamId(dispersionField, 0, cadet::CompIndep, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep),
 			cadet::makeParamId("CONST_COEFF", 1, 0, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, 0),
 			cadet::makeParamId("SMA_KA", 0, 1, cadet::ParTypeIndep, 0, cadet::ReactionIndep, cadet::SectionIndep),
 			cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, cadet::CompIndep, cadet::ParTypeIndep, 1, 0, 0),
 		};
-		const std::vector<const char*> paramNames = {"COL_DISPERSION", "CONST_COEFF", "SMA_KA", "CONNECTION"};
+		const std::vector<const char*> paramNames = {dispersionField, "CONST_COEFF", "SMA_KA", "CONNECTION"};
 		const double absTolSens[] = {1e-12, 1e-6, 1e-6, 1e-6};
 
 		for (int bindMode = 0; bindMode < 2; ++bindMode)
@@ -1774,13 +1777,16 @@ namespace column
 
 	void testFwdSensSolutionForwardBackward(const std::string& uoType, const std::string& spatialMethod, double const* absTols, double const* relTols, double const* passRates)
 	{
+		// A two dimensional bulk names its dispersion per direction
+		char const* const dispersionField = isTwoDimensionalBulk(uoType) ? "COL_DISPERSION_AXIAL" : "COL_DISPERSION";
+
 		const std::vector<cadet::ParameterId> params = {
-			cadet::makeParamId("COL_DISPERSION", 0, cadet::CompIndep, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep),
+			cadet::makeParamId(dispersionField, 0, cadet::CompIndep, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep),
 			cadet::makeParamId("CONST_COEFF", 1, 0, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, 0),
 			cadet::makeParamId("SMA_KA", 0, 1, cadet::ParTypeIndep, 0, cadet::ReactionIndep, cadet::SectionIndep),
 			cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, cadet::CompIndep, cadet::ParTypeIndep, 1, 0, 0),
 		};
-		const std::vector<const char*> paramNames = {"COL_DISPERSION", "CONST_COEFF", "SMA_KA", "CONNECTION"};
+		const std::vector<const char*> paramNames = {dispersionField, "CONST_COEFF", "SMA_KA", "CONNECTION"};
 		const double absTolSens[] = {1e-12, 1e-6, 1e-6, 1e-6};
 
 		for (int bindMode = 0; bindMode < 2; ++bindMode)
