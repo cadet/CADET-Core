@@ -21,7 +21,7 @@
 #include <vector>
 
 
-TEST_CASE("Log matrix output from linear array", "[Logging]")
+TEST_CASE("Log matrix output from linear array", "[Logging],[CI]")
 {
 	std::stringstream ss;
 

@@ -95,7 +95,7 @@ namespace
 	}
 }
 
-TEST_CASE("CellKernel time derivative Jacobian multiplier vs matrix", "[CellKernel],[Jacobian]")
+TEST_CASE("CellKernel time derivative Jacobian multiplier vs matrix", "[CellKernel],[Jacobian],[CI]")
 {
 	const double relTol = 1e-15;
 	const double absTol = 1e-15;
@@ -163,7 +163,7 @@ TEST_CASE("CellKernel time derivative Jacobian multiplier vs matrix", "[CellKern
 	}
 }
 
-TEST_CASE("CellKernel time derivative Jacobian analytic vs FD", "[CellKernel],[Jacobian]")
+TEST_CASE("CellKernel time derivative Jacobian analytic vs FD", "[CellKernel],[Jacobian],[CI]")
 {
 	const unsigned int nComp = 5;
 	const unsigned int nBound[] = {1, 0, 2, 1, 1};
@@ -238,7 +238,7 @@ TEST_CASE("CellKernel time derivative Jacobian analytic vs FD", "[CellKernel],[J
 	}
 }
 
-TEST_CASE("CellKernel Jacobian analytic vs AD", "[CellKernel],[Jacobian],[AD]")
+TEST_CASE("CellKernel Jacobian analytic vs AD", "[CellKernel],[Jacobian],[AD],[CI]")
 {
 	// Enable AD before any active is created below (porosity, pore access factors, and the binding
 	// model's parameters): an active only zeroes its gradient over the currently set number of
@@ -321,8 +321,12 @@ TEST_CASE("CellKernel Jacobian analytic vs AD", "[CellKernel],[Jacobian],[AD]")
 			jac = matAna.row(0);
 			cadet::model::parts::cell::residualKernel<double, double, double, cadet::model::parts::cell::CellParameters, cadet::linalg::DenseMatrix::RowIterator, true, true>(0.0, 0u, colPos, y.data(), yDot.data(), res.data(), jac, params, cbm.buffer());
 
+			// The two residuals are the same expression evaluated once in plain arithmetic and once
+			// through the forward mode type. They are not required to agree to the last bit: the two
+			// are separate instantiations, and a compiler is free to order and to vectorise each of
+			// them differently. What is required is that they agree as numbers.
 			for (unsigned int i = 0; i < nDof; ++i)
-				CHECK(res[i] == static_cast<double>(adRes[i]));
+				CHECK(res[i] == cadet::test::makeApprox(static_cast<double>(adRes[i]), 1e-10, 1e-12));
 
 			delete[] adRes;
 			delete[] adY;
@@ -333,7 +337,7 @@ TEST_CASE("CellKernel Jacobian analytic vs AD", "[CellKernel],[Jacobian],[AD]")
 	}
 }
 
-TEST_CASE("CellKernel time derivative Jacobian analytic vs FD with dummy reaction", "[CellKernel],[Jacobian]")
+TEST_CASE("CellKernel time derivative Jacobian analytic vs FD with dummy reaction", "[CellKernel],[Jacobian],[CI]")
 {
 	const unsigned int nComp = 5;
 	const unsigned int nBound[] = {1, 0, 2, 1, 1};
@@ -420,7 +424,7 @@ TEST_CASE("CellKernel time derivative Jacobian analytic vs FD with dummy reactio
 	}
 }
 
-TEST_CASE("CellKernel Jacobian analytic vs AD with dummy reaction", "[CellKernel],[Jacobian],[AD]")
+TEST_CASE("CellKernel Jacobian analytic vs AD with dummy reaction", "[CellKernel],[Jacobian],[AD],[CI]")
 {
 	// Enable AD before any active is created below (porosity, pore access factors, and the binding
 	// model's parameters): an active only zeroes its gradient over the currently set number of
@@ -514,8 +518,12 @@ TEST_CASE("CellKernel Jacobian analytic vs AD with dummy reaction", "[CellKernel
 			jac = matAna.row(0);
 			cadet::model::parts::cell::residualKernel<double, double, double, cadet::model::parts::cell::CellParameters, cadet::linalg::DenseMatrix::RowIterator, true, true>(0.0, 0u, colPos, y.data(), yDot.data(), res.data(), jac, params, cbm.buffer());
 
+			// The two residuals are the same expression evaluated once in plain arithmetic and once
+			// through the forward mode type. They are not required to agree to the last bit: the two
+			// are separate instantiations, and a compiler is free to order and to vectorise each of
+			// them differently. What is required is that they agree as numbers.
 			for (unsigned int i = 0; i < nDof; ++i)
-				CHECK(res[i] == static_cast<double>(adRes[i]));
+				CHECK(res[i] == cadet::test::makeApprox(static_cast<double>(adRes[i]), 1e-10, 1e-12));
 
 			delete[] adRes;
 			delete[] adY;

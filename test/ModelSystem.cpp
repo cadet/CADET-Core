@@ -580,7 +580,7 @@ namespace
 
 }
 
-TEST_CASE("ModelSystem Jacobian AD vs analytic", "[ModelSystem],[Jacobian],[AD]")
+TEST_CASE("ModelSystem Jacobian AD vs analytic", "[ModelSystem],[Jacobian],[AD],[CI]")
 {
 	cadet::ad::setDirections(cadet::ad::getMaxDirections());
 	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
@@ -687,7 +687,7 @@ TEST_CASE("ModelSystem Jacobian AD vs analytic", "[ModelSystem],[Jacobian],[AD]"
 	destroyModelBuilder(mb);
 }
 
-TEST_CASE("ModelSystem time derivative Jacobian FD vs analytic", "[ModelSystem],[Jacobian],[AD]")
+TEST_CASE("ModelSystem time derivative Jacobian FD vs analytic", "[ModelSystem],[Jacobian],[AD],[CI]")
 {
 	const double h = 5e-4;
 	const double absTol = 0.0;
@@ -867,7 +867,7 @@ TEST_CASE("ModelSystem sensitivity Jacobians", "[ModelSystem],[Sensitivity]")
 	destroyModelBuilder(mb);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp all", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp all", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	const std::vector<unsigned int> sysDescription = {
 		3, 0, 1, 0,
@@ -897,7 +897,7 @@ TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp all
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian linear chain single port (specific) comp all", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian linear chain single port (specific) comp all", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	const std::vector<unsigned int> sysDescription = {
 		3, 0, 1, 0,
@@ -927,7 +927,7 @@ TEST_CASE("ModelSystem coupling Jacobian linear chain single port (specific) com
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp specific", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp specific", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	const std::vector<unsigned int> sysDescription = {
 		3, 0, 1, 0,
@@ -963,7 +963,7 @@ TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp spe
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian linear chain single port (specific) comp specific", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian linear chain single port (specific) comp specific", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	const std::vector<unsigned int> sysDescription = {
 		3, 0, 1, 0,
@@ -999,7 +999,7 @@ TEST_CASE("ModelSystem coupling Jacobian linear chain single port (specific) com
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian linear chain multi port (specific) comp all", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian linear chain multi port (specific) comp all", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	/*
 	         1     1     1
@@ -1040,7 +1040,7 @@ TEST_CASE("ModelSystem coupling Jacobian linear chain multi port (specific) comp
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian linear chain multi port (specific) comp specific", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian linear chain multi port (specific) comp specific", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	/*
 	         1     1     1
@@ -1093,7 +1093,7 @@ TEST_CASE("ModelSystem coupling Jacobian linear chain multi port (specific) comp
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian X single port (all) comp all", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian X single port (all) comp all", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	/*
 	    O--\     /--O
@@ -1131,7 +1131,7 @@ TEST_CASE("ModelSystem coupling Jacobian X single port (all) comp all", "[ModelS
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian X multi port comp all", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian X multi port comp all", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	/*
 	    O--\     /--O
@@ -1169,7 +1169,7 @@ TEST_CASE("ModelSystem coupling Jacobian X multi port comp all", "[ModelSystem],
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp twisted", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp twisted", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	const std::vector<unsigned int> sysDescription = {
 		3, 0, 1, 0,
@@ -1206,7 +1206,7 @@ TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp twi
 }
 
 
-TEST_CASE("ModelSystem coupling Jacobian circular", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian circular", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	/*
 	    ___________________
@@ -1259,7 +1259,7 @@ TEST_CASE("ModelSystem coupling Jacobian circular", "[ModelSystem],[Jacobian],[I
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian component Y", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian component Y", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	/*
 	    O--\     

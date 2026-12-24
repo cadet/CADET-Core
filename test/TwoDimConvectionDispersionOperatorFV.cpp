@@ -108,7 +108,12 @@ void testBulk2DJacobianWenoForwardBackward(int wenoOrder)
 	const int nRad = 5;
 	const int nCol = 19;
 
-	const double h = 1e-6;
+	// The difference quotient of an entry that is six orders below the largest one loses the entry
+	// to cancellation long before the step is this small: at 1e-6 the quotient of such an entry
+	// stands two per cent beside the analytic value and at 1e-8 it is zero, while from 5e-5 to
+	// 2e-4 it reproduces the analytic value and the whole comparison holds with three orders to
+	// spare. Past that the truncation of the quotient takes over.
+	const double h = 1e-4;
 	const double relTol = 9e-5;
 	const double absTol = 3e-8;
 
@@ -205,14 +210,14 @@ void testBulk2DJacobianSparsityWeno(int wenoOrder, bool forwardFlow)
 	}
 }
 
-TEST_CASE("TwoDimensionalConvectionDispersionOperatorFV Jacobian forward vs backward flow", "[2D],[Operator],[Residual],[Jacobian]")
+TEST_CASE("TwoDimensionalConvectionDispersionOperatorFV Jacobian forward vs backward flow", "[2D],[Operator],[Residual],[Jacobian],[CI]")
 {
 	// Test all WENO orders
 	for (unsigned int i = 1; i <= cadet::Weno::maxOrder(); ++i)
 		testBulk2DJacobianWenoForwardBackward(i);
 }
 
-TEST_CASE("TwoDimensionalConvectionDispersionOperatorFV Jacobian sparsity pattern vs FD", "[2D],[Operator],[Residual],[Jacobian],[SparseMatrix]")
+TEST_CASE("TwoDimensionalConvectionDispersionOperatorFV Jacobian sparsity pattern vs FD", "[2D],[Operator],[Residual],[Jacobian],[SparseMatrix],[CI]")
 {
 	SECTION("Forward flow")
 	{

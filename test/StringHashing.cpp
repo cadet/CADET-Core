@@ -293,7 +293,7 @@ using cadet::operator ""_hash;
 
 #endif
 
-TEST_CASE("String hash", "[Hash]")
+TEST_CASE("String hash", "[Hash],[CI]")
 {
 	REQUIRE(sipHashRef("Hallo", 5) == SipHash24runtime("Hallo"));
 	REQUIRE(sipHashRef("DasIstEinLangerTestAuchMitZahlenDrin12", 38) == SipHash24runtime("DasIstEinLangerTestAuchMitZahlenDrin12"));
