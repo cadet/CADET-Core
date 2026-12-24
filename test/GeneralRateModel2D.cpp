@@ -37,7 +37,7 @@
 #include <string>
 #include <vector>
 
-TEST_CASE("GRM2D LWE forward vs backward flow", "[GRM2D],[FV],[Simulation],[fixGRM2D]") // todo fix. off by a lot
+TEST_CASE("GRM2D LWE forward vs backward flow", "[GRM2D],[FV],[Simulation],[CI]")
 {
 	cadet::test::column::FVParams disc;
 
@@ -80,7 +80,7 @@ TEST_CASE("GRM2D analytical reference test for a three zone linear binding GRM w
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "000", absTol, relTol, disc, true, simDataStride);
 }
 
-TEST_CASE("GRM2D time derivative Jacobian vs FD", "[GRM2D],[FV],[UnitOp],[Residual],[Jacobian],[FDtestGRM2D]")
+TEST_CASE("GRM2D time derivative Jacobian vs FD", "[GRM2D],[FV],[UnitOp],[Residual],[Jacobian],[FDtestGRM2D],[CI]")
 {
 	cadet::test::column::testTimeDerivativeJacobianFD("COLUMN_MODEL_2D_GRM", "FV", 1e-6, 0.0, 9e-4);
 }
@@ -90,7 +90,7 @@ TEST_CASE("GRM2D rapid-equilibrium binding flux Jacobian vs FD", "[GRM2D],[FV],[
 	cadet::test::column::testArrowHeadJacobianFD("COLUMN_MODEL_2D_GRM", "FV", false, 1e-6, 5e-7);
 }
 
-TEST_CASE("GRM2D dynamic binding flux Jacobian vs FD", "[GRM2D],[FV],[UnitOp],[Residual],[Jacobian],[FDtestGRM2D]")
+TEST_CASE("GRM2D dynamic binding flux Jacobian vs FD", "[GRM2D],[FV],[UnitOp],[Residual],[Jacobian],[FDtestGRM2D],[CI]")
 {
 	cadet::test::column::testArrowHeadJacobianFD("COLUMN_MODEL_2D_GRM", true, 1e-6, 2e-9);
 }
@@ -234,7 +234,7 @@ TEST_CASE("GRM2D linear binding single particle matches spatially dependent part
 	cadet::test::particle::testLinearSpatiallyMixedParticleTypes("COLUMN_MODEL_2D_GRM", "FV", 5e-8, 5e-5);
 }
 
-TEST_CASE("GRM2D multiple spatially dependent particle types flux Jacobian vs FD", "[GRM2D],[FV],[UnitOp],[Residual],[Jacobian],[ParticleType],[FDtestGRM2D]") // todo fix. only one assertion is slightly off (5.0401-6 != 5.0247-6)
+TEST_CASE("GRM2D multiple spatially dependent particle types flux Jacobian vs FD", "[GRM2D],[FV],[UnitOp],[Residual],[Jacobian],[ParticleType],[FDtestGRM2D],[CI]")
 {
 	cadet::test::particle::testArrowHeadJacobianSpatiallyMixedParticleTypes("COLUMN_MODEL_2D_GRM", 1e-6, 1e-7, 1e-5);
 }
