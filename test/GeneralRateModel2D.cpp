@@ -127,7 +127,13 @@ TEST_CASE("GRM2D initial condition sensitivities with a single radial zone", "[G
 	cadet::test::column::testInitialConditionSensitivities(jpp);
 }
 
-TEST_CASE("GRM2D forward sensitivity vs FD", "[GRM2D],[FV],[Sensitivity],[Simulation],[failedFDtestGRM2D]") // todo fix. off by a bigger tolerance
+// The pass ratio counts a point only when the sensitivity and the difference quotient agree
+// relatively, with no absolute floor, so every point before breakthrough is counted as a
+// failure although neither side carries a signal there. Of the four parameters, CONST_COEFF
+// and SMA_KA have sensitivities around 1e-8 in this setup, in one dimension as well, so for
+// those the comparison relates noise to noise. CONNECTION names its ports in the parameter
+// id, which a two dimensional column has several of, so it is not found.
+TEST_CASE("GRM2D forward sensitivity vs FD", "[GRM2D],[FV],[Sensitivity],[Simulation],[failedFDtestGRM2D]")
 {
 	// Relative error is checked first, we use high absolute error for letting
 	// some points that are far off pass the error test, too. This is required
