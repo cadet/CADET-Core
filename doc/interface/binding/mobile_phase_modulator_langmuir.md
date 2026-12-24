@@ -87,7 +87,7 @@ For information on model equations, refer to {ref}`mobile-phase-modulator-langmu
 `MPM_LINEAR_THRESHOLD`
 
 : Concentration of the modifier component below which the exponential
-  term is linearized (optional)
+  term is linearized
 
   **Unit:** $mol~m_{MP}^{-3}$
 
