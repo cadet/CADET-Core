@@ -205,7 +205,7 @@
 
 `COL_DISPERSION_MULTIPLEX`
 
-: Multiplexing mode of $\texttt{COL_DISPERSION}$. Determines whether $\texttt{COL_DISPERSION}$ is treated as component- and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{COL_DISPERSION}$, except when $\texttt{NSEC} = \texttt{NCOMP} > 1$, where the length cannot tell mode 1 from mode 2 and this field is required. Valid modes are:
+: Multiplexing mode of $\texttt{COL_DISPERSION}$. Determines whether $\texttt{COL_DISPERSION}$ is treated as component- and/or section-independent. This field is optional. When left out, multiplexing behavior is inferred from the length of $\texttt{COL_DISPERSION}$, except when $\texttt{NSEC} = \texttt{NCOMP} > 1$, where the length cannot tell mode 1 from mode 2 and this field is required. With $\texttt{NCOMP} = 1$, modes 0 and 1 hold the same value, as do modes 2 and 3, and the component-independent mode is inferred. Valid modes are:
 
   0. Component-independent, section-independent; length of $\texttt{COL_DISPERSION}$ is $1$
   1. Component-dependent, section-independent; length of $\texttt{COL_DISPERSION}$ is $\texttt{NCOMP}$
