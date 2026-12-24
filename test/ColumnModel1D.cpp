@@ -633,7 +633,7 @@ TEST_CASE("Column_1D as LRMP numerical Benchmark with parameter sensitivities fo
 	const std::string& modelFilePath = std::string("/data/model_COL1D_LRMP_dynLin_1comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_LRMP_dynLin_1comp_sensbenchmark1_DG_P3Z8.h5");
 	const std::vector<double> absTol = { 1e-12, 1e-12, 1e-12, 1e-12 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> relTol = { 1e-08, 1e-08, 1e-08, 1e-08 };
 
 	cadet::test::column::DGParams disc(1, 3, 8);
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, true);
@@ -644,7 +644,7 @@ TEST_CASE("Column_1D as pseudo-LRMP (GRM with single FV cell) numerical Benchmar
 	const std::string& modelFilePath = std::string("/data/model_COL1D_pseudoGRM_dynLin_1comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_LRMP_dynLin_1comp_sensbenchmark1_DG_P3Z8.h5");
 	const std::vector<double> absTol = { 1e-12, 1e-12, 1e-12, 1e-12 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> relTol = { 1e-08, 1e-08, 1e-08, 1e-08 };
 
 	// FV_BOUNDARY_ORDER = 1 und disabled surfaceDiffusion (otherwise surface diffusion contributes to film diffusion when binding is dynamic)
 	auto discDGFV = cadet::test::column::createDGFVParams(1, 3, 8, 0, 0, 1);
@@ -684,8 +684,8 @@ TEST_CASE("Column_1D as GRM numerical Benchmark with parameter sensitivities for
 	// The sensitivities of param_000 and param_001 peak at about 4e7 and 8e8 and deviate from the reference by
 	// up to 1e-6 of their peak. The absolute tolerance only applies near their zero crossings, where 1e-6 was
 	// below double precision relative to the peak (measured deviation there up to 1.4e-4).
-	const std::vector<double> absTol = { 1e-9, 1e-3, 1e-3, 1e-10 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> absTol = { 1e-06, 0.1, 0.5, 1e-10 };
+	const std::vector<double> relTol = { 5e-07, 0.001, 0.01, 0.002 };
 
 	cadet::test::column::DGParams disc(1, 3, 8, 3, 1);
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "000", absTol, relTol, disc, true);
@@ -695,8 +695,8 @@ TEST_CASE("Column_1D as LRMP numerical Benchmark with parameter sensitivities fo
 {
 	const std::string& modelFilePath = std::string("/data/model_COL1D_LRMP_reqSMA_4comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_LRMP_reqSMA_4comp_sensbenchmark1_DG_P3Z8.h5");
-	const std::vector<double> absTol = { 1e-12, 1e-5, 5e-9, 1e-12 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> absTol = { 2e-09, 0.0005, 0.0005, 1e-11 };
+	const std::vector<double> relTol = { 1e-06, 0.001, 0.002, 0.0001 };
 
 	cadet::test::column::DGParams disc(1, 3, 8);
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "000", absTol, relTol, disc, true);
@@ -706,8 +706,8 @@ TEST_CASE("Column_1D with mixed general rate and homogeneous particle types and 
 {
 	const std::string& modelFilePath = std::string("/data/model_COL1D_2parTypeMixed_2comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_COL1D_2parTypeMixed_2comp_benchmark1.h5");
-	const std::vector<double> absTol = { 1e-12, 1e-12, 1e-12, 1e-12, 1e-12, 1e-12 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> absTol = { 1e-09, 5e-10, 2e-10, 1e-12, 5e-08, 1e-12 };
+	const std::vector<double> relTol = { 0.005, 0.002, 0.005, 5e-07, 1e-06, 1e-06 };
 
 	cadet::test::column::DGParams disc(1, 3, 5, 3, 1);
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, true);

@@ -63,8 +63,8 @@ TEST_CASE("LRMP numerical Benchmark with parameter sensitivities for linear case
 {
 	const std::string& modelFilePath = std::string("/data/model_COL1D_LRMP_dynLin_1comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_LRMP_dynLin_1comp_sensbenchmark1_FV_Z32.h5");
-	const std::vector<double> absTol = { 1e-12, 1e-6, 1e-6, 1e-6 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> absTol = { 1e-12, 5e-06, 2e-06, 2e-06 };
+	const std::vector<double> relTol = { 2e-08, 5e-07, 1e-08, 1e-08 };
 
 	cadet::test::column::FVParams disc(32);
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, true);
@@ -74,8 +74,8 @@ TEST_CASE("LRMP numerical Benchmark with parameter sensitivities for SMA LWE cas
 {
 	const std::string& modelFilePath = std::string("/data/model_COL1D_LRMP_reqSMA_4comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_LRMP_reqSMA_4comp_sensbenchmark1_FV_Z32.h5");
-	const std::vector<double> absTol = { 1e-12, 1e-6, 1e-6, 1e-6 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> absTol = { 5e-09, 0.002, 0.002, 1e-06 };
+	const std::vector<double> relTol = { 1e-07, 0.001, 0.0005, 1e-08 };
 
 	cadet::test::column::FVParams disc(32);
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "000", absTol, relTol, disc, true);
