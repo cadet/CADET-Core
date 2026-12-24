@@ -155,9 +155,7 @@ TEST_CASE("GRM2D consistent initialization with a non-binding component", "[GRM2
 	cadet::test::column::testConsistentInitializationNonBindingComponent("COLUMN_MODEL_2D_GRM", "FV", 1e-12, 1e-12, 0);
 }
 
-// todo fix the time derivative of the quasi-stationary bound states, the residual is of order 1e8 and
-// not a matter of tolerances. This went unnoticed while the state vector was shorter than the unit
-TEST_CASE("GRM2D consistent initialization with SMA binding", "[GRM2D],[FV],[ConsistentInit],[fixGRM2D]")
+TEST_CASE("GRM2D consistent initialization with SMA binding", "[GRM2D],[FV],[ConsistentInit],[CI]")
 {
 	std::vector<double> y(4 * 3 + 4 * 8 * 3 + 8 * 3 * 3 * (4 + 4) + 4 * 8 * 3, 0.0);
 // Optimal values:
@@ -169,7 +167,7 @@ TEST_CASE("GRM2D consistent initialization with SMA binding", "[GRM2D],[FV],[Con
 	cadet::test::util::repeat(y.data() + 4 * 3 + 4 * 8 * 3, bindingCell, 16, 3 * 8 * 3 / 2);
 	cadet::test::util::populate(y.data() + 4 * 3 + 4 * 8 * 3 + 8 * 3 * 3 * (4 + 4), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4 * 8 * 3);
 
-	cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_GRM", "FV", y.data(), 1e-14, 1e-5);
+	cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_GRM", "FV", y.data(), 1e-14, 1e-5, -1, -1, "PTC");
 }
 
 TEST_CASE("GRM2D consistent sensitivity initialization with linear binding", "[GRM2D],[FV],[ConsistentInit],[Sensitivity],[CI]")
