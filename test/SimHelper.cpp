@@ -319,6 +319,16 @@ namespace test
 		jpp.popScope();
 	}
 
+	void setTimeIntegratorTolerances(cadet::JsonParameterProvider& jpp, double absTol, double relTol)
+	{
+		jpp.pushScope("solver");
+		jpp.pushScope("time_integrator");
+		jpp.set("ABSTOL", absTol);
+		jpp.set("RELTOL", relTol);
+		jpp.popScope();
+		jpp.popScope();
+	}
+
 	void addSensitivity(cadet::JsonParameterProvider& jpp, const std::string& name, const ParameterId& id, double absTol)
 	{
 		jpp.addScope("sensitivity");

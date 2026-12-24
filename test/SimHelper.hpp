@@ -161,6 +161,14 @@ namespace test
 	void setConsistencySolver(cadet::JsonParameterProvider& jpp, const std::string& solverName);
 
 	/**
+	 * @brief Sets the error tolerances of the time integrator
+	 * @param [in,out] jpp ParameterProvider to modify
+	 * @param [in] absTol Absolute error tolerance
+	 * @param [in] relTol Relative error tolerance
+	 */
+	void setTimeIntegratorTolerances(cadet::JsonParameterProvider& jpp, double absTol, double relTol);
+
+	/**
 	 * @brief Adds a parameter sensitivity
 	 * @param [in,out] jpp ParameterProvider
 	 * @param [in] name Parameter name
