@@ -1926,7 +1926,7 @@ namespace column
 		destroyModelBuilder(mb);
 	}
 
-	void testConsistentInitializationSMABinding(const std::string& uoType, const std::string& spatialMethod, double const* const initState, double consTol, double absTol, const int reqBnd, const int useAD)
+	void testConsistentInitializationSMABinding(const std::string& uoType, const std::string& spatialMethod, double const* const initState, double consTol, double absTol, const int reqBnd, const int useAD, char const* const consistencySolver)
 	{
 		cadet::IModelBuilder* const mb = cadet::createModelBuilder();
 		REQUIRE(nullptr != mb);
@@ -1946,6 +1946,8 @@ namespace column
 					// Use some test case parameters
 					cadet::JsonParameterProvider jpp = createColumnWithSMA(uoType, spatialMethod);
 					cadet::test::setBindingMode(jpp, isKinetic);
+					if (consistencySolver)
+						cadet::test::setConsistencySolver(jpp, consistencySolver);
 					if (adEnabled)
 						cadet::ad::setDirections(cadet::ad::getMaxDirections());
 					cadet::IUnitOperation* const unit = createAndConfigureUnit(*mb, jpp);

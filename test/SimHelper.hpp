@@ -153,6 +153,14 @@ namespace test
 	void setBindingMode(cadet::JsonParameterProvider& jpp, bool isKinetic);
 
 	/**
+	 * @brief Selects the nonlinear solver used for consistent initialization
+	 * @details Sets SOLVER_NAME in the consistency_solver group of the discretization
+	 * @param [in,out] jpp ParameterProvider
+	 * @param [in] solverName Identifier of the solver, e.g. "PTC"
+	 */
+	void setConsistencySolver(cadet::JsonParameterProvider& jpp, const std::string& solverName);
+
+	/**
 	 * @brief Adds a parameter sensitivity
 	 * @param [in,out] jpp ParameterProvider
 	 * @param [in] name Parameter name

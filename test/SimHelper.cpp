@@ -306,6 +306,19 @@ namespace test
 		}
 	}
 
+	void setConsistencySolver(cadet::JsonParameterProvider& jpp, const std::string& solverName)
+	{
+		auto ms = util::makeOptionalGroupScope(jpp, "model");
+		auto us = util::makeOptionalGroupScope(jpp, "unit_000");
+
+		jpp.pushScope("discretization");
+		jpp.addScope("consistency_solver");
+		jpp.pushScope("consistency_solver");
+		jpp.set("SOLVER_NAME", solverName);
+		jpp.popScope();
+		jpp.popScope();
+	}
+
 	void addSensitivity(cadet::JsonParameterProvider& jpp, const std::string& name, const ParameterId& id, double absTol)
 	{
 		jpp.addScope("sensitivity");
