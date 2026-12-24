@@ -18,6 +18,7 @@
 #include "cadet/SolutionRecorder.hpp"
 #include "ConfigurationHelper.hpp"
 #include "model/BindingModel.hpp"
+#include "model/reaction/ConservedMoietyInitialization.hpp"
 #include "SimulationTypes.hpp"
 #include "linalg/DenseMatrix.hpp"
 #include "linalg/Norms.hpp"
@@ -1688,11 +1689,8 @@ namespace cadet
 				return;
 
 			Indexer idxr(_disc);
-			const auto& L = cm.conservedMoietyMatrix();
-			const unsigned int nMoieties = cm.numMoieties();
-			const unsigned int nEq = cm.numEquilibriumReactions();
 			const unsigned int probSize = _disc.nComp;
-			if (nMoieties + nEq != probSize)
+			if (cm.numMoieties() + cm.numEquilibriumReactions() != probSize)
 				throw InvalidParameterException("LumpedRateModelWithoutPores consistent initialization: Invalid liquid equilibrium initialization size");
 
 			linalg::DenseMatrix jacobianMatrix;
@@ -1702,53 +1700,9 @@ namespace cadet
 				LinearBufferAllocator tlmAlloc = threadLocalMem.get();
 				double* const cLocal = vecStateY + idxr.offsetC() + point * idxr.strideColNode();
 				const ColumnPosition colPos{_convDispOp.relativeCoordinate(point), 0.0, 0.0};
-				BufferedArray<double> solutionBuffer = tlmAlloc.array<double>(probSize);
-				double* const solution = static_cast<double*>(solutionBuffer);
-				std::copy_n(cLocal, probSize, solution);
-				BufferedArray<double> conservedBuffer = tlmAlloc.array<double>(nMoieties);
-				double* const conserved = static_cast<double*>(conservedBuffer);
-				cm.applyToVector(conserved, cLocal, probSize);
-				BufferedArray<double> nonlinMemBuffer = tlmAlloc.array<double>(_nonlinearSolver->workspaceSize(probSize));
-				double* const nonlinMem = static_cast<double*>(nonlinMemBuffer);
 
-				std::function<bool(double const* const, linalg::detail::DenseMatrixBase&)> jacFunc = [&](double const* const x, linalg::detail::DenseMatrixBase& mat)
-				{
-					mat.setAll(0.0);
-					for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
-					{
-						for (unsigned int comp = 0; comp < probSize; ++comp)
-							mat.native(moiety, comp) = L(moiety, comp);
-					}
-					unsigned int eqIdx = 0;
-					for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
-					{
-						if (!reaction)
-							continue;
-						reaction->analyticEquilibriumJacobian(simTime.t, simTime.secIdx, colPos, probSize, x, eqIdx, nMoieties, mat.row(nMoieties), tlmAlloc.manageRemainingMemory());
-					}
-					return eqIdx == nEq;
-				};
-
-				std::function<bool(double const* const, double* const)> resFunc = [&](double const* const x, double* const residual)
-				{
-					cm.applyToVector(residual, x, probSize);
-					for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
-						residual[moiety] -= conserved[moiety];
-					unsigned int eqIdx = 0;
-					for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
-					{
-						if (!reaction)
-							continue;
-						reaction->residualEquilibriumFlux(simTime.t, simTime.secIdx, colPos, probSize, x, residual + nMoieties, eqIdx, tlmAlloc.manageRemainingMemory());
-					}
-					return eqIdx == nEq;
-				};
-
-				const bool success = _nonlinearSolver->solve(resFunc, jacFunc, errorTol, solution, nonlinMem, jacobianMatrix, probSize);
-				const bool validFinalIterate = success || (resFunc(solution, nonlinMem) && (linalg::linfNorm(nonlinMem, probSize) <= errorTol));
-				if (validFinalIterate)
-					std::copy_n(solution, probSize, cLocal);
-				else
+				if (!solveLiquidRapidEquilibrium(cm, _reaction.getDynReactionVector("liquid"), *_nonlinearSolver, jacobianMatrix,
+					simTime.t, simTime.secIdx, colPos, cLocal, probSize, errorTol, tlmAlloc))
 					LOG(Error) << "Consistent liquid equilibrium initialization failed at axial point " << point;
 			}
 		}
@@ -2301,44 +2255,21 @@ namespace cadet
 				return;
 
 			Indexer idxr(_disc);
-			const unsigned int nMoieties = cm.numMoieties();
 			const unsigned int probSize = _disc.nComp;
 			LinearBufferAllocator tlmAlloc = threadLocalMem.get();
 			BufferedArray<double> matrixBuffer = tlmAlloc.array<double>(probSize * probSize);
-			BufferedArray<double> rhsBuffer = tlmAlloc.array<double>(probSize);
-			BufferedArray<double> scaleBuffer = tlmAlloc.array<double>(probSize);
 			BufferedArray<lapackInt_t> pivotBuffer = tlmAlloc.array<lapackInt_t>(probSize);
-			double* const rhs = static_cast<double*>(rhsBuffer);
-			double* const scaleFactors = static_cast<double*>(scaleBuffer);
 			linalg::DenseMatrixView jacobianMatrix(static_cast<double*>(matrixBuffer), static_cast<lapackInt_t*>(pivotBuffer), probSize, probSize);
 
 			for (unsigned int point = 0; point < _disc.nPoints; ++point)
 			{
 				const int pointOffset = idxr.offsetC() + point * idxr.strideColNode();
 				const ColumnPosition colPos{_convDispOp.relativeCoordinate(point), 0.0, 0.0};
-				jacobianMatrix.setAll(0.0);
-				for (unsigned int moiety = 0; moiety < nMoieties; ++moiety)
-				{
-					for (unsigned int comp = 0; comp < probSize; ++comp)
-						jacobianMatrix.native(moiety, comp) = cm.conservedMoietyMatrix()(moiety, comp);
-				}
-				unsigned int eqIdx = 0;
-				for (auto const* reaction : _reaction.getDynReactionVector("liquid"))
-				{
-					if (!reaction)
-						continue;
-					reaction->analyticEquilibriumJacobian(simTime.t, simTime.secIdx, colPos, probSize, vecStateY + pointOffset, eqIdx, nMoieties, jacobianMatrix.row(nMoieties), tlmAlloc.manageRemainingMemory());
-				}
-				cadet_assert(eqIdx == cm.numEquilibriumReactions());
 
-				cm.applyToVector(rhs, vecSensY + pointOffset, probSize);
-				for (unsigned int reaction = 0; reaction < cm.numEquilibriumReactions(); ++reaction)
-					rhs[nMoieties + reaction] = -adRes[pointOffset + nMoieties + reaction].getADValue(param);
-				jacobianMatrix.rowScaleFactors(scaleFactors);
-				jacobianMatrix.scaleRows(scaleFactors);
-				jacobianMatrix.factorize();
-				jacobianMatrix.solve(scaleFactors, rhs);
-				std::copy_n(rhs, probSize, vecSensY + pointOffset);
+				if (!solveLiquidEquilibriumSensitivity(cm, _reaction.getDynReactionVector("liquid"), jacobianMatrix,
+					simTime.t, simTime.secIdx, colPos, vecStateY + pointOffset, adRes + pointOffset, param,
+					vecSensY + pointOffset, probSize, tlmAlloc))
+					LOG(Error) << "Consistent liquid equilibrium sensitivity initialization failed at axial point " << point;
 			}
 		}
 
