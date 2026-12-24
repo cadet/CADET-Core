@@ -584,7 +584,7 @@ TEST_CASE("CSTR separate identical particle types match", "[CSTR],[Simulation],[
 	cadet::test::particle::testSeparateIdenticalParticleTypes(jpp, 1e-14, 1e-15);
 }
 
-TEST_CASE("CSTR linear binding single particle matches particle distribution", "[CSTR],[Simulation],[ParticleType],[fails]") // todo fix
+TEST_CASE("CSTR linear binding single particle matches particle distribution", "[CSTR],[Simulation],[ParticleType],[CI]")
 {
 	cadet::JsonParameterProvider jpp = createMultiParticleTypesTestCase();
 	cadet::test::particle::testLinearMixedParticleTypes(jpp, 5e-8, 5e-5);
