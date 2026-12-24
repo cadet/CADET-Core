@@ -85,9 +85,9 @@ TEST_CASE("GRM2D time derivative Jacobian vs FD", "[GRM2D],[FV],[UnitOp],[Residu
 	cadet::test::column::testTimeDerivativeJacobianFD("COLUMN_MODEL_2D_GRM", "FV", 1e-6, 0.0, 9e-4);
 }
 
-TEST_CASE("GRM2D rapid-equilibrium binding flux Jacobian vs FD", "[GRM2D],[FV],[UnitOp],[Residual],[Jacobian],[FDtestGRM2D]")
+TEST_CASE("GRM2D rapid-equilibrium binding flux Jacobian vs FD", "[GRM2D],[FV],[UnitOp],[Residual],[Jacobian],[FDtestGRM2D],[CI]")
 {
-	cadet::test::column::testArrowHeadJacobianFD("COLUMN_MODEL_2D_GRM", "FV", false, 1e-6, 5e-7);
+	cadet::test::column::testArrowHeadJacobianFD("COLUMN_MODEL_2D_GRM", false, 1e-6, 5e-7);
 }
 
 TEST_CASE("GRM2D dynamic binding flux Jacobian vs FD", "[GRM2D],[FV],[UnitOp],[Residual],[Jacobian],[FDtestGRM2D],[CI]")
