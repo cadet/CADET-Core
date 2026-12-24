@@ -1697,6 +1697,9 @@ namespace column
 					cadet::JsonParameterProvider jppAna = createLWE(uoType, spatialMethod);
 					cadet::test::setBindingMode(jppAna, isKinetic);
 					cadet::test::column::setCrossSectionArea(jppAna, uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES", 0);
+					// The reference is a difference of two simulated outlets, so it carries information
+					// only above the error the time integrator is allowed to make
+					cadet::test::setTimeIntegratorTolerances(jppAna, 1e-12, 1e-10);
 					cadet::test::addSensitivity(jppAna, paramNames[n], curParam, absTolSens[n]);
 					cadet::test::returnSensitivities(jppAna, 0);
 					if (disableSensErrorTest)
@@ -1711,6 +1714,7 @@ namespace column
 					// Setup FD simulation
 					cadet::JsonParameterProvider jppFD = createLWE(uoType, spatialMethod);
 					cadet::test::setBindingMode(jppFD, isKinetic);
+					cadet::test::setTimeIntegratorTolerances(jppFD, 1e-12, 1e-10);
 					cadet::test::column::setCrossSectionArea(jppFD, uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES", 0);
 
 					// Configure FD simulation
