@@ -87,7 +87,7 @@
 
   * - **Type:** double
     - **Range:** $\ge 0$
-    - **Length:** NTOTALBND
+    - **Length:** NCOMP
   ```
 
 `COL_LOGKEQ_SALT_POWEXP`
@@ -98,7 +98,7 @@
 
   * - **Type:** double
     - **Range:** $\ge 0$
-    - **Length:** NTOTALBND
+    - **Length:** NCOMP
   ```
 
 `COL_LOGKEQ_SALT_POWFACT`
@@ -109,7 +109,7 @@
 
   * - **Type:** double
     - **Range:** $\ge 0$
-    - **Length:** NTOTALBND
+    - **Length:** NCOMP
   ```
 
 `COL_LOGKEQ_SALT_EXPFACT`
@@ -120,7 +120,7 @@
 
   * - **Type:** double
     - **Range:** $\ge 0$
-    - **Length:** NTOTALBND
+    - **Length:** NCOMP
   ```
 
 `COL_LOGKEQ_SALT_EXPARGMULT`
@@ -131,7 +131,7 @@
 
   * - **Type:** double
     - **Range:** $\ge 0$
-    - **Length:** NTOTALBND
+    - **Length:** NCOMP
   ```
 
 `COL_BPP_PH_EXP`
@@ -143,7 +143,7 @@
 
   * - **Type:** double
     - **Range:** $\ge 0$
-    - **Length:** NTOTALBND
+    - **Length:** NCOMP
   ```
 
 `COL_BPP_SALT_POWFACT`
@@ -154,7 +154,7 @@
 
   * - **Type:** double
     - **Range:** $\ge 0$
-    - **Length:** NTOTALBND
+    - **Length:** NCOMP
   ```
 
 `COL_BPP_SALT_POWEXP`
@@ -165,7 +165,7 @@
 
   * - **Type:** double
     - **Range:** $\ge 0$
-    - **Length:** NTOTALBND
+    - **Length:** NCOMP
   ```
 
 `COL_BPP_SALT_EXPFACT`
@@ -176,7 +176,7 @@
 
   * - **Type:** double
     - **Range:** $\ge 0$
-    - **Length:** NTOTALBND
+    - **Length:** NCOMP
   ```
 
 `COL_BPP_SALT_EXPARGMULT`
@@ -187,7 +187,7 @@
 
   * - **Type:** double
     - **Range:** $\ge 0$
-    - **Length:** NTOTALBND
+    - **Length:** NCOMP
   ```
 
 `COL_PROTEIN_RADIUS`
@@ -200,7 +200,7 @@
 
   * - **Type:** double
     - **Range:** $\ge 0$
-    - **Length:** NTOTALBND
+    - **Length:** NCOMP
   ```
 
 `COL_KKIN`
@@ -213,7 +213,7 @@
 
   * - **Type:** double
     - **Range:** $\ge 0$
-    - **Length:** NTOTALBND
+    - **Length:** NCOMP
   ```
 
 `COL_LINEAR_THRESHOLD`
