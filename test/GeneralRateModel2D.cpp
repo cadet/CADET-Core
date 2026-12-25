@@ -35,6 +35,7 @@
 #include <cmath>
 #include <limits>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 TEST_CASE("GRM2D LWE forward vs backward flow", "[GRM2D],[FV],[Simulation],[CI]")
@@ -603,4 +604,43 @@ TEST_CASE("GRM2D rejects a section dependent film diffusion with too few section
 
 	cadet::Driver drv;
 	REQUIRE_THROWS_WITH(drv.configure(jpp), Catch::Contains("Field FILM_DIFFUSION has 2 elements, but 1 (one section) or 3 (3 sections) are required"));
+}
+
+// A radially resolved unit stores its initial conditions per radial zone. The radius independent
+// id must therefore address the first zone only, not the whole array, or it spells components and
+// particle types the model does not have and a sensitivity of one of them reads out of bounds.
+// Parameters such as CONNECTION and COL_POROSITY put ports and radial zones in these two fields
+// by design, so the check is limited to the initial conditions.
+TEST_CASE("GRM2D registers no initial condition outside the model dimensions", "[GRM2D],[FV],[Parameter],[CI]")
+{
+	cadet::JsonParameterProvider jpp = createLWE("COLUMN_MODEL_2D_GRM", "FV");
+
+	jpp.pushScope("model");
+	jpp.pushScope("unit_000");
+	const unsigned int nComp = static_cast<unsigned int>(jpp.getInt("NCOMP"));
+	const unsigned int nParType = jpp.exists("NPARTYPE") ? static_cast<unsigned int>(jpp.getInt("NPARTYPE")) : 1u;
+	jpp.popScope();
+	jpp.popScope();
+
+	cadet::Driver drv;
+	drv.configure(jpp);
+
+	const std::unordered_map<cadet::ParameterId, double> params = drv.simulator()->getAllParameterValues();
+	REQUIRE(!params.empty());
+
+	const cadet::StringHash initC = cadet::hashStringRuntime("INIT_C");
+	const cadet::StringHash initCp = cadet::hashStringRuntime("INIT_CP");
+
+	unsigned int nChecked = 0;
+	for (const std::pair<const cadet::ParameterId, double>& p : params)
+	{
+		if ((p.first.name != initC) && (p.first.name != initCp))
+			continue;
+
+		++nChecked;
+		CHECK(p.first.component < nComp);
+		if (p.first.particleType != cadet::ParTypeIndep)
+			CHECK(p.first.particleType < nParType);
+	}
+	CHECK(nChecked > 0);
 }
