@@ -24,8 +24,12 @@
 #include "JacobianHelper.hpp"
 #include "ColumnTests.hpp"
 #include "Utils.hpp"
+#include "SimHelper.hpp"
+#include "common/Driver.hpp"
 #include "Dummies.hpp"
 #include "model/UnitOperation.hpp"
+
+const char* getTestDirectory();
 
 #include <limits>
 #include <vector>
@@ -1294,4 +1298,56 @@ TEST_CASE("ModelSystem coupling Jacobian component Y", "[ModelSystem],[Jacobian]
 	};
 
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
+}
+
+// Every system test so far wires its units once and leaves them wired. A system may change its
+// connections between sections, which is what carries a simulated moving bed around its zones,
+// and nothing covered more than a single switch for a system of columns. Splitting a section by
+// a switch that repeats the wiring already in force must leave the solution untouched, so the
+// comparison needs no reference beyond the system itself.
+TEST_CASE("ModelSystem repeating a connection switch changes nothing", "[ModelSystem],[Simulation],[CI]")
+{
+	const std::string setupFile = std::string(getTestDirectory()) + "/data/config_acyclicSystem1_LRMP_linBnd_1comp.json";
+
+	const auto outletOf = [&](bool repeatSwitch)
+	{
+		cadet::JsonParameterProvider jpp(cadet::JsonParameterProvider::fromFile(setupFile));
+
+		if (repeatSwitch)
+		{
+			jpp.pushScope("model");
+			jpp.pushScope("connections");
+
+			jpp.pushScope("switch_000");
+			const std::vector<double> conn = jpp.getDoubleArray("CONNECTIONS");
+			jpp.popScope();
+
+			jpp.set("NSWITCHES", 2);
+			jpp.addScope("switch_001");
+			jpp.pushScope("switch_001");
+			jpp.set("SECTION", 1);
+			jpp.set("CONNECTIONS", conn);
+			jpp.popScope();
+
+			jpp.popScope();
+			jpp.popScope();
+		}
+
+		cadet::Driver drv;
+		drv.configure(jpp);
+		drv.run();
+
+		cadet::InternalStorageUnitOpRecorder const* const rec = drv.solution()->unitOperation(6);
+		double const* const out = rec->outlet();
+		return std::vector<double>(out, out + rec->numDataPoints() * rec->numComponents() * rec->numOutletPorts());
+	};
+
+	const std::vector<double> once = outletOf(false);
+	const std::vector<double> twice = outletOf(true);
+
+	REQUIRE(once.size() == twice.size());
+	REQUIRE(once.size() > 0);
+
+	for (std::size_t i = 0; i < once.size(); ++i)
+		CHECK(once[i] == cadet::test::makeApprox(twice[i], 1e-10, 1e-12));
 }
