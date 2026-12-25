@@ -281,6 +281,25 @@ TEST_CASE("CSTR vs analytic solution (V decreasing) w/o binding model", "[CSTR],
 	});
 }
 
+TEST_CASE("CSTR vs analytic solution (V draining to empty) w/o binding model", "[CSTR],[Simulation],[CI]")
+{
+	cadet::JsonParameterProvider jpp = createCSTRBenchmark(1, 20.0, 1.0);
+	cadet::test::setSectionTimes(jpp, {0.0, 20.0});
+	cadet::test::setInitialConditions(jpp, {1.0}, {}, 10.0);
+	cadet::test::setInletProfile(jpp, 0, 0, 0.0, 0.0, 0.0, 0.0);
+	cadet::test::setFlowRates(jpp, 0, 0.0, 0.5, 0.0);
+
+	// A tank that drains through its outlet alone loses liquid and solute in the same proportion,
+	// so the concentration stays where it started while the volume runs out. The section ends at
+	// the moment the tank is empty, which is where the balance turns from differential to
+	// algebraic and the integration has to stay on its feet.
+	runSim(jpp, [](double t) {
+			return 1.0;
+		},
+		[](double t) {
+			return 10.0 - 0.5 * t;
+	});
+}
 TEST_CASE("CSTR vs analytic solution (V growing from zero) w/o binding model", "[CSTR],[Simulation],[CI]")
 {
 	cadet::JsonParameterProvider jpp = createCSTRBenchmark(1, 100.0, 1.0);
