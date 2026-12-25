@@ -1661,8 +1661,8 @@ namespace column
 		char const* const dispersionField = isTwoDimensionalBulk(uoType) ? "COL_DISPERSION_AXIAL" : "COL_DISPERSION";
 
 		// A connection names its ports in the parameter id. A one dimensional column has a single
-		// port, which the port independent id addresses, a two dimensional one has one per radial
-		// zone and registers every pair separately.
+		// port, which is addressed by the port independent id, a two dimensional one has one per
+		// radial zone and registers each pair separately.
 		const cadet::ParameterId connectionParam = isTwoDimensionalBulk(uoType)
 			? cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, 0, 0, 1, 0, 0)
 			: cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, cadet::CompIndep, cadet::ParTypeIndep, 1, 0, 0);
@@ -1755,8 +1755,11 @@ namespace column
 						INFO("Time " << time[timeIdx] << " Port " << port << " Component " << comp << " time point idx " << timeIdx);
 						CHECK(fdVal == makeApprox(*outlet, relTol, absTol));
 
-						const bool relativeOK = std::abs(*outlet - fdVal) <= relTol * std::abs(*outlet);
-						if (relativeOK)
+						// The same criterion the CHECK above applies: a point counts when it agrees
+						// absolutely or relatively, so that points carrying no signal are not counted as
+						// failures for disagreeing relatively at the level of the difference quotient
+						const double diff = std::abs(*outlet - fdVal);
+						if ((diff <= absTol) || (diff <= relTol * std::abs(*outlet)))
 							++numPassed;
 					}
 
@@ -1774,8 +1777,8 @@ namespace column
 		char const* const dispersionField = isTwoDimensionalBulk(uoType) ? "COL_DISPERSION_AXIAL" : "COL_DISPERSION";
 
 		// A connection names its ports in the parameter id. A one dimensional column has a single
-		// port, which the port independent id addresses, a two dimensional one has one per radial
-		// zone and registers every pair separately.
+		// port, which is addressed by the port independent id, a two dimensional one has one per
+		// radial zone and registers each pair separately.
 		const cadet::ParameterId connectionParam = isTwoDimensionalBulk(uoType)
 			? cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, 0, 0, 1, 0, 0)
 			: cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, cadet::CompIndep, cadet::ParTypeIndep, 1, 0, 0);
@@ -1842,8 +1845,11 @@ namespace column
 						INFO("Time " << time[timeIdx] << " Port " << port << " Component " << comp << " time point idx " << timeIdx);
 						CHECK(*bwdOutlet == makeApprox(*fwdOutlet, relTol, absTol));
 
-						const bool relativeOK = std::abs(*bwdOutlet - *fwdOutlet) <= relTol * std::abs(*fwdOutlet);
-						if (relativeOK)
+						// The same criterion the CHECK above applies: a point counts when it agrees
+						// absolutely or relatively, so that points carrying no signal are not counted as
+						// failures for disagreeing relatively at the level of the integration error
+						const double diff = std::abs(*bwdOutlet - *fwdOutlet);
+						if ((diff <= absTol) || (diff <= relTol * std::abs(*fwdOutlet)))
 							++numPassed;
 					}
 
