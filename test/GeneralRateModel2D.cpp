@@ -19,6 +19,7 @@
 #include "Weno.hpp"
 #include "Utils.hpp"
 #include "JsonTestModels.hpp"
+#include "SimHelper.hpp"
 #include "JacobianHelper.hpp"
 #include "cadet/ModelBuilder.hpp"
 #include "ModelBuilderImpl.hpp"
@@ -228,7 +229,47 @@ TEST_CASE("GRM2D linear binding single particle matches particle distribution", 
 	cadet::test::particle::testLinearMixedParticleTypes("COLUMN_MODEL_2D_GRM", "FV", 5e-8, 5e-5);
 }
 
-TEST_CASE("GRM2D multiple particle types Jacobian analytic vs AD", "[GRM2D],[FV],[Jacobian],[AD],[ParticleType],[fixGRM2D]") // todo fix. AD and analytical Jacobians dont match
+// Automatic differentiation supplies the particle blocks of the Jacobian, the bulk transport
+// block is assembled analytically either way. A model that forgets the latter in AD mode still
+// integrates, but solves with a bulk block of zeros and silently returns a different answer.
+TEST_CASE("GRM2D LWE matches with an AD Jacobian", "[GRM2D],[Simulation],[AD],[CI]")
+{
+	const std::string spatialMethod = GENERATE(std::string("FV"), std::string("DG"));
+	DYNAMIC_SECTION("Spatial method " << spatialMethod)
+	{
+		const auto outletOf = [&](bool analyticJac)
+		{
+			cadet::JsonParameterProvider jpp = createLWE("COLUMN_MODEL_2D_GRM", spatialMethod);
+			// The two runs are compared against each other, so the integration error has to stay
+			// well below the difference a wrong Jacobian makes
+			cadet::test::setTimeIntegratorTolerances(jpp, 1e-12, 1e-10);
+			jpp.pushScope("model");
+			jpp.pushScope("unit_000");
+			jpp.pushScope("discretization");
+			jpp.set("USE_ANALYTIC_JACOBIAN", analyticJac);
+			jpp.popScope();
+			jpp.popScope();
+			jpp.popScope();
+
+			cadet::Driver drv;
+			drv.configure(jpp);
+			drv.run();
+
+			cadet::InternalStorageUnitOpRecorder const* const rec = drv.solution()->unitOperation(0);
+			double const* const out = rec->outlet();
+			return std::vector<double>(out, out + rec->numDataPoints() * rec->numComponents() * rec->numOutletPorts());
+		};
+
+		const std::vector<double> analytic = outletOf(true);
+		const std::vector<double> ad = outletOf(false);
+		REQUIRE(analytic.size() == ad.size());
+		REQUIRE(analytic.size() > 0);
+
+		for (std::size_t i = 0; i < analytic.size(); ++i)
+			CHECK(analytic[i] == cadet::test::makeApprox(ad[i], 1e-4, 1e-10));
+	}
+}
+TEST_CASE("GRM2D multiple particle types Jacobian analytic vs AD", "[GRM2D],[FV],[Jacobian],[AD],[ParticleType],[CI]")
 {
 	cadet::test::particle::testJacobianMixedParticleTypes("COLUMN_MODEL_2D_GRM", "FV");
 }
