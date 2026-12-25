@@ -652,9 +652,10 @@ TEST_CASE("GRM2D rejects a section dependent film diffusion with too few section
 // particle types the model does not have and a sensitivity of one of them reads out of bounds.
 // Parameters such as CONNECTION and COL_POROSITY put ports and radial zones in these two fields
 // by design, so the check is limited to the initial conditions.
-TEST_CASE("GRM2D registers no initial condition outside the model dimensions", "[GRM2D],[FV],[Parameter],[CI]")
+TEST_CASE("GRM2D registers no initial condition outside the model dimensions", "[GRM2D],[Parameter],[CI]")
 {
-	cadet::JsonParameterProvider jpp = createLWE("COLUMN_MODEL_2D_GRM", "FV");
+	const std::string spatialMethod = GENERATE(std::string("FV"), std::string("DG"));
+	cadet::JsonParameterProvider jpp = createLWE("COLUMN_MODEL_2D_GRM", spatialMethod);
 
 	jpp.pushScope("model");
 	jpp.pushScope("unit_000");
