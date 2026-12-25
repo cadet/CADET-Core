@@ -24,6 +24,7 @@
 #include <unordered_map>
 #include <string>
 #include <vector>
+#include <limits>
 
 /*<codegen>
 {
@@ -208,6 +209,30 @@ protected:
 		const ParamType refQ = static_cast<ParamType>(p->refQ);
 		const CpStateParamType yCp0_divRef = yCp[0] / refC0;
 		const StateParamType q0_bar_divRef = q0_bar / refQ;
+
+		// The powers below are fractional, so they are only defined while the free ligand
+		// concentration and the salt in the liquid phase are both positive. An iterate that leaves
+		// that range is reported as a recoverable failure, so that the caller can shorten the step
+		// that produced it, rather than filling the residual with the not a number a power of a
+		// negative base returns.
+		// The rows are left as not a number rather than zeroed, so that a caller which does not read
+		// the status still has the residual it would have had before, and the check for a finite
+		// residual that the system of units performs still reports the point as one to step back from.
+		// Written so that a value that is not a number fails the test as well, which a comparison
+		// against zero would not do.
+		if (!(static_cast<double>(q0_bar) > 0.0) || !(static_cast<double>(yCp[0]) > 0.0))
+		{
+			bndIdx = 1;
+			for (int i = 1; i < _nComp; ++i)
+			{
+				if (_nBoundStates[i] == 0)
+					continue;
+
+				res[bndIdx] = std::numeric_limits<double>::quiet_NaN();
+				++bndIdx;
+			}
+			return 1;
+		}
 
 		// Protein fluxes: -k_{a,i} * c_{p,i} * \bar{q}_0^{nu_i / nu_0} + k_{d,i} * q_i * c_{p,0}^{nu_i / nu_0}
 		bndIdx = 1;
