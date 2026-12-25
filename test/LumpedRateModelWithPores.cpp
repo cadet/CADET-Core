@@ -16,6 +16,7 @@
 #include "ParticleHelper.hpp"
 #include "ReactionModelTests.hpp"
 #include "JsonTestModels.hpp"
+#include "SimHelper.hpp"
 #include "Weno.hpp"
 #include "Utils.hpp"
 
@@ -118,6 +119,28 @@ TEST_CASE("LRMP forward sensitivity forward vs backward flow", "[LRMP],[FV],[Sen
 	const double relTols[] = {2e-3, 1e-7, 2e-2, 1e-4};
 	const double passRatio[] = {0.99, 0.99, 0.98, 0.99}; // todo? works for 0.79, 0.99, 0.98, 0.99
 	cadet::test::column::testFwdSensSolutionForwardBackward("LUMPED_RATE_MODEL_WITH_PORES", "FV", absTols, relTols, passRatio);
+}
+
+// A multi state isotherm gives the solid phase more bound states than the column has
+// components, so the stride of the solid phase differs from that of the liquid phase and the
+// bound states of one component are no longer one apart. Only the cell kernel was ever checked
+// with such an isotherm, never a unit operation built around one.
+TEST_CASE("LRMP with two identical bound states matches a single state", "[LRMP],[FV],[Simulation],[MultiState],[CI]")
+{
+	// Two identical states adsorb at twice the rate of the one they were split from and desorb
+	// from the sum of what they hold, so the reference carries twice the adsorption rate.
+	cadet::JsonParameterProvider jppRef = createLWE("LUMPED_RATE_MODEL_WITH_PORES", "FV");
+	cadet::test::column::scaleSMAAdsorptionRates(jppRef, 2.0);
+
+	cadet::JsonParameterProvider jppMs = createLWE("LUMPED_RATE_MODEL_WITH_PORES", "FV");
+	cadet::test::column::setMultiStateSMABinding(jppMs);
+
+	// The two columns are compared against each other, so their integration error has to stay
+	// below the difference the equivalence itself allows
+	cadet::test::setTimeIntegratorTolerances(jppRef, 1e-12, 1e-10);
+	cadet::test::setTimeIntegratorTolerances(jppMs, 1e-12, 1e-10);
+
+	cadet::test::column::testEqualResults(jppRef, jppMs, 1e-10, 1e-8, 0);
 }
 
 TEST_CASE("LRMP consistent initialization with linear binding", "[LRMP],[FV],[ConsistentInit],[CI]")

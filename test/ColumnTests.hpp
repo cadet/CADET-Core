@@ -677,6 +677,8 @@ namespace column
 	 */
 	void testTimeDerivativeJacobianFD(const std::string& uoType, const std::string& spatialMethod, double h = 1e-6, double absTol = 0.0, double relTol = std::numeric_limits<float>::epsilon() * 100.0);
 
+	void testTimeDerivativeJacobianFD(JsonParameterProvider& jpp, double h = 1e-6, double absTol = 0.0, double relTol = std::numeric_limits<float>::epsilon() * 100.0);
+
 	/**
 	 * @brief Checks the bottom macro row and right macro column of the Jacobian against FD
 	 * @details Uses centered finite differences to check the flux part of the Jacobian.
@@ -789,6 +791,13 @@ namespace column
 	 */
 	void testConsistentInitializationNonBindingComponent(const std::string& uoType, const std::string& spatialMethod, double consTol, double absTol, const int useAD = -1);
 
+	/**
+	 * @brief Replaces the binding model of a column by a multi state steric mass action isotherm
+	 * @param [in,out] jpp ParameterProvider to modify
+	 */
+	void scaleSMAAdsorptionRates(JsonParameterProvider& jpp, double factor);
+
+	void setMultiStateSMABinding(JsonParameterProvider& jpp);
 	/**
 	 * @brief Checks consistent initialization using a model with SMA binding
 	 * @details Assumes column-like unit models and checks the residual of the model equations after

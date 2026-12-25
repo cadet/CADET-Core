@@ -178,6 +178,28 @@ TEST_CASE("GRM forward sensitivity forward vs backward flow", "[GRM],[FV],[Sensi
 	cadet::test::column::testFwdSensSolutionForwardBackward("GENERAL_RATE_MODEL", "FV", absTols, relTols, passRatio);
 }
 
+// A multi state isotherm gives the solid phase more bound states than the column has
+// components, so the stride of the solid phase differs from that of the liquid phase and the
+// bound states of one component are no longer one apart. Only the cell kernel was ever checked
+// with such an isotherm, never a unit operation built around one.
+TEST_CASE("GRM with two identical bound states matches a single state", "[GRM],[FV],[Simulation],[MultiState],[CI]")
+{
+	// Two identical states adsorb at twice the rate of the one they were split from and desorb
+	// from the sum of what they hold, so the reference carries twice the adsorption rate.
+	cadet::JsonParameterProvider jppRef = createLWE("GENERAL_RATE_MODEL", "FV");
+	cadet::test::column::scaleSMAAdsorptionRates(jppRef, 2.0);
+
+	cadet::JsonParameterProvider jppMs = createLWE("GENERAL_RATE_MODEL", "FV");
+	cadet::test::column::setMultiStateSMABinding(jppMs);
+
+	// The two columns are compared against each other, so their integration error has to stay
+	// below the difference the equivalence itself allows
+	cadet::test::setTimeIntegratorTolerances(jppRef, 1e-12, 1e-10);
+	cadet::test::setTimeIntegratorTolerances(jppMs, 1e-12, 1e-10);
+
+	cadet::test::column::testEqualResults(jppRef, jppMs, 1e-10, 1e-8, 0);
+}
+
 TEST_CASE("GRM consistent initialization with linear binding", "[GRM],[FV],[ConsistentInit],[CI]")
 {
 	cadet::test::column::testConsistentInitializationLinearBinding("GENERAL_RATE_MODEL", "FV", 1e-12, 1e-12);
