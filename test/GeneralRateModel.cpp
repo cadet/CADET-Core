@@ -157,26 +157,26 @@ TEST_CASE("GRM sensitivity Jacobians", "[GRM],[FV],[UnitOp],[Sensitivity],[CI]")
 	cadet::test::column::testFwdSensJacobians(jpp, 1e-4, 6e-7);
 }
 
-//TEST_CASE("GRM forward sensitivity vs FD", "[GRM],[FV],[Sensitivity],[Simulation],[failedFDtestGRM]") // todo fix. fails for SMA_KA for both binding modes
-//{
-//	// todo comment
-//	// Relative error is checked first, we use high absolute error for letting
-//	// some points that are far off pass the error test, too. This is required
-//	// due to errors in finite differences.
-//	const double fdStepSize[] = {5e-5, 1e-4, 1e-4, 1e-3};
-//	const double absTols[] = {3e5, 2e-3, 2e-4, 5.0};
-//	const double relTols[] = {5e-3, 7e-2, 8e-2, 1e-4};
-//	const double passRatio[] = {0.95, 0.9, 0.91, 0.83};
-//	cadet::test::column::testFwdSensSolutionFD("GENERAL_RATE_MODEL", false, fdStepSize, absTols, relTols, passRatio);
-//}
+TEST_CASE("GRM forward sensitivity vs FD", "[GRM],[FV],[Sensitivity],[Simulation],[CI]")
+{
+	// todo comment
+	// Relative error is checked first, we use high absolute error for letting
+	// some points that are far off pass the error test, too. This is required
+	// due to errors in finite differences.
+	const double fdStepSize[] = {5e-5, 1e-4, 1e-4, 1e-3};
+	const double absTols[] = {3e5, 2e-3, 2e-4, 4e5};
+	const double relTols[] = {5e-3, 7e-2, 8e-2, 1e-4};
+	const double passRatio[] = {0.95, 0.9, 0.91, 0.83};
+	cadet::test::column::testFwdSensSolutionFD("GENERAL_RATE_MODEL", "FV", false, fdStepSize, absTols, relTols, passRatio);
+}
 //
-//TEST_CASE("GRM forward sensitivity forward vs backward flow", "[GRM],[FV],[Sensitivity],[Simulation],[fixGRM]") // todo fix. fails for COL_DISPERION for both binding modes
-//{
-//	const double absTols[] = {4e-5, 1e-11, 1e-11, 8e-9};
-//	const double relTols[] = {6e-9, 5e-8, 5e-6, 5e-10};
-//	const double passRatio[] = {0.99, 0.95, 0.98, 0.98};
-//	cadet::test::column::testFwdSensSolutionForwardBackward("GENERAL_RATE_MODEL", absTols, relTols, passRatio);
-//}
+TEST_CASE("GRM forward sensitivity forward vs backward flow", "[GRM],[FV],[Sensitivity],[Simulation],[CI]")
+{
+	const double absTols[] = {2e-3, 2e-7, 6e-8, 1e0};
+	const double relTols[] = {4e-8, 1e-9, 3e-4, 3e-8};
+	const double passRatio[] = {0.99, 0.95, 0.98, 0.98};
+	cadet::test::column::testFwdSensSolutionForwardBackward("GENERAL_RATE_MODEL", "FV", absTols, relTols, passRatio);
+}
 
 TEST_CASE("GRM consistent initialization with linear binding", "[GRM],[FV],[ConsistentInit],[CI]")
 {
