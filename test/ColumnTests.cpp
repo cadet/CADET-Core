@@ -1679,7 +1679,7 @@ namespace column
 		}
 	}
 
-	void testFwdSensSolutionFD(const std::string& uoType, const std::string& spatialMethod, bool disableSensErrorTest, double const* fdStepSize, double const* absTols, double const* relTols, double const* passRates)
+	void testFwdSensSolutionFD(const std::string& uoType, const std::string& spatialMethod, bool disableSensErrorTest, double const* fdStepSize, double const* absTols, double const* relTols, double const* passRates, double integratorAbsTol, double integratorRelTol)
 	{
 		// A two dimensional bulk names its dispersion per direction
 		char const* const dispersionField = isTwoDimensionalBulk(uoType) ? "COL_DISPERSION_AXIAL" : "COL_DISPERSION";
@@ -1719,7 +1719,7 @@ namespace column
 					cadet::test::column::setFlowDirection(jppAna, false);
 					// The reference is a difference of two simulated outlets, so it carries information
 					// only above the error the time integrator is allowed to make
-					cadet::test::setTimeIntegratorTolerances(jppAna, 1e-12, 1e-10);
+					cadet::test::setTimeIntegratorTolerances(jppAna, integratorAbsTol, integratorRelTol);
 					cadet::test::addSensitivity(jppAna, paramNames[n], curParam, absTolSens[n]);
 					cadet::test::returnSensitivities(jppAna, 0);
 					if (disableSensErrorTest)
@@ -1734,7 +1734,7 @@ namespace column
 					// Setup FD simulation
 					cadet::JsonParameterProvider jppFD = createSensitivityLWE(uoType, spatialMethod);
 					cadet::test::setBindingMode(jppFD, isKinetic);
-					cadet::test::setTimeIntegratorTolerances(jppFD, 1e-12, 1e-10);
+					cadet::test::setTimeIntegratorTolerances(jppFD, integratorAbsTol, integratorRelTol);
 					cadet::test::column::setFlowDirection(jppFD, false);
 
 					// Configure FD simulation

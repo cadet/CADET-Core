@@ -745,8 +745,10 @@ namespace column
 	 * @param [in] absTols Array with absolute error tolerances
 	 * @param [in] relTols Array with relative error tolerances
 	 * @param [in] passRates Array with rates of relative error test passes
+	 * @param [in] integratorAbsTol Absolute error tolerance of the time integrator
+	 * @param [in] integratorRelTol Relative error tolerance of the time integrator
 	 */
-	void testFwdSensSolutionFD(const std::string& uoType, const std::string& spatialMethod, bool disableSensErrorTest, double const* fdStepSize, double const* absTols, double const* relTols, double const* passRates);
+	void testFwdSensSolutionFD(const std::string& uoType, const std::string& spatialMethod, bool disableSensErrorTest, double const* fdStepSize, double const* absTols, double const* relTols, double const* passRates, double integratorAbsTol = 1e-12, double integratorRelTol = 1e-10);
 
 	/**
 	 * @brief Checks the forward sensitivity solution with forward flow against the one using backward flow
