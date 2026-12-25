@@ -1430,6 +1430,11 @@ int GeneralRateModel2DFV::residual(const SimulationTime& simTime, const ConstSim
 			// Extract Jacobian
 			extractJacobianFromAD(adJac.adRes, adJac.adDirOffset);
 
+			// Automatic differentiation yields the particle blocks alone, so the Jacobian of the bulk
+			// transport is assembled from the state here, as the analytic path does. Without it the
+			// bulk block stays zero and every solve with it is wrong.
+			residualBulk<double, double, double, true>(simTime.t, simTime.secIdx, simState.vecStateY, simState.vecStateYdot, _tempState, threadLocalMem);
+
 			return retCode;
 		}
 #else
