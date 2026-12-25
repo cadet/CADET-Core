@@ -609,7 +609,7 @@ namespace column
 			jpp.popScope();
 	}
 
-	void setCrossSectionArea(cadet::JsonParameterProvider& jpp, bool useTotalPorosity, int dir)
+	void setFlowDirection(cadet::JsonParameterProvider& jpp, bool forward)
 	{
 		int level = 0;
 
@@ -624,21 +624,7 @@ namespace column
 			++level;
 		}
 
-		// The interstitial velocity is not an input any more: it follows from the volumetric flow
-		// rate and the area, which is what this helper sets. The value below is the one the
-		// benchmarks were built around, so the area it yields is the historical one.
-		const double velocity = 5.75e-4;
-
-		double por = 0.0;
-		if (useTotalPorosity && (jpp.exists("TOTAL_POROSITY")))
-			por = jpp.getDouble("TOTAL_POROSITY");
-		else
-			por = jpp.getDouble("COL_POROSITY");
-
-		// Assume a volumetric flow rate of 1.0 m^3/s
-		jpp.set("CROSS_SECTION_AREA", 1.0 / (velocity * por));
-
-		jpp.set("FLOW_DIRECTION", (dir > 0) ? 1.0 : -1.0);
+		jpp.set("FLOW_DIRECTION", forward ? 1.0 : -1.0);
 
 		for (int l = 0; l < level; ++l)
 			jpp.popScope();
@@ -1699,7 +1685,7 @@ namespace column
 					// Setup simulation including forward sensitivities
 					cadet::JsonParameterProvider jppAna = createLWE(uoType, spatialMethod);
 					cadet::test::setBindingMode(jppAna, isKinetic);
-					cadet::test::column::setCrossSectionArea(jppAna, uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES", 0);
+					cadet::test::column::setFlowDirection(jppAna, false);
 					// The reference is a difference of two simulated outlets, so it carries information
 					// only above the error the time integrator is allowed to make
 					cadet::test::setTimeIntegratorTolerances(jppAna, 1e-12, 1e-10);
@@ -1718,7 +1704,7 @@ namespace column
 					cadet::JsonParameterProvider jppFD = createLWE(uoType, spatialMethod);
 					cadet::test::setBindingMode(jppFD, isKinetic);
 					cadet::test::setTimeIntegratorTolerances(jppFD, 1e-12, 1e-10);
-					cadet::test::column::setCrossSectionArea(jppFD, uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES", 0);
+					cadet::test::column::setFlowDirection(jppFD, false);
 
 					// Configure FD simulation
 					cadet::Driver drvLeft;
@@ -1804,7 +1790,7 @@ namespace column
 					// Setup simulation including forward sensitivities
 					cadet::JsonParameterProvider jpp = createLWE(uoType, spatialMethod);
 					cadet::test::setBindingMode(jpp, isKinetic);
-					cadet::test::column::setCrossSectionArea(jpp, uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES", 1);
+					cadet::test::column::setFlowDirection(jpp, true);
 					cadet::test::addSensitivity(jpp, paramNames[n], curParam, absTolSens[n]);
 					cadet::test::returnSensitivities(jpp, 0, true);
 					cadet::test::disableSensitivityErrorTest(jpp);
