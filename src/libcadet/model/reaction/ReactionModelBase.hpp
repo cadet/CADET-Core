@@ -32,6 +32,29 @@ namespace model
 {
 
 /**
+ * @brief Writes a reaction group index into the section field of every registered parameter id
+ * @details See IDynamicReactionModel::setReactionGroupIndex() for why the group index travels in
+ *          the section field. Every reaction model registers its parameters with SectionIndep, so
+ *          the field is free to carry the group.
+ * @param [in,out] parameters Parameter map of a reaction model
+ * @param [in] groupIdx Index of the reaction group within its phase
+ */
+inline void writeReactionGroupIndex(std::unordered_map<ParameterId, active*>& parameters, unsigned int groupIdx)
+{
+	std::unordered_map<ParameterId, active*> grouped;
+	grouped.reserve(parameters.size());
+
+	for (const std::pair<const ParameterId, active*>& param : parameters)
+	{
+		ParameterId pId = param.first;
+		pId.section = static_cast<SectionIdx>(groupIdx);
+		grouped[pId] = param.second;
+	}
+
+	parameters = std::move(grouped);
+}
+
+/**
  * @brief Defines a DynamicReactionModel base class that can be used to implement other dynamic reaction models
  * @details This base class can be used as a starting point for new dynamic reaction models.
  *          Some common parameter handling is provided using a hash map (std::unordered_map).
@@ -48,6 +71,7 @@ public:
 	virtual bool usesParamProviderInDiscretizationConfig() const CADET_NOEXCEPT { return true; }
 	virtual bool configure(IParameterProvider& paramProvider, UnitOpIdx unitOpIdx, ParticleTypeIdx parTypeIdx);
 	virtual bool configureModelDiscretization(IParameterProvider& paramProvider, unsigned int nComp, unsigned int const* nBound, unsigned int const* boundOffset);
+	virtual void setReactionGroupIndex(unsigned int groupIdx) { writeReactionGroupIndex(_parameters, groupIdx); }
 
 	virtual std::unordered_map<ParameterId, double> getAllParameterValues() const;
 	virtual bool hasParameter(const ParameterId& pId) const;

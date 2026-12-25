@@ -3101,7 +3101,7 @@ bool GeneralRateModelFV<ConvDispOperator>::setParameter(const ParameterId& pId, 
 			}
 		}
 
-		if (model::setParameter(pId, value, _reaction.getDynReactionVector("liquid"), true))
+		if (_reaction.setParameter("liquid", pId, value))
 			return true;
 	}
 
@@ -3125,7 +3125,7 @@ bool GeneralRateModelFV<ConvDispOperator>::setParameter(const ParameterId& pId, 
 
 	if (pId.unitOperation == _unitOpIdx)
 	{
-		if (model::setParameter(pId, value, _reaction.getDynReactionVector("liquid"), true))
+		if (_reaction.setParameter("liquid", pId, value))
 			return true;
 	}
 
@@ -3143,7 +3143,7 @@ bool GeneralRateModelFV<ConvDispOperator>::setParameter(const ParameterId& pId, 
 
 	if (pId.unitOperation == _unitOpIdx)
 	{
-		if (model::setParameter(pId, value, _reaction.getDynReactionVector("liquid"), true))
+		if (_reaction.setParameter("liquid", pId, value))
 			return true;
 	}
 
@@ -3206,7 +3206,7 @@ void GeneralRateModelFV<ConvDispOperator>::setSensitiveParameterValue(const Para
 			}
 		}
 
-		if (model::setSensitiveParameterValue(pId, value, _sensParams, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setSensitiveParameterValue("liquid", pId, value, _sensParams))
 			return;
 	}
 
@@ -3317,7 +3317,7 @@ bool GeneralRateModelFV<ConvDispOperator>::setSensitiveParameter(const Parameter
 			}
 		}
 
-		if (model::setSensitiveParameter(pId, adDirection, adValue, _sensParams, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setSensitiveParameter("liquid", pId, adDirection, adValue, _sensParams))
 		{
 			LOG(Debug) << "Found parameter " << pId << " in DynamicBulkReactionModel: Dir " << adDirection << " is set to " << adValue;
 			return true;

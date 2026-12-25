@@ -441,6 +441,8 @@ public:
 		return true;
 	}
 
+	void setReactionGroupIndex(unsigned int groupIdx) { writeReactionGroupIndex(_parameters, groupIdx); }
+
 	std::unordered_map<ParameterId, double> getAllParameterValues() const
 	{
 		std::unordered_map<ParameterId, double> data;

@@ -1639,7 +1639,7 @@ bool LumpedRateModelWithPoresFV<ConvDispOperator>::setParameter(const ParameterI
 			}
 		}
 
-		if (model::setParameter(pId, value, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setParameter("liquid", pId, value))
 			return true;
 	}
 
@@ -1651,11 +1651,11 @@ bool LumpedRateModelWithPoresFV<ConvDispOperator>::setParameter(const ParameterI
 {
 	if (pId.unitOperation == _unitOpIdx)
 	{
-		if (model::setParameter(pId, value, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setParameter("liquid", pId, value))
 			return true;
 	}
 	{
-		if (model::setParameter(pId, value, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setParameter("liquid", pId, value))
 			return true;
 	}
 
@@ -1667,7 +1667,7 @@ bool LumpedRateModelWithPoresFV<ConvDispOperator>::setParameter(const ParameterI
 {
 	if (pId.unitOperation == _unitOpIdx)
 	{
-		if (model::setParameter(pId, value, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setParameter("liquid", pId, value))
 			return true;
 	}
 
@@ -1720,7 +1720,7 @@ void LumpedRateModelWithPoresFV<ConvDispOperator>::setSensitiveParameterValue(co
 			}
 		}
 
-		if (model::setSensitiveParameterValue(pId, value, _sensParams, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setSensitiveParameterValue("liquid", pId, value, _sensParams))
 			return;
 	}
 
@@ -1803,7 +1803,7 @@ bool LumpedRateModelWithPoresFV<ConvDispOperator>::setSensitiveParameter(const P
 			}
 		}
 
-		if (model::setSensitiveParameter(pId, adDirection, adValue, _sensParams, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setSensitiveParameter("liquid", pId, adDirection, adValue, _sensParams))
 		{
 			LOG(Debug) << "Found parameter " << pId << " in DynamicBulkReactionModel: Dir " << adDirection << " is set to " << adValue;
 			return true;
