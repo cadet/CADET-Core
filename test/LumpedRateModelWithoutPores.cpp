@@ -261,18 +261,8 @@ TEST_CASE("LRM_DG consistent initialization with a non-binding component", "[LRM
 // consistent initialization residual of 1.5e-5 against the 1e-5 the test asks for
 TEST_CASE("LRM_DG consistent initialization with SMA binding", "[LRM],[DG],[DG1D],[ConsistentInit],[fixConsInit]")
 {
-	std::vector<double> y(4 + 16 * (4 + 4), 0.0);
-	// Optimal values:
-	//	const double bindingCell[] = {1.2, 2.0, 1.0, 1.5, 858.034, 66.7896, 3.53273, 2.53153, 
-	//		1.0, 1.8, 1.5, 1.6, 856.173, 64.457, 5.73227, 2.85286};
-	const double bindingCell[] = { 1.2, 2.0, 1.0, 1.5, 840.0, 63.0, 3.0, 3.0,
-		1.0, 1.8, 1.5, 1.6, 840.0, 63.0, 6.0, 3.0 };
-	cadet::test::util::populate(y.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4);
-	cadet::test::util::repeat(y.data() + 4, bindingCell, 16, 8);
-
-	cadet::test::column::testConsistentInitializationSMABinding("LUMPED_RATE_MODEL_WITHOUT_PORES", "DG", y.data(), 1e-14, 1e-5, -1, -1, "PTC");
+	cadet::test::column::testConsistentInitializationSMABinding("LUMPED_RATE_MODEL_WITHOUT_PORES", "DG", 1e-14, 1e-5, -1, -1, "PTC");
 }
-
 TEST_CASE("LRM_DG consistent sensitivity initialization with linear binding", "[LRM],[DG],[DG1D],[ConsistentInit],[Sensitivity],[CI]")
 {
 	// Fill state vector with given initial values
@@ -511,26 +501,14 @@ TEST_CASE("LRM consistent initialization with a non-binding component", "[LRM],[
 
 TEST_CASE("LRM consistent initialization with SMA binding", "[LRM],[FV],[ConsistentInit],[CI]")
 {
-	std::vector<double> y(4 + 16 * (4 + 4), 0.0);
-	const double bindingCell[] = {1.2, 2.0, 1.0, 1.5, 840.0, 63.0, 3.0, 3.0, 
-		1.0, 1.8, 1.5, 1.6, 840.0, 63.0, 6.0, 3.0};
-	cadet::test::util::populate(y.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4);
-	cadet::test::util::repeat(y.data() + 4, bindingCell, 16, 8);
-
-	cadet::test::column::testConsistentInitializationSMABinding("LUMPED_RATE_MODEL_WITHOUT_PORES", "FV", y.data(), 1e-14, 1e-5, 0, -1, "PTC");
+	cadet::test::column::testConsistentInitializationSMABinding("LUMPED_RATE_MODEL_WITHOUT_PORES", "FV", 1e-14, 1e-5, 0, -1, "PTC");
 }
 
 // The time derivative of the quasi-stationary bound states comes out as NaN, which is a defect in
 // the model and not a matter of tolerances. Kinetic binding is unaffected and covered above.
 TEST_CASE("LRM consistent initialization with quasi-stationary SMA binding", "[LRM],[FV],[ConsistentInit],[fixConsInit]")
 {
-	std::vector<double> y(4 + 16 * (4 + 4), 0.0);
-	const double bindingCell[] = {1.2, 2.0, 1.0, 1.5, 840.0, 63.0, 3.0, 3.0, 
-		1.0, 1.8, 1.5, 1.6, 840.0, 63.0, 6.0, 3.0};
-	cadet::test::util::populate(y.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4);
-	cadet::test::util::repeat(y.data() + 4, bindingCell, 16, 8);
-
-	cadet::test::column::testConsistentInitializationSMABinding("LUMPED_RATE_MODEL_WITHOUT_PORES", "FV", y.data(), 1e-14, 1e-5, 1, -1, "PTC");
+	cadet::test::column::testConsistentInitializationSMABinding("LUMPED_RATE_MODEL_WITHOUT_PORES", "FV", 1e-14, 1e-5, 1, -1, "PTC");
 }
 
 TEST_CASE("LRM consistent sensitivity initialization with linear binding", "[LRM],[FV],[ConsistentInit],[Sensitivity],[CI]")

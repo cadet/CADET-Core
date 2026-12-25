@@ -125,8 +125,41 @@ namespace
 		}
 
 		inline unsigned int fluxOffset() const CADET_NOEXCEPT { return _fluxOffset; }
+		protected:
+			unsigned int _fluxOffset;
+	};
+
+	// The sections of a column state vector, as the model itself reports them. A model without a
+	// particle mobile phase stores the solid phase alongside the bulk, node by node, so there the
+	// bulk and particle sections are one contiguous block.
+	struct ColumnStateLayout
+	{
+		unsigned int nComp = 0;
+		unsigned int strideBound = 0;
+		unsigned int inletDofs = 0;
+		unsigned int bulkDofs = 0;
+		unsigned int particleDofs = 0;
+		unsigned int totalDofs = 0;
+		bool lumpedSolidPhase = false;
+	};
+
+	class StateLayoutRecorder : public FluxOffsetExtractionRecorder
+	{
+	public:
+		virtual void unitOperationStructure(cadet::UnitOpIdx idx, const cadet::IModel& model, const cadet::ISolutionExporter& exporter)
+		{
+			_layout.nComp = exporter.numComponents();
+			_layout.strideBound = exporter.numBoundStates(0);
+			_layout.inletDofs = exporter.numComponents() * exporter.numInletPorts();
+			_layout.bulkDofs = exporter.numMobilePhaseDofs();
+			_layout.particleDofs = exporter.numParticleMobilePhaseDofs() + exporter.numSolidPhaseDofs();
+			_layout.totalDofs = reinterpret_cast<cadet::IUnitOperation const*>(&model)->numDofs();
+			_layout.lumpedSolidPhase = !exporter.hasParticleMobilePhase();
+		}
+
+		inline const ColumnStateLayout& layout() const CADET_NOEXCEPT { return _layout; }
 	protected:
-		unsigned int _fluxOffset;
+		ColumnStateLayout _layout;
 	};
 }
 
@@ -1966,7 +1999,36 @@ namespace column
 		destroyModelBuilder(mb);
 	}
 
-	void testConsistentInitializationSMABinding(const std::string& uoType, const std::string& spatialMethod, double const* const initState, double consTol, double absTol, const int reqBnd, const int useAD, char const* const consistencySolver)
+	// Builds a state vector for the steric mass action test from the layout the model reports.
+	// The bulk carries an arbitrary smooth profile, every particle cell the same pair of states
+	// close to the isotherm, so that the initialization starts near but not at equilibrium.
+	std::vector<double> createSMAInitialState(cadet::IUnitOperation* const unit)
+	{
+		StateLayoutRecorder slr;
+		unit->reportSolutionStructure(slr);
+		const ColumnStateLayout& l = slr.layout();
+
+		REQUIRE(l.nComp == 4);
+		REQUIRE(l.strideBound == 4);
+
+		const double bindingCell[] = {1.2, 2.0, 1.0, 1.5, 840.0, 63.0, 3.0, 3.0,
+			1.0, 1.8, 1.5, 1.6, 840.0, 63.0, 6.0, 3.0};
+		const auto smooth = [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; };
+
+		std::vector<double> y(l.totalDofs, 0.0);
+		const unsigned int cellStart = l.lumpedSolidPhase ? l.inletDofs : l.inletDofs + l.bulkDofs;
+		const unsigned int cellDofs = l.lumpedSolidPhase ? l.bulkDofs + l.particleDofs : l.particleDofs;
+		REQUIRE(cellStart + cellDofs <= l.totalDofs);
+
+		cadet::test::util::populate(y.data(), smooth, cellStart);
+		for (unsigned int i = 0; i < cellDofs; ++i)
+			y[cellStart + i] = bindingCell[i % (sizeof(bindingCell) / sizeof(double))];
+		cadet::test::util::populate(y.data() + cellStart + cellDofs, smooth, l.totalDofs - cellStart - cellDofs);
+
+		return y;
+	}
+
+	void testConsistentInitializationSMABinding(const std::string& uoType, const std::string& spatialMethod, double consTol, double absTol, const int reqBnd, const int useAD, char const* const consistencySolver)
 	{
 		cadet::IModelBuilder* const mb = cadet::createModelBuilder();
 		REQUIRE(nullptr != mb);
@@ -1992,8 +2054,7 @@ namespace column
 						cadet::ad::setDirections(cadet::ad::getMaxDirections());
 					cadet::IUnitOperation* const unit = createAndConfigureUnit(*mb, jpp);
 
-					// Fill state vector with given initial values
-					std::vector<double> y(initState, initState + unit->numDofs());
+					std::vector<double> y = createSMAInitialState(unit);
 
 					unitoperation::testConsistentInitialization(unit, adEnabled, y.data(), consTol, absTol);
 

@@ -800,7 +800,7 @@ namespace column
 	 * @param [in] reqBnd specifies binding mode, defaults to using both kinetic and equilibrium
 	 * @param [in] useAD specifies Jacobian mode, defaults to using both analytical and AD
 	 */
-	void testConsistentInitializationSMABinding(const std::string& uoType, const std::string& spatialMethod, double const* const initState, double consTol, double absTol, const int reqBnd = -1, const int useAD = -1, char const* const consistencySolver = nullptr);
+	void testConsistentInitializationSMABinding(const std::string& uoType, const std::string& spatialMethod, double consTol, double absTol, const int reqBnd = -1, const int useAD = -1, char const* const consistencySolver = nullptr);
 
 	/**
 	 * @brief Checks consistent initialization of sensitivities in a column-like model
