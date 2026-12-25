@@ -19,6 +19,7 @@
 #include "SimulationTypes.hpp"
 #include "AutoDiff.hpp"
 #include <algorithm>
+#include <cmath>
 #include <vector>
 #include <string>
 #include <json.hpp>
@@ -1375,6 +1376,56 @@ TEST_CASE("BI_STERIC_MASS_ACTION consistent initialization of salt with unequal 
 	cbm.model().postConsistentInitialState(0.0, 0u, cadet::ColumnPosition{0.0, 0.0, 0.0}, stateAfter + cbm.nComp(), stateAfter, cbm.buffer());
 	CHECK(stateAfter[2] == Approx(q[0]).margin(1e-12));
 	CHECK(stateAfter[3] == Approx(q[1]).margin(1e-12));
+}
+
+TEST_CASE("STERIC_MASS_ACTION reports a state it cannot evaluate as recoverable", "[BindingModel],[SMA],[ConsistentInit],[CI]")
+{
+	// The protein fluxes raise the free ligand concentration and the salt in the liquid phase to a
+	// fractional power, which is only defined while both are positive. A solver looking for an
+	// equilibrium reaches states where they are not, and the interface of a binding model provides
+	// for reporting one as a recoverable failure so that the solver shortens its step.
+	const unsigned int nBound[] = {1, 1, 1};
+	char const* const config = R"json({
+		"SMA_KA": [0.0, 3.55, 1.59],
+		"SMA_KD": [0.0, 10.0, 10.0],
+		"SMA_NU": [1.5, 2.0, 1.5],
+		"SMA_SIGMA": [0.0, 11.83, 10.6],
+		"SMA_LAMBDA": 100.0
+	})json";
+
+	cadet::test::binding::ConfiguredBindingModel cbm = cadet::test::binding::ConfiguredBindingModel::create("STERIC_MASS_ACTION", sizeof(nBound) / sizeof(unsigned int), nBound, true, config);
+	const cadet::ColumnPosition colPos{0.0, 0.0, 0.0};
+
+	const auto fluxAt = [&](double const* state, double* residual)
+	{
+		std::fill_n(residual, 3, 0.0);
+		return cbm.model().flux(0.0, 0u, colPos, state + cbm.nComp(), state, residual, cbm.buffer());
+	};
+
+	double residual[3] = {0.0, 0.0, 0.0};
+
+	// A state the isotherm is defined on is evaluated and reported as such
+	const double inside[] = {10.0, 1.0, 1.0, 100.0, 1.0, 1.0};
+	REQUIRE(fluxAt(inside, residual) == 0);
+	for (int i = 0; i < 3; ++i)
+		CHECK(std::isfinite(residual[i]));
+
+	// The ligand the proteins bind to is exhausted: nu_0 q_0 - sum_j sigma_j q_j is negative
+	const double noLigand[] = {10.0, 1.0, 1.0, 1.0, 10.0, 0.0};
+	CHECK(fluxAt(noLigand, residual) == 1);
+
+	// The salt the proteins are displaced by has left the liquid phase
+	const double noSalt[] = {-1.0, 1.0, 1.0, 100.0, 1.0, 1.0};
+	CHECK(fluxAt(noSalt, residual) == 1);
+
+	// A caller that does not read the status still has to see the state as one to step back from,
+	// which it does through the check for a finite residual that the system of units performs
+	for (const double* state : {noLigand, noSalt})
+	{
+		fluxAt(state, residual);
+		CHECK_FALSE(std::isfinite(residual[1]));
+		CHECK_FALSE(std::isfinite(residual[2]));
+	}
 }
 
 TEST_CASE("BI_STERIC_MASS_ACTION analytic Jacobian vs AD with unequal binding site types", "[Jacobian],[AD],[BindingModel],[BiSMA],[CI]")
