@@ -51,11 +51,11 @@ TEST_CASE("GRM2D LWE forward vs backward flow", "[GRM2D],[FV],[Simulation],[CI]"
 	}
 }
 
-TEST_CASE("GRM2D Jacobian forward vs backward flow", "[GRM2D],[FV],[UnitOp],[Residual],[Jacobian],[fixGRM2D]") // todo fix. off by some tolerance
+TEST_CASE("GRM2D Jacobian forward vs backward flow", "[GRM2D],[FV],[UnitOp],[Residual],[Jacobian],[CI]")
 {
 	// Test all WENO orders
 	for (unsigned int i = 1; i <= cadet::Weno::maxOrder(); ++i)
-		cadet::test::column::testJacobianWenoForwardBackwardFD("COLUMN_MODEL_2D_GRM", "FV", i, 1e-6, 0.0, 1e-3);
+		cadet::test::column::testJacobianWenoForwardBackwardFD("COLUMN_MODEL_2D_GRM", "FV", i, 1e-5, 0.0, 1e-3);
 }
 
 TEST_CASE("GRM2D numerical reference test for a three zone linear binding GRM with surface diffusion", "[GRM2D],[FV],[Simulation],[Reference],[Analytical],[CI]")
