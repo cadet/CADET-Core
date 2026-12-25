@@ -531,7 +531,7 @@ namespace column
 	 * @param [in] useTotalPorosity Determines whether TOTAL_POROSITY is used (@c true) or COL_POROSITY (@c false)
 	 * @param [in] dir Flow direction in unit operation (@c 0 removes field, @c 1 standard direction, @c -1 flow reversal) 
 	 */
-	void setCrossSectionArea(JsonParameterProvider& jpp, bool useTotalPorosity, int dir);
+	void setFlowDirection(JsonParameterProvider& jpp, bool forward);
 
 	/**
 	 * @brief Returns the offset to the flux part in the local state vector
