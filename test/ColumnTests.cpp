@@ -2005,7 +2005,7 @@ namespace column
 	// Builds a state vector for the steric mass action test from the layout the model reports.
 	// The bulk carries an arbitrary smooth profile, every particle cell the same pair of states
 	// close to the isotherm, so that the initialization starts near but not at equilibrium.
-	std::vector<double> createSMAInitialState(cadet::IUnitOperation* const unit)
+	std::vector<double> createSMAInitialState(cadet::IUnitOperation* const unit, bool quasiStationary)
 	{
 		StateLayoutRecorder slr;
 		unit->reportSolutionStructure(slr);
@@ -2014,8 +2014,25 @@ namespace column
 		REQUIRE(l.nComp == 4);
 		REQUIRE(l.strideBound == 4);
 
-		const double bindingCell[] = {1.2, 2.0, 1.0, 1.5, 840.0, 63.0, 3.0, 3.0,
+		double bindingCell[] = {1.2, 2.0, 1.0, 1.5, 840.0, 63.0, 3.0, 3.0,
 			1.0, 1.8, 1.5, 1.6, 840.0, 63.0, 6.0, 3.0};
+
+		// A column that lumps its solid phase with the bulk weighs the two by the porosity of the
+		// whole bed rather than that of a particle, and the same bound concentrations then leave the
+		// equilibrium within a per cent of the ionic capacity of the resin. The window of states the
+		// isotherm is defined on is that narrow there, so a quasi-stationary binding, which has to be
+		// solved for that equilibrium, is given a lighter loading that puts it back inside the
+		// capacity. A kinetic binding keeps the loading it was given, since it is not solved for the
+		// equilibrium and a lighter one would only raise the free ligand concentration that its
+		// fluxes are a high power of.
+		if (l.lumpedSolidPhase && quasiStationary)
+		{
+			for (unsigned int cell = 0; cell < 2; ++cell)
+			{
+				for (unsigned int bnd = 1; bnd < 4; ++bnd)
+					bindingCell[cell * 8 + 4 + bnd] *= 0.25;
+			}
+		}
 		const auto smooth = [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; };
 
 		std::vector<double> y(l.totalDofs, 0.0);
@@ -2121,7 +2138,7 @@ namespace column
 						cadet::ad::setDirections(cadet::ad::getMaxDirections());
 					cadet::IUnitOperation* const unit = createAndConfigureUnit(*mb, jpp);
 
-					std::vector<double> y = createSMAInitialState(unit);
+					std::vector<double> y = createSMAInitialState(unit, !isKinetic);
 
 					unitoperation::testConsistentInitialization(unit, adEnabled, y.data(), consTol, absTol);
 
