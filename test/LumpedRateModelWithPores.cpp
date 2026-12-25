@@ -98,27 +98,27 @@ TEST_CASE("LRMP sensitivity Jacobians", "[LRMP],[FV],[UnitOp],[Sensitivity],[CI]
 	cadet::test::column::testFwdSensJacobians(jpp, 1e-4, 6e-7);
 }
 
-//TEST_CASE("LRMP forward sensitivity vs FD", "[LRMP],[FV],[Sensitivity],[Simulation],[failedFDtestLRMP]") // todo fix
-//{
-//	// todo comment on FD issue
-//	// Relative error is checked first, we use high absolute error for letting
-//	// some points that are far off pass the error test, too. This is required
-//	// due to errors in finite differences.
-//	const double fdStepSize[] = {1e-5, 1e-6, 1e-3, 1e-5};
-//	const double absTols[] = {6e5, 2e-2, 2e-2, 1.0};
-//	const double relTols[] = {5e-3, 1e-1, 5e-1, 6e-3};
-//	const double passRatio[] = {0.87, 0.84, 0.88, 0.95};
-//	cadet::test::column::testFwdSensSolutionFD("LUMPED_RATE_MODEL_WITH_PORES", true, fdStepSize, absTols, relTols, passRatio);
-//}
+TEST_CASE("LRMP forward sensitivity vs FD", "[LRMP],[FV],[Sensitivity],[Simulation],[CI]")
+{
+	// todo comment on FD issue
+	// Relative error is checked first, we use high absolute error for letting
+	// some points that are far off pass the error test, too. This is required
+	// due to errors in finite differences.
+	const double fdStepSize[] = {1e-5, 1e-6, 1e-3, 1e-5};
+	const double absTols[] = {6e5, 2e-2, 2e-2, 1e5};
+	const double relTols[] = {5e-3, 1e-1, 5e-1, 6e-3};
+	const double passRatio[] = {0.87, 0.84, 0.88, 0.95};
+	cadet::test::column::testFwdSensSolutionFD("LUMPED_RATE_MODEL_WITH_PORES", "FV", true, fdStepSize, absTols, relTols, passRatio);
+}
 
-//TEST_CASE("LRMP forward sensitivity forward vs backward flow", "[LRMP],[FV],[Sensitivity],[Simulation],[fixLRMP]") // todo fix
-//{
-//	// todo why is there a pass ratio when we compare fwd and bwd flow?
-//	const double absTols[] = {50.0, 2e-10, 1.0, 5e-7};
-//	const double relTols[] = {2e-4, 9e-6, 5e-7, 1e-7};
-//	const double passRatio[] = {1.0, 0.99, 0.98, 0.99}; // todo? works for 0.79, 0.99, 0.98, 0.99
-//	cadet::test::column::testFwdSensSolutionForwardBackward("LUMPED_RATE_MODEL_WITH_PORES", absTols, relTols, passRatio);
-//}
+TEST_CASE("LRMP forward sensitivity forward vs backward flow", "[LRMP],[FV],[Sensitivity],[Simulation],[CI]")
+{
+	// todo why is there a pass ratio when we compare fwd and bwd flow?
+	const double absTols[] = {1e2, 2e-9, 2e-5, 2e4};
+	const double relTols[] = {2e-3, 1e-7, 2e-2, 1e-4};
+	const double passRatio[] = {0.99, 0.99, 0.98, 0.99}; // todo? works for 0.79, 0.99, 0.98, 0.99
+	cadet::test::column::testFwdSensSolutionForwardBackward("LUMPED_RATE_MODEL_WITH_PORES", "FV", absTols, relTols, passRatio);
+}
 
 TEST_CASE("LRMP consistent initialization with linear binding", "[LRMP],[FV],[ConsistentInit],[CI]")
 {

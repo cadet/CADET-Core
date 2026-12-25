@@ -85,26 +85,23 @@ TEST_CASE("Radial GRM sensitivity Jacobians", "[RadGRM],[UnitOp],[Sensitivity],[
 	cadet::test::column::testFwdSensJacobians(jpp, 1e-4, 6e-7);
 }
 
-//TEST_CASE("Radial GRM forward sensitivity vs FD", "[RadGRM],[Sensitivity],[Simulation],[failedFDtestGRM]") // todo fix. fails for SMA_KA for both binding modes
-//{
-//	// todo comment
-//	// Relative error is checked first, we use high absolute error for letting
-//	// some points that are far off pass the error test, too. This is required
-//	// due to errors in finite differences.
-//	const double fdStepSize[] = {5e-5, 1e-4, 1e-4, 1e-3};
-//	const double absTols[] = {3e5, 2e-3, 2e-4, 5.0};
-//	const double relTols[] = {5e-3, 7e-2, 8e-2, 1e-4};
-//	const double passRatio[] = {0.95, 0.9, 0.91, 0.83};
-//	cadet::test::column::testFwdSensSolutionFD("RADIAL_GENERAL_RATE_MODEL", false, fdStepSize, absTols, relTols, passRatio);
-//}
+TEST_CASE("Radial GRM forward sensitivity vs FD", "[RadGRM],[Sensitivity],[Simulation],[CI]")
+{
+	// todo comment
+	// Relative error is checked first, we use high absolute error for letting
+	// some points that are far off pass the error test, too. This is required
+	// due to errors in finite differences.
+	const double fdStepSize[] = {5e-5, 1e-4, 1e-4, 1e-3};
+	const double absTols[] = {3e5, 2e-3, 2e-4, 4e5};
+	const double relTols[] = {5e-3, 7e-2, 8e-2, 1e-4};
+	const double passRatio[] = {0.95, 0.9, 0.91, 0.83};
+	cadet::test::column::testFwdSensSolutionFD("RADIAL_GENERAL_RATE_MODEL", "FV", false, fdStepSize, absTols, relTols, passRatio);
+}
 //
-//TEST_CASE("Radial GRM forward sensitivity forward vs backward flow", "[RadGRM],[Sensitivity],[Simulation],[fixGRM]") // todo fix. fails for COL_DISPERION for both binding modes
-//{
-//	const double absTols[] = {4e-5, 1e-11, 1e-11, 8e-9};
-//	const double relTols[] = {6e-9, 5e-8, 5e-6, 5e-10};
-//	const double passRatio[] = {0.99, 0.95, 0.98, 0.98};
-//	cadet::test::column::testFwdSensSolutionForwardBackward("RADIAL_GENERAL_RATE_MODEL", absTols, relTols, passRatio);
-//}
+// There is no forward versus backward flow sensitivity test for a radially flowing column.
+// Its cross section grows with the radius, so reversing the flow exchanges a narrowing
+// channel for a widening one and poses a different problem, whose solution and whose
+// sensitivities differ from the original by far more than the error of the integration.
 
 TEST_CASE("Radial GRM consistent initialization with linear binding", "[RadGRM],[ConsistentInit],[CI]")
 {

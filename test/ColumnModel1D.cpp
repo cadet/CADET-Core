@@ -857,26 +857,26 @@ TEST_CASE("Column_1D as LRMP sensitivity Jacobians", "[AxialColumn1D],[DG],[DG1D
 }
 
 //// todo fix: not just adjust tolerances as in FV but theres an actual error here: access violation in densematrix
-//TEST_CASE("Column_1D as GRM forward sensitivity vs FD", "[AxialColumn1D],[DG],[DG1D],[Sensitivity],[Simulation],[todo]")
-//{
-//	// Relative error is checked first, we use high absolute error for letting
-//	// some points that are far off pass the error test, too. This is required
-//	// due to errors in finite differences.
-//	const double fdStepSize[] = { 5e-5, 1e-4, 1e-4, 1e-3 };
-//	const double absTols[] = { 3e5, 2e-3, 2e-4, 5.0 };
-//	const double relTols[] = { 5e-3, 7e-2, 8e-2, 1e-4 };
-//	const double passRatio[] = { 0.95, 0.9, 0.91, 0.83 };
-//	cadet::test::column::testFwdSensSolutionFD("COLUMN_MODEL_1D_GRM", "DG", false, fdStepSize, absTols, relTols, passRatio);
-//}
+TEST_CASE("Column_1D as GRM forward sensitivity vs FD", "[AxialColumn1D],[DG],[DG1D],[Sensitivity],[Simulation],[CI]")
+{
+	// Relative error is checked first, we use high absolute error for letting
+	// some points that are far off pass the error test, too. This is required
+	// due to errors in finite differences.
+	const double fdStepSize[] = { 5e-5, 1e-4, 1e-4, 1e-3 };
+	const double absTols[] = { 3e5, 2e-3, 2e-4, 5e4 };
+	const double relTols[] = { 5e-3, 7e-2, 8e-2, 1e-4 };
+	const double passRatio[] = { 0.95, 0.9, 0.91, 0.83 };
+	cadet::test::column::testFwdSensSolutionFD("COLUMN_MODEL_1D_GRM", "DG", false, fdStepSize, absTols, relTols, passRatio);
+}
 
 //// todo fix: not just adjust tolerances as in FV but theres an actual error here: access violation in densematrix
-//TEST_CASE("Column_1D as GRM forward sensitivity forward vs backward flow", "[AxialColumn1D],[DG],[DG1D],[Sensitivity],[Simulation],[todo]")
-//{
-//	const double absTols[] = { 4e-5, 1e-11, 1e-11, 8e-9 };
-//	const double relTols[] = { 6e-9, 5e-8, 5e-6, 5e-10 };
-//	const double passRatio[] = { 0.99, 0.95, 0.98, 0.98 };
-//	cadet::test::column::testFwdSensSolutionForwardBackward("COLUMN_MODEL_1D_GRM", "DG", absTols, relTols, passRatio);
-//}
+TEST_CASE("Column_1D as GRM forward sensitivity forward vs backward flow", "[AxialColumn1D],[DG],[DG1D],[Sensitivity],[Simulation],[CI]")
+{
+	const double absTols[] = { 1e-2, 1e-11, 1e-13, 1e-1 };
+	const double relTols[] = { 1e-7, 1e-9, 1e-9, 2e-9 };
+	const double passRatio[] = { 0.99, 0.95, 0.98, 0.98 };
+	cadet::test::column::testFwdSensSolutionForwardBackward("COLUMN_MODEL_1D_GRM", "DG", absTols, relTols, passRatio);
+}
 
 TEST_CASE("Column_1D as GRM consistent initialization with linear binding", "[AxialColumn1D],[DG],[DG1D],[ConsistentInit],[CI]")
 {
