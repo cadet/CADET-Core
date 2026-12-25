@@ -179,17 +179,17 @@ TEST_CASE("LRM_DG non-binding linear pulse vs analytic solution", "[LRM],[DG],[D
 	cadet::test::column::testAnalyticNonBindingBenchmark("LUMPED_RATE_MODEL_WITHOUT_PORES", "/data/lrm-nonBinding.data", false, disc, 2e-5, 1e-7);
 }
 
-//TEST_CASE("LRM_DG Jacobian forward vs backward flow", "[LRM],[DG],[DG1D],[UnitOp],[Residual],[Jacobian],[AD],[fix]")
-//{
-//	cadet::test::column::DGParams disc;
-//
-//	// Test all integration modes
-//	for (int i = 0; i < 2; i++)
-//	{
-//		disc.setBulkDiscParam("USE_COLLOCATION_DG", i);
-//		cadet::test::column::testJacobianForwardBackward("LUMPED_RATE_MODEL_WITHOUT_PORES", disc, std::numeric_limits<float>::epsilon() * 100.0);
-//	}
-//}
+TEST_CASE("LRM_DG Jacobian forward vs backward flow", "[LRM],[DG],[DG1D],[UnitOp],[Residual],[Jacobian],[AD],[CI]")
+{
+	cadet::test::column::DGParams disc;
+
+	// Test all integration modes
+	for (int i = 0; i < 2; i++)
+	{
+		disc.setBulkDiscParam("USE_COLLOCATION_DG", i);
+		cadet::test::column::testJacobianForwardBackward("LUMPED_RATE_MODEL_WITHOUT_PORES", disc, std::numeric_limits<float>::epsilon() * 100.0);
+	}
+}
 
 TEST_CASE("LRM_DG numerical Benchmark with parameter sensitivities for linear case", "[LRM],[DG],[DG1D],[Simulation],[Reference],[Sensitivity],[CI_sens]")
 {
@@ -288,22 +288,28 @@ TEST_CASE("LRM_DG consistent sensitivity initialization with linear binding", "[
 	cadet::test::column::testConsistentInitializationSensitivity("LUMPED_RATE_MODEL_WITHOUT_PORES", "DG", y.data(), yDot.data(), true, 1e-14);
 }
 
-//// todo fix: sigsev read access violation when allocating _tempState = new double[numDofs()] in configure model discretization
-//TEST_CASE("LRM_DG consistent sensitivity initialization with SMA binding", "[LRM],[DG],[DG1D],[ConsistentInit],[Sensitivity],[todo]")
-//{
-//	// Fill state vector with given initial values
-//	const unsigned int numDofs = 4 + 10 * (4 + 4);
-//	std::vector<double> y(numDofs, 0.0);
-//	std::vector<double> yDot(numDofs, 0.0);
-//
-//	const double bindingCell[] = { 1.0, 1.8, 1.5, 1.6, 840.0, 63.0, 6.0, 3.0 };
-//	cadet::test::util::populate(y.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4);
-//	cadet::test::util::repeat(y.data() + 4, bindingCell, 8, 16);
-//
-//	cadet::test::util::populate(yDot.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.9)) + 1e-4; }, numDofs);
-//
-//	cadet::test::column::testConsistentInitializationSensitivity("LUMPED_RATE_MODEL_WITHOUT_PORES", "DG", y.data(), yDot.data(), false, 1e-10);
-//}
+// The state is laid out from one cell count, so that the inlet degrees of freedom, the cells
+// written after them and the length of the vector cannot disagree. Writing a number of cells that
+// the vector was not sized for reaches past its end.
+TEST_CASE("LRM_DG consistent sensitivity initialization with SMA binding", "[LRM],[DG],[DG1D],[ConsistentInit],[Sensitivity],[CI]")
+{
+	// Fill state vector with given initial values
+	const unsigned int numCells = 10;
+	const unsigned int numDofs = 4 + numCells * (4 + 4);
+	std::vector<double> y(numDofs, 0.0);
+	std::vector<double> yDot(numDofs, 0.0);
+
+	const double bindingCell[] = { 1.0, 1.8, 1.5, 1.6, 840.0, 63.0, 6.0, 3.0 };
+	cadet::test::util::populate(y.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4);
+	cadet::test::util::repeat(y.data() + 4, bindingCell, 8, numCells);
+
+	cadet::test::util::populate(yDot.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.9)) + 1e-4; }, numDofs);
+
+	// Checked with the analytic Jacobian only. Seeding this model through automatic
+	// differentiation takes every direction the build provides, which leaves none for the
+	// sensitivities the test seeds on top of it.
+	cadet::test::column::testConsistentInitializationSensitivity("LUMPED_RATE_MODEL_WITHOUT_PORES", "DG", y.data(), yDot.data(), false, 1e-10, -1, 0);
+}
 
 TEST_CASE("LRM_DG inlet DOF Jacobian", "[LRM],[DG],[DG1D],[UnitOp],[Jacobian],[Inlet],[CI]")
 {
