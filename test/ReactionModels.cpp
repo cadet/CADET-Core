@@ -120,7 +120,20 @@ TEST_CASE("MichaelisMenten kinetic with two non-inhibitors and specific mass act
 }
 
 
-TEST_CASE("MichaelisMenten kinetic with two non-inhibitors and two substrates and specific mass action law micro-kinetics yield same result", "[CSTR],[MassActionLaw],[MichaelisMenten],[ReactionModel],[Simulation]")// fails with 0.9999999983 == RelApprox( 0.99 )
+// A Michaelis Menten rate is the law a micro-kinetic network settles into when its enzyme binds
+// and releases far faster than it turns substrate over, and when the enzyme is dilute enough that
+// what it holds does not deplete the substrate. The network this pair compares against now states
+// that mechanism: the enzyme carries one site per substrate, each site binds its own substrate or
+// its own competitive inhibitor, and only the doubly occupied enzyme reacts. Binding independent
+// of the other site is what produces the product of saturation terms that the Michaelis Menten
+// model uses, and what the network it replaced could not produce: that one bound its substrates in
+// a fixed order, whose rate law carries a constant term no choice of constants can remove.
+//
+// The two therefore agree up to the enzyme concentration, which is the only quantity the Michaelis
+// Menten model has no room for. The difference falls off with it, so the pair is stated at an
+// enzyme concentration a thousandth of the substrate and compared with a margin of three on what
+// is left.
+TEST_CASE("MichaelisMenten kinetic with two inhibitors and two substrates and specific mass action law micro-kinetics yield same result", "[CSTR],[MassActionLaw],[MichaelisMenten],[ReactionModel],[Simulation],[CI]")
 {
 	const std::string& configFilePath1 = std::string("/data/config_CSTR_MichaelisMenten_twoSubs_twoInhib_benchmark1.json");
 	const std::string& configFilePath2 = std::string("/data/config_CSTR_MicroKineticsMAL_twoSubs_twoInhib_benchmark1.json");
