@@ -1655,6 +1655,30 @@ namespace column
 		destroyModelBuilder(mb);
 	}
 
+	// Exact integration DG does not provide a sensitivity with respect to the dispersion
+	// coefficient and refers to collocation DG or FV instead, so the model is built with the
+	// variant that supports every parameter under test.
+	namespace
+	{
+		cadet::JsonParameterProvider createSensitivityLWE(const std::string& uoType, const std::string& spatialMethod)
+		{
+			cadet::JsonParameterProvider jpp = createLWE(uoType, spatialMethod);
+
+			if (spatialMethod == "DG")
+			{
+				jpp.pushScope("model");
+				jpp.pushScope("unit_000");
+				jpp.pushScope("discretization");
+				jpp.set("USE_COLLOCATION_DG", 1);
+				jpp.popScope();
+				jpp.popScope();
+				jpp.popScope();
+			}
+
+			return jpp;
+		}
+	}
+
 	void testFwdSensSolutionFD(const std::string& uoType, const std::string& spatialMethod, bool disableSensErrorTest, double const* fdStepSize, double const* absTols, double const* relTols, double const* passRates)
 	{
 		// A two dimensional bulk names its dispersion per direction
@@ -1690,7 +1714,7 @@ namespace column
 					const double h = fdStepSize[n];
 
 					// Setup simulation including forward sensitivities
-					cadet::JsonParameterProvider jppAna = createLWE(uoType, spatialMethod);
+					cadet::JsonParameterProvider jppAna = createSensitivityLWE(uoType, spatialMethod);
 					cadet::test::setBindingMode(jppAna, isKinetic);
 					cadet::test::column::setFlowDirection(jppAna, false);
 					// The reference is a difference of two simulated outlets, so it carries information
@@ -1708,7 +1732,7 @@ namespace column
 					drv.run();
 
 					// Setup FD simulation
-					cadet::JsonParameterProvider jppFD = createLWE(uoType, spatialMethod);
+					cadet::JsonParameterProvider jppFD = createSensitivityLWE(uoType, spatialMethod);
 					cadet::test::setBindingMode(jppFD, isKinetic);
 					cadet::test::setTimeIntegratorTolerances(jppFD, 1e-12, 1e-10);
 					cadet::test::column::setFlowDirection(jppFD, false);
@@ -1805,7 +1829,7 @@ namespace column
 					const cadet::ParameterId& curParam = params[n];
 
 					// Setup simulation including forward sensitivities
-					cadet::JsonParameterProvider jpp = createLWE(uoType, spatialMethod);
+					cadet::JsonParameterProvider jpp = createSensitivityLWE(uoType, spatialMethod);
 					cadet::test::setBindingMode(jpp, isKinetic);
 					cadet::test::column::setFlowDirection(jpp, true);
 					cadet::test::addSensitivity(jpp, paramNames[n], curParam, absTolSens[n]);
