@@ -1660,11 +1660,18 @@ namespace column
 		// A two dimensional bulk names its dispersion per direction
 		char const* const dispersionField = isTwoDimensionalBulk(uoType) ? "COL_DISPERSION_AXIAL" : "COL_DISPERSION";
 
+		// A connection names its ports in the parameter id. A one dimensional column has a single
+		// port, which the port independent id addresses, a two dimensional one has one per radial
+		// zone and registers every pair separately.
+		const cadet::ParameterId connectionParam = isTwoDimensionalBulk(uoType)
+			? cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, 0, 0, 1, 0, 0)
+			: cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, cadet::CompIndep, cadet::ParTypeIndep, 1, 0, 0);
+
 		const std::vector<cadet::ParameterId> params = {
 			cadet::makeParamId(dispersionField, 0, cadet::CompIndep, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep),
 			cadet::makeParamId("CONST_COEFF", 1, 0, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, 0),
 			cadet::makeParamId("SMA_KA", 0, 1, cadet::ParTypeIndep, 0, cadet::ReactionIndep, cadet::SectionIndep),
-			cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, cadet::CompIndep, cadet::ParTypeIndep, 1, 0, 0),
+			connectionParam,
 		};
 		const std::vector<const char*> paramNames = {dispersionField, "CONST_COEFF", "SMA_KA", "CONNECTION"};
 		const double absTolSens[] = {1e-12, 1e-6, 1e-6, 1e-6};
@@ -1766,11 +1773,18 @@ namespace column
 		// A two dimensional bulk names its dispersion per direction
 		char const* const dispersionField = isTwoDimensionalBulk(uoType) ? "COL_DISPERSION_AXIAL" : "COL_DISPERSION";
 
+		// A connection names its ports in the parameter id. A one dimensional column has a single
+		// port, which the port independent id addresses, a two dimensional one has one per radial
+		// zone and registers every pair separately.
+		const cadet::ParameterId connectionParam = isTwoDimensionalBulk(uoType)
+			? cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, 0, 0, 1, 0, 0)
+			: cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, cadet::CompIndep, cadet::ParTypeIndep, 1, 0, 0);
+
 		const std::vector<cadet::ParameterId> params = {
 			cadet::makeParamId(dispersionField, 0, cadet::CompIndep, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep),
 			cadet::makeParamId("CONST_COEFF", 1, 0, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, 0),
 			cadet::makeParamId("SMA_KA", 0, 1, cadet::ParTypeIndep, 0, cadet::ReactionIndep, cadet::SectionIndep),
-			cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, cadet::CompIndep, cadet::ParTypeIndep, 1, 0, 0),
+			connectionParam,
 		};
 		const std::vector<const char*> paramNames = {dispersionField, "CONST_COEFF", "SMA_KA", "CONNECTION"};
 		const double absTolSens[] = {1e-12, 1e-6, 1e-6, 1e-6};
