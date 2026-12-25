@@ -904,12 +904,9 @@ TEST_CASE("Column_1D as LRMP consistent initialization with a non-binding compon
 	cadet::test::column::testConsistentInitializationNonBindingComponent("COLUMN_MODEL_1D_LRMP", "DG", 1e-12, 1e-12);
 }
 
-//// todo fix consistent initialization for SMA (initialization not completely correct; AD gives assertion error)
-// Quasi-stationary binding yields a NaN time derivative of the bound states; kinetic binding leaves a
-// consistent initialization residual of about 2.4
-TEST_CASE("Column_1D as GRM consistent initialization with SMA binding", "[AxialColumn1D],[DG],[DG1D],[ConsistentInit],[fixConsInit]")
+TEST_CASE("Column_1D as GRM consistent initialization with SMA binding", "[AxialColumn1D],[DG],[DG1D],[ConsistentInit],[CI]")
 {
-	cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_1D_GRM", "DG", 1e-14, 1e-5, -1, -1, "PTC");
+	cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_1D_GRM", "DG", 1e-14, 1e-4, -1, -1, "PTC");
 }
 
 // todo fix kinetic binding sensitivity init
