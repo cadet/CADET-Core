@@ -1343,11 +1343,14 @@ namespace column
 
 	void testTimeDerivativeJacobianFD(const std::string& uoType, const std::string& spatialMethod, double h, double absTol, double relTol)
 	{
+		cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding(uoType, spatialMethod);
+		testTimeDerivativeJacobianFD(jpp, h, absTol, relTol);
+	}
+
+	void testTimeDerivativeJacobianFD(cadet::JsonParameterProvider& jpp, double h, double absTol, double relTol)
+	{
 		cadet::IModelBuilder* const mb = cadet::createModelBuilder();
 		REQUIRE(nullptr != mb);
-
-		// Use some test case parameters
-		cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding(uoType, spatialMethod);
 
 		for (int bindMode = 0; bindMode < 2; ++bindMode)
 		{
@@ -2026,6 +2029,70 @@ namespace column
 		cadet::test::util::populate(y.data() + cellStart + cellDofs, smooth, l.totalDofs - cellStart - cellDofs);
 
 		return y;
+	}
+
+	void scaleSMAAdsorptionRates(cadet::JsonParameterProvider& jpp, double factor)
+	{
+		auto ms = util::makeOptionalGroupScope(jpp, "model");
+		auto us = util::makeOptionalGroupScope(jpp, "unit_000");
+		auto ps = util::makeOptionalGroupScope(jpp, "particle_type_000");
+		auto as = util::makeOptionalGroupScope(jpp, "adsorption");
+
+		std::vector<double> ka = jpp.getDoubleArray("SMA_KA");
+		for (std::size_t i = 1; i < ka.size(); ++i)
+			ka[i] *= factor;
+		jpp.set("SMA_KA", ka);
+	}
+
+	// Splits every binding component of a steric mass action column into two identical bound
+	// states. Both states adsorb and desorb with the parameters of the original one, so a pair
+	// takes up what one state does at twice the adsorption rate, and the column is equivalent to
+	// the single state one the caller builds beside it.
+	void setMultiStateSMABinding(cadet::JsonParameterProvider& jpp)
+	{
+		auto ms = util::makeOptionalGroupScope(jpp, "model");
+		auto us = util::makeOptionalGroupScope(jpp, "unit_000");
+		auto ps = util::makeOptionalGroupScope(jpp, "particle_type_000");
+
+		const std::vector<double> initCs = jpp.getDoubleArray("INIT_CS");
+
+		jpp.set("NBOUND", std::vector<int>{1, 2, 2, 2});
+		jpp.set("ADSORPTION_MODEL", std::string("MULTISTATE_STERIC_MASS_ACTION"));
+		jpp.set("INIT_CS", std::vector<double>{initCs[0],
+			initCs[1] * 0.5, initCs[1] * 0.5,
+			initCs[2] * 0.5, initCs[2] * 0.5,
+			initCs[3] * 0.5, initCs[3] * 0.5});
+
+		if (jpp.exists("SURFACE_DIFFUSION"))
+			jpp.set("SURFACE_DIFFUSION", std::vector<double>(7, 0.0));
+
+		jpp.pushScope("adsorption");
+
+		const std::vector<double> ka = jpp.getDoubleArray("SMA_KA");
+		const std::vector<double> kd = jpp.getDoubleArray("SMA_KD");
+		const std::vector<double> nu = jpp.getDoubleArray("SMA_NU");
+		const std::vector<double> sigma = jpp.getDoubleArray("SMA_SIGMA");
+		const double lambda = jpp.getDouble("SMA_LAMBDA");
+
+		const auto perState = [&](const std::vector<double>& v)
+		{
+			return std::vector<double>{v[0], v[1], v[1], v[2], v[2], v[3], v[3]};
+		};
+
+		jpp.set("MSSMA_LAMBDA", lambda);
+		jpp.set("MSSMA_KA", perState(ka));
+		jpp.set("MSSMA_KD", perState(kd));
+		jpp.set("MSSMA_NU", perState(nu));
+		jpp.set("MSSMA_SIGMA", perState(sigma));
+		// Conversion rates in component row major order: one entry for the salt, a two by two block
+		// for each split component. Equal states exchange nothing, whatever the rate, so the states
+		// stay equal and the pair keeps behaving like the state it was split from.
+		jpp.set("MSSMA_RATES", std::vector<double>{0.0,
+			0.0, 0.7, 0.7, 0.0,
+			0.0, 0.7, 0.7, 0.0,
+			0.0, 0.7, 0.7, 0.0});
+
+		jpp.popScope();
 	}
 
 	void testConsistentInitializationSMABinding(const std::string& uoType, const std::string& spatialMethod, double consTol, double absTol, const int reqBnd, const int useAD, char const* const consistencySolver)
