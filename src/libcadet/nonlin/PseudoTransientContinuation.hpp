@@ -105,7 +105,9 @@ namespace nonlin
 		double* const dx = workingMemory + size;
 		double* const qrMem = workingMemory + 2 * size;
 
-		residual(point, residualMem);
+		if (!residual(point, residualMem))
+			return false;
+
 		double normFk = 0.0;
 		if (scale)
 			normFk = cadet::linalg::l2normWeighted(residualMem, scale, size);
@@ -114,6 +116,8 @@ namespace nonlin
 
 		int k = 0;
 		int nNonMonotoneResidual = 0;
+		int nRejectedSteps = 0;
+		const int maxRejectedSteps = 50;
 		double inv_tau = 1.0 / tau;
 
 		IterateOutputPolicy::iteration(0, point, residualMem, normFk, tau, size);
@@ -180,13 +184,46 @@ namespace nonlin
 					point[i] = point[i] + tau * dx[i];
 			}
 
-			residual(point, residualMem);
+			const bool residualDefined = residual(point, residualMem);
 
 			double normFkp1 = 0.0;
 			if (scale)
 				normFkp1 = cadet::linalg::l2normWeighted(residualMem, scale, size);
 			else
 				normFkp1 = cadet::linalg::l2Norm(residualMem, size);
+
+			// The step is taken before it is known whether the residual can be evaluated where it
+			// lands. If it cannot, because a binding model rejects the point or because the norm
+			// came out as infinity or not a number, the step is undone and retaken with half the
+			// pseudo time step. Keeping it would carry the rejected point, and from the first
+			// division by its norm the step size as well, through every iteration that follows.
+			if (!residualDefined || !std::isfinite(normFkp1))
+			{
+				if (variant)
+				{
+					for (int i = 0; i < size; ++i)
+						point[i] = point[i] + dx[i];
+				}
+				else
+				{
+					for (int i = 0; i < size; ++i)
+						point[i] = point[i] - tau * dx[i];
+				}
+
+				tau *= 0.5;
+				inv_tau = 1.0 / tau;
+
+				++nRejectedSteps;
+				if ((nRejectedSteps > maxRejectedSteps) || !std::isfinite(tau) || (tau <= 0.0))
+					return false;
+
+				if (!residual(point, residualMem))
+					return false;
+
+				continue;
+			}
+
+			nRejectedSteps = 0;
 
 			// Guard against division by zero
 			if (normFkp1 == 0.0)

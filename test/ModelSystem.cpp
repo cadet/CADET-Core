@@ -24,8 +24,12 @@
 #include "JacobianHelper.hpp"
 #include "ColumnTests.hpp"
 #include "Utils.hpp"
+#include "SimHelper.hpp"
+#include "common/Driver.hpp"
 #include "Dummies.hpp"
 #include "model/UnitOperation.hpp"
+
+const char* getTestDirectory();
 
 #include <limits>
 #include <vector>
@@ -580,7 +584,7 @@ namespace
 
 }
 
-TEST_CASE("ModelSystem Jacobian AD vs analytic", "[ModelSystem],[Jacobian],[AD]")
+TEST_CASE("ModelSystem Jacobian AD vs analytic", "[ModelSystem],[Jacobian],[AD],[CI]")
 {
 	cadet::ad::setDirections(cadet::ad::getMaxDirections());
 	cadet::IModelBuilder* const mb = cadet::createModelBuilder();
@@ -687,7 +691,7 @@ TEST_CASE("ModelSystem Jacobian AD vs analytic", "[ModelSystem],[Jacobian],[AD]"
 	destroyModelBuilder(mb);
 }
 
-TEST_CASE("ModelSystem time derivative Jacobian FD vs analytic", "[ModelSystem],[Jacobian],[AD]")
+TEST_CASE("ModelSystem time derivative Jacobian FD vs analytic", "[ModelSystem],[Jacobian],[AD],[CI]")
 {
 	const double h = 5e-4;
 	const double absTol = 0.0;
@@ -758,7 +762,7 @@ TEST_CASE("ModelSystem time derivative Jacobian FD vs analytic", "[ModelSystem],
 	destroyModelBuilder(mb);
 }
 
-TEST_CASE("ModelSystem sensitivity Jacobians", "[ModelSystem],[Sensitivity]")
+TEST_CASE("ModelSystem sensitivity Jacobians", "[ModelSystem],[Sensitivity],[CI]")
 {
 	const double h = 5e-5;
 	const double absTol = 5e-8;
@@ -867,7 +871,7 @@ TEST_CASE("ModelSystem sensitivity Jacobians", "[ModelSystem],[Sensitivity]")
 	destroyModelBuilder(mb);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp all", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp all", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	const std::vector<unsigned int> sysDescription = {
 		3, 0, 1, 0,
@@ -897,7 +901,7 @@ TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp all
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian linear chain single port (specific) comp all", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian linear chain single port (specific) comp all", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	const std::vector<unsigned int> sysDescription = {
 		3, 0, 1, 0,
@@ -927,7 +931,7 @@ TEST_CASE("ModelSystem coupling Jacobian linear chain single port (specific) com
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp specific", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp specific", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	const std::vector<unsigned int> sysDescription = {
 		3, 0, 1, 0,
@@ -963,7 +967,7 @@ TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp spe
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian linear chain single port (specific) comp specific", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian linear chain single port (specific) comp specific", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	const std::vector<unsigned int> sysDescription = {
 		3, 0, 1, 0,
@@ -999,7 +1003,7 @@ TEST_CASE("ModelSystem coupling Jacobian linear chain single port (specific) com
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian linear chain multi port (specific) comp all", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian linear chain multi port (specific) comp all", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	/*
 	         1     1     1
@@ -1040,7 +1044,7 @@ TEST_CASE("ModelSystem coupling Jacobian linear chain multi port (specific) comp
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian linear chain multi port (specific) comp specific", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian linear chain multi port (specific) comp specific", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	/*
 	         1     1     1
@@ -1093,7 +1097,7 @@ TEST_CASE("ModelSystem coupling Jacobian linear chain multi port (specific) comp
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian X single port (all) comp all", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian X single port (all) comp all", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	/*
 	    O--\     /--O
@@ -1131,7 +1135,7 @@ TEST_CASE("ModelSystem coupling Jacobian X single port (all) comp all", "[ModelS
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian X multi port comp all", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian X multi port comp all", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	/*
 	    O--\     /--O
@@ -1169,7 +1173,7 @@ TEST_CASE("ModelSystem coupling Jacobian X multi port comp all", "[ModelSystem],
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp twisted", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp twisted", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	const std::vector<unsigned int> sysDescription = {
 		3, 0, 1, 0,
@@ -1206,7 +1210,7 @@ TEST_CASE("ModelSystem coupling Jacobian linear chain single port (all) comp twi
 }
 
 
-TEST_CASE("ModelSystem coupling Jacobian circular", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian circular", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	/*
 	    ___________________
@@ -1259,7 +1263,7 @@ TEST_CASE("ModelSystem coupling Jacobian circular", "[ModelSystem],[Jacobian],[I
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
 }
 
-TEST_CASE("ModelSystem coupling Jacobian component Y", "[ModelSystem],[Jacobian],[Inlet]")
+TEST_CASE("ModelSystem coupling Jacobian component Y", "[ModelSystem],[Jacobian],[Inlet],[CI]")
 {
 	/*
 	    O--\     
@@ -1294,4 +1298,56 @@ TEST_CASE("ModelSystem coupling Jacobian component Y", "[ModelSystem],[Jacobian]
 	};
 
 	checkCouplingJacobian(sysDescription, connections, inFlow, outFlow);
+}
+
+// Every system test so far wires its units once and leaves them wired. A system may change its
+// connections between sections, which is what carries a simulated moving bed around its zones,
+// and nothing covered more than a single switch for a system of columns. Splitting a section by
+// a switch that repeats the wiring already in force must leave the solution untouched, so the
+// comparison needs no reference beyond the system itself.
+TEST_CASE("ModelSystem repeating a connection switch changes nothing", "[ModelSystem],[Simulation],[CI]")
+{
+	const std::string setupFile = std::string(getTestDirectory()) + "/data/config_acyclicSystem1_LRMP_linBnd_1comp.json";
+
+	const auto outletOf = [&](bool repeatSwitch)
+	{
+		cadet::JsonParameterProvider jpp(cadet::JsonParameterProvider::fromFile(setupFile));
+
+		if (repeatSwitch)
+		{
+			jpp.pushScope("model");
+			jpp.pushScope("connections");
+
+			jpp.pushScope("switch_000");
+			const std::vector<double> conn = jpp.getDoubleArray("CONNECTIONS");
+			jpp.popScope();
+
+			jpp.set("NSWITCHES", 2);
+			jpp.addScope("switch_001");
+			jpp.pushScope("switch_001");
+			jpp.set("SECTION", 1);
+			jpp.set("CONNECTIONS", conn);
+			jpp.popScope();
+
+			jpp.popScope();
+			jpp.popScope();
+		}
+
+		cadet::Driver drv;
+		drv.configure(jpp);
+		drv.run();
+
+		cadet::InternalStorageUnitOpRecorder const* const rec = drv.solution()->unitOperation(6);
+		double const* const out = rec->outlet();
+		return std::vector<double>(out, out + rec->numDataPoints() * rec->numComponents() * rec->numOutletPorts());
+	};
+
+	const std::vector<double> once = outletOf(false);
+	const std::vector<double> twice = outletOf(true);
+
+	REQUIRE(once.size() == twice.size());
+	REQUIRE(once.size() > 0);
+
+	for (std::size_t i = 0; i < once.size(); ++i)
+		CHECK(once[i] == cadet::test::makeApprox(twice[i], 1e-10, 1e-12));
 }

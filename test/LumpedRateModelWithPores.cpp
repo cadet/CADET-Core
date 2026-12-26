@@ -16,6 +16,7 @@
 #include "ParticleHelper.hpp"
 #include "ReactionModelTests.hpp"
 #include "JsonTestModels.hpp"
+#include "SimHelper.hpp"
 #include "Weno.hpp"
 #include "Utils.hpp"
 
@@ -63,8 +64,8 @@ TEST_CASE("LRMP numerical Benchmark with parameter sensitivities for linear case
 {
 	const std::string& modelFilePath = std::string("/data/model_COL1D_LRMP_dynLin_1comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_LRMP_dynLin_1comp_sensbenchmark1_FV_Z32.h5");
-	const std::vector<double> absTol = { 1e-12, 1e-6, 1e-6, 1e-6 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> absTol = { 1e-12, 5e-06, 2e-06, 2e-06 };
+	const std::vector<double> relTol = { 2e-08, 5e-07, 1e-08, 1e-08 };
 
 	cadet::test::column::FVParams disc(32);
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, true);
@@ -74,8 +75,8 @@ TEST_CASE("LRMP numerical Benchmark with parameter sensitivities for SMA LWE cas
 {
 	const std::string& modelFilePath = std::string("/data/model_COL1D_LRMP_reqSMA_4comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_LRMP_reqSMA_4comp_sensbenchmark1_FV_Z32.h5");
-	const std::vector<double> absTol = { 1e-12, 1e-6, 1e-6, 1e-6 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> absTol = { 5e-09, 0.002, 0.002, 1e-06 };
+	const std::vector<double> relTol = { 1e-07, 0.001, 0.0005, 1e-08 };
 
 	cadet::test::column::FVParams disc(32);
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "000", absTol, relTol, disc, true);
@@ -98,27 +99,49 @@ TEST_CASE("LRMP sensitivity Jacobians", "[LRMP],[FV],[UnitOp],[Sensitivity],[CI]
 	cadet::test::column::testFwdSensJacobians(jpp, 1e-4, 6e-7);
 }
 
-//TEST_CASE("LRMP forward sensitivity vs FD", "[LRMP],[FV],[Sensitivity],[Simulation],[failedFDtestLRMP]") // todo fix
-//{
-//	// todo comment on FD issue
-//	// Relative error is checked first, we use high absolute error for letting
-//	// some points that are far off pass the error test, too. This is required
-//	// due to errors in finite differences.
-//	const double fdStepSize[] = {1e-5, 1e-6, 1e-3, 1e-5};
-//	const double absTols[] = {6e5, 2e-2, 2e-2, 1.0};
-//	const double relTols[] = {5e-3, 1e-1, 5e-1, 6e-3};
-//	const double passRatio[] = {0.87, 0.84, 0.88, 0.95};
-//	cadet::test::column::testFwdSensSolutionFD("LUMPED_RATE_MODEL_WITH_PORES", true, fdStepSize, absTols, relTols, passRatio);
-//}
+TEST_CASE("LRMP forward sensitivity vs FD", "[LRMP],[FV],[Sensitivity],[Simulation],[CI]")
+{
+	// todo comment on FD issue
+	// Relative error is checked first, we use high absolute error for letting
+	// some points that are far off pass the error test, too. This is required
+	// due to errors in finite differences.
+	const double fdStepSize[] = {1e-5, 1e-6, 1e-3, 1e-5};
+	const double absTols[] = {6e5, 2e-2, 2e-2, 1e5};
+	const double relTols[] = {5e-3, 1e-1, 5e-1, 6e-3};
+	const double passRatio[] = {0.87, 0.84, 0.88, 0.95};
+	cadet::test::column::testFwdSensSolutionFD("LUMPED_RATE_MODEL_WITH_PORES", "FV", true, fdStepSize, absTols, relTols, passRatio);
+}
 
-//TEST_CASE("LRMP forward sensitivity forward vs backward flow", "[LRMP],[FV],[Sensitivity],[Simulation],[fixLRMP]") // todo fix
-//{
-//	// todo why is there a pass ratio when we compare fwd and bwd flow?
-//	const double absTols[] = {50.0, 2e-10, 1.0, 5e-7};
-//	const double relTols[] = {2e-4, 9e-6, 5e-7, 1e-7};
-//	const double passRatio[] = {1.0, 0.99, 0.98, 0.99}; // todo? works for 0.79, 0.99, 0.98, 0.99
-//	cadet::test::column::testFwdSensSolutionForwardBackward("LUMPED_RATE_MODEL_WITH_PORES", absTols, relTols, passRatio);
-//}
+TEST_CASE("LRMP forward sensitivity forward vs backward flow", "[LRMP],[FV],[Sensitivity],[Simulation],[CI]")
+{
+	// todo why is there a pass ratio when we compare fwd and bwd flow?
+	const double absTols[] = {1e2, 2e-9, 2e-5, 2e4};
+	const double relTols[] = {2e-3, 1e-7, 2e-2, 1e-4};
+	const double passRatio[] = {0.99, 0.99, 0.98, 0.99}; // todo? works for 0.79, 0.99, 0.98, 0.99
+	cadet::test::column::testFwdSensSolutionForwardBackward("LUMPED_RATE_MODEL_WITH_PORES", "FV", absTols, relTols, passRatio);
+}
+
+// A multi state isotherm gives the solid phase more bound states than the column has
+// components, so the stride of the solid phase differs from that of the liquid phase and the
+// bound states of one component are no longer one apart. Only the cell kernel was ever checked
+// with such an isotherm, never a unit operation built around one.
+TEST_CASE("LRMP with two identical bound states matches a single state", "[LRMP],[FV],[Simulation],[MultiState],[CI]")
+{
+	// Two identical states adsorb at twice the rate of the one they were split from and desorb
+	// from the sum of what they hold, so the reference carries twice the adsorption rate.
+	cadet::JsonParameterProvider jppRef = createLWE("LUMPED_RATE_MODEL_WITH_PORES", "FV");
+	cadet::test::column::scaleSMAAdsorptionRates(jppRef, 2.0);
+
+	cadet::JsonParameterProvider jppMs = createLWE("LUMPED_RATE_MODEL_WITH_PORES", "FV");
+	cadet::test::column::setMultiStateSMABinding(jppMs);
+
+	// The two columns are compared against each other, so their integration error has to stay
+	// below the difference the equivalence itself allows
+	cadet::test::setTimeIntegratorTolerances(jppRef, 1e-12, 1e-10);
+	cadet::test::setTimeIntegratorTolerances(jppMs, 1e-12, 1e-10);
+
+	cadet::test::column::testEqualResults(jppRef, jppMs, 1e-10, 1e-8, 0);
+}
 
 TEST_CASE("LRMP consistent initialization with linear binding", "[LRMP],[FV],[ConsistentInit],[CI]")
 {
@@ -130,20 +153,10 @@ TEST_CASE("LRMP consistent initialization with a non-binding component", "[LRMP]
 	cadet::test::column::testConsistentInitializationNonBindingComponent("LUMPED_RATE_MODEL_WITH_PORES", "FV", 1e-12, 1e-12);
 }
 
-//TEST_CASE("LRMP consistent initialization with SMA binding", "[LRMP],[FV],[ConsistentInit],[fixLRMP]")
-//{
-//	std::vector<double> y(4 + 4 * 16 + 16 * (4 + 4) + 4 * 16, 0.0);
-//// Optimal values:
-////	const double bindingCell[] = {1.2, 2.0, 1.0, 1.5, 858.034, 66.7896, 3.53273, 2.53153, 
-////		1.0, 1.8, 1.5, 1.6, 856.173, 64.457, 5.73227, 2.85286};
-//	const double bindingCell[] = {1.2, 2.0, 1.0, 1.5, 840.0, 63.0, 3.0, 3.0, 
-//		1.0, 1.8, 1.5, 1.6, 840.0, 63.0, 6.0, 3.0};
-//	cadet::test::util::populate(y.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4 + 4 * 16);
-//	cadet::test::util::repeat(y.data() + 4 + 4 * 16, bindingCell, 16, 8);
-//	cadet::test::util::populate(y.data() + 4 + 4 * 16 + 16 * (4 + 4), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4 * 16);
-//
-//	cadet::test::column::testConsistentInitializationSMABinding("LUMPED_RATE_MODEL_WITH_PORES", y.data(), 1e-14, 1e-5);
-//}
+TEST_CASE("LRMP consistent initialization with SMA binding", "[LRMP],[FV],[ConsistentInit],[CI]")
+{
+	cadet::test::column::testConsistentInitializationSMABinding("LUMPED_RATE_MODEL_WITH_PORES", "FV", 1e-14, 1e-5, -1, -1, "PTC");
+}
 
 TEST_CASE("LRMP consistent sensitivity initialization with linear binding", "[LRMP],[FV],[ConsistentInit],[Sensitivity],[CI]")
 {

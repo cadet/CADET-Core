@@ -374,9 +374,12 @@ void testPTCFixedInitialPoint()
 }
 
 template <typename prob_t>
-void testPTCRandomInitialPoint(int numRounds)
+// The starting points are drawn, not chosen, but the draw is seeded so that a run reproduces the
+// one before it. Pseudo transient continuation converges locally, so from a point drawn far from
+// any root it may well not converge at all, and a seed taken from the clock turned that into a
+// test that failed every so often without saying from where.
+void testPTCRandomInitialPoint(int numRounds, unsigned int seed = 20240317u)
 {
-	unsigned seed = std::chrono::system_clock::now().time_since_epoch().count();
 	std::default_random_engine generator(seed);
 	CAPTURE(seed);
 
@@ -390,7 +393,7 @@ TEST_CASE("Pseudo-Transient Continuation Problem 1 fixed init", "[NonlinearSolve
 	testPTCFixedInitialPoint<Problem1>();
 }
 
-TEST_CASE("Pseudo-Transient Continuation Problem 1 random inits", "[NonlinearSolver],[PTC],[Flaky]")
+TEST_CASE("Pseudo-Transient Continuation Problem 1 random inits", "[NonlinearSolver],[PTC],[CI]")
 {
 	testPTCRandomInitialPoint<Problem1>(5);
 }
@@ -400,7 +403,7 @@ TEST_CASE("Pseudo-Transient Continuation Single Three-Component Reaction fixed i
 	testPTCFixedInitialPoint<SingleThreeCompReaction>();
 }
 
-TEST_CASE("Pseudo-Transient Continuation Single Three-Component Reaction random inits", "[NonlinearSolver],[PTC],[Flaky]")
+TEST_CASE("Pseudo-Transient Continuation Single Three-Component Reaction random inits", "[NonlinearSolver],[PTC],[CI]")
 {
 	testPTCRandomInitialPoint<SingleThreeCompReaction>(5);
 }
@@ -410,7 +413,7 @@ TEST_CASE("Pseudo-Transient Continuation Three-Component Mass Action Law Reactio
 	testPTCFixedInitialPoint<ThreeCompMassActionLawReaction>();
 }
 
-TEST_CASE("Pseudo-Transient Continuation Three-Component Mass Action Law Reaction random inits", "[NonlinearSolver],[PTC],[Flaky]")
+TEST_CASE("Pseudo-Transient Continuation Three-Component Mass Action Law Reaction random inits", "[NonlinearSolver],[PTC],[CI]")
 {
 	testPTCRandomInitialPoint<ThreeCompMassActionLawReaction>(5);
 }

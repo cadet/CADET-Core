@@ -119,10 +119,10 @@ namespace
 	}
 
 	template <typename OperatorType>
-	inline cadet::active* createAndConfigureOperator(OperatorType& convDispOp, int& nComp, int& nCol, int wenoOrder)
+	inline cadet::active* createAndConfigureOperator(OperatorType& convDispOp, int& nComp, int& nCol, int wenoOrder, const std::string& uoType)
 	{
 		// Obtain parameters from some test case
-		cadet::JsonParameterProvider jpp = createColumnWithSMA("GENERAL_RATE_MODEL", "FV");
+		cadet::JsonParameterProvider jpp = createColumnWithSMA(uoType, "FV");
 		cadet::test::column::setWenoOrder(jpp, wenoOrder);
 
 		nComp = jpp.getInt("NCOMP");
@@ -147,15 +147,27 @@ namespace
 
 } // namespace
 
+/**
+ * @brief Checks that reversing the flow mirrors the bulk residual
+ * @details Mirroring the residual is only a symmetry of the problem where the cross section
+ *          is constant along the flow coordinate. A cylinder annulus has no such symmetry:
+ *          its cell volumes and face areas grow with the radius, so the inner end of the bed
+ *          is not the mirror image of the outer one, and the two flow directions are
+ *          genuinely different problems. The asymmetry vanishes as the annulus grows thin
+ *          relative to its radius, which is how it was identified as geometric. Pass
+ *          @p mirrorSymmetricGeometry as @c false for such an operator; what remains valid
+ *          there, and is still checked, is that reversing the flow twice restores the
+ *          original residual.
+ */
 template <typename OperatorType>
-void testResidualBulkWenoForwardBackward(int wenoOrder)
+void testResidualBulkWenoForwardBackward(int wenoOrder, const std::string& uoType = "GENERAL_RATE_MODEL", bool mirrorSymmetricGeometry = true)
 {
 	SECTION("Forward vs backward flow residual bulk (WENO=" + std::to_string(wenoOrder) + ")")
 	{
 		int nComp = 0;
 		int nCol = 0;
 		OperatorType convDispOp;
-		cadet::active* const velocity = createAndConfigureOperator(convDispOp, nComp, nCol, wenoOrder);
+		cadet::active* const velocity = createAndConfigureOperator(convDispOp, nComp, nCol, wenoOrder, uoType);
 		const double origVelocity = velocity->getValue();
 
 		// Setup matrices
@@ -185,7 +197,8 @@ void testResidualBulkWenoForwardBackward(int wenoOrder)
 			convDispOp.residual(DummyModel(), 0.0, 0u, y.data(), nullptr, resRev.data(), false, cadet::WithoutParamSensitivity());
 
 			// Compare
-			compareResidualBulkFwdBwd(res.data(), resRev.data(), nComp, nCol);
+			if (mirrorSymmetricGeometry)
+				compareResidualBulkFwdBwd(res.data(), resRev.data(), nComp, nCol);
 
 			// Reverse flow again to go back to forward
 			velocity->setValue(origVelocity);
@@ -219,7 +232,8 @@ void testResidualBulkWenoForwardBackward(int wenoOrder)
 			convDispOp.residual(DummyModel(), 0.0, 0u, y.data(), nullptr, resRev.data(), false, cadet::WithoutParamSensitivity());
 
 			// Compare
-			compareResidualBulkFwdBwd(res.data(), resRev.data(), nComp, nCol);
+			if (mirrorSymmetricGeometry)
+				compareResidualBulkFwdBwd(res.data(), resRev.data(), nComp, nCol);
 
 			// Reverse flow again to go back to forward
 			velocity->setValue(origVelocity);
@@ -239,12 +253,12 @@ void testResidualBulkWenoForwardBackward(int wenoOrder)
 }
 
 template <typename OperatorType>
-void testTimeDerivativeBulkJacobianFD(double h, double absTol, double relTol)
+void testTimeDerivativeBulkJacobianFD(double h, double absTol, double relTol, const std::string& uoType = "GENERAL_RATE_MODEL")
 {
 	int nComp = 0;
 	int nCol = 0;
 	OperatorType convDispOp;
-	createAndConfigureOperator(convDispOp, nComp, nCol, cadet::Weno::maxOrder());
+	createAndConfigureOperator(convDispOp, nComp, nCol, cadet::Weno::maxOrder(), uoType);
 
 	// Setup matrices
 	convDispOp.notifyDiscontinuousSectionTransition(0.0, 0u, cadet::AdJacobianParams{nullptr, nullptr, 0u});
@@ -269,7 +283,7 @@ void testTimeDerivativeBulkJacobianFD(double h, double absTol, double relTol)
 }
 
 template <typename OperatorType>
-void testBulkJacobianWenoForwardBackward(int wenoOrder)
+void testBulkJacobianWenoForwardBackward(int wenoOrder, const std::string& uoType = "GENERAL_RATE_MODEL")
 {
 	SECTION("Forward vs backward flow Jacobian (WENO=" + std::to_string(wenoOrder) + ")")
 	{
@@ -277,8 +291,8 @@ void testBulkJacobianWenoForwardBackward(int wenoOrder)
 		int nCol = 0;
 		OperatorType opAna;
 		OperatorType opAD;
-		cadet::active* const anaVelocity = createAndConfigureOperator(opAna, nComp, nCol, wenoOrder);
-		cadet::active* const adVelocity = createAndConfigureOperator(opAD, nComp, nCol, wenoOrder);
+		cadet::active* const anaVelocity = createAndConfigureOperator(opAna, nComp, nCol, wenoOrder, uoType);
+		cadet::active* const adVelocity = createAndConfigureOperator(opAD, nComp, nCol, wenoOrder, uoType);
 
 		// Enable AD
 		const unsigned int nDof = nComp + nCol * nComp;
@@ -652,26 +666,26 @@ void testBulkJacobianSparseBandedWeno(int wenoOrder, bool forwardFlow)
 	}
 }
 
-TEST_CASE("AxialConvectionDispersionOperator residual forward vs backward flow", "[Operator],[AxialFlow],[Residual]")
+TEST_CASE("AxialConvectionDispersionOperator residual forward vs backward flow", "[Operator],[AxialFlow],[Residual],[CI]")
 {
 	// Test all WENO orders
 	for (unsigned int i = 1; i <= cadet::Weno::maxOrder(); ++i)
 		testResidualBulkWenoForwardBackward<cadet::model::parts::AxialConvectionDispersionOperatorFV>(i);
 }
 
-TEST_CASE("AxialConvectionDispersionOperator time derivative Jacobian vs FD", "[Operator],[AxialFlow],[Residual],[Jacobian]")
+TEST_CASE("AxialConvectionDispersionOperator time derivative Jacobian vs FD", "[Operator],[AxialFlow],[Residual],[Jacobian],[CI]")
 {
 	testTimeDerivativeBulkJacobianFD<cadet::model::parts::AxialConvectionDispersionOperatorFV>(1e-6, 0.0, 1e-5);
 }
 
-TEST_CASE("AxialConvectionDispersionOperator Jacobian forward vs backward flow", "[Operator],[AxialFlow],[Residual],[Jacobian],[AD]")
+TEST_CASE("AxialConvectionDispersionOperator Jacobian forward vs backward flow", "[Operator],[AxialFlow],[Residual],[Jacobian],[AD],[CI]")
 {
 	// Test all WENO orders
 	for (unsigned int i = 1; i <= cadet::Weno::maxOrder(); ++i)
 		testBulkJacobianWenoForwardBackward<cadet::model::parts::AxialConvectionDispersionOperatorFV>(i);
 }
 
-TEST_CASE("AxialConvectionDispersionKernelFV Jacobian sparsity pattern vs FD", "[Operator],[AxialFlow],[Residual],[Jacobian],[SparseMatrix]")
+TEST_CASE("AxialConvectionDispersionKernelFV Jacobian sparsity pattern vs FD", "[Operator],[AxialFlow],[Residual],[Jacobian],[SparseMatrix],[CI]")
 {
 	SECTION("Forward flow")
 	{
@@ -687,7 +701,7 @@ TEST_CASE("AxialConvectionDispersionKernelFV Jacobian sparsity pattern vs FD", "
 	}
 }
 
-TEST_CASE("AxialConvectionDispersionKernelFV Jacobian sparse vs banded", "[Operator],[AxialFlow],[Jacobian],[SparseMatrix]")
+TEST_CASE("AxialConvectionDispersionKernelFV Jacobian sparse vs banded", "[Operator],[AxialFlow],[Jacobian],[SparseMatrix],[CI]")
 {
 	SECTION("Forward flow")
 	{
@@ -704,26 +718,26 @@ TEST_CASE("AxialConvectionDispersionKernelFV Jacobian sparse vs banded", "[Opera
 }
 
 
-TEST_CASE("RadialConvectionDispersionOperator residual forward vs backward flow", "[Operator],[RadialFlow],[Residual]")
+TEST_CASE("RadialConvectionDispersionOperator residual forward vs backward flow", "[Operator],[RadialFlow],[Residual],[CI]")
 {
 	// Test all WENO orders
 	for (unsigned int i = 1; i <= 1; ++i)
-		testResidualBulkWenoForwardBackward<cadet::model::parts::RadialConvectionDispersionOperatorFV>(i);
+		testResidualBulkWenoForwardBackward<cadet::model::parts::RadialConvectionDispersionOperatorFV>(i, "RADIAL_GENERAL_RATE_MODEL", false);
 }
 
-TEST_CASE("RadialConvectionDispersionOperator time derivative Jacobian vs FD", "[Operator],[RadialFlow],[Residual],[Jacobian]")
+TEST_CASE("RadialConvectionDispersionOperator time derivative Jacobian vs FD", "[Operator],[RadialFlow],[Residual],[Jacobian],[CI]")
 {
-	testTimeDerivativeBulkJacobianFD<cadet::model::parts::RadialConvectionDispersionOperatorFV>(1e-6, 0.0, 1e-5);
+	testTimeDerivativeBulkJacobianFD<cadet::model::parts::RadialConvectionDispersionOperatorFV>(1e-6, 0.0, 1e-5, "RADIAL_GENERAL_RATE_MODEL");
 }
 
-TEST_CASE("RadialConvectionDispersionOperator Jacobian forward vs backward flow", "[Operator],[RadialFlow],[Residual],[Jacobian],[AD]")
+TEST_CASE("RadialConvectionDispersionOperator Jacobian forward vs backward flow", "[Operator],[RadialFlow],[Residual],[Jacobian],[AD],[CI]")
 {
 	// Test all WENO orders
 	for (unsigned int i = 1; i <= 1; ++i)
-		testBulkJacobianWenoForwardBackward<cadet::model::parts::RadialConvectionDispersionOperatorFV>(i);
+		testBulkJacobianWenoForwardBackward<cadet::model::parts::RadialConvectionDispersionOperatorFV>(i, "RADIAL_GENERAL_RATE_MODEL");
 }
 
-TEST_CASE("RadialConvectionDispersionKernelFV Jacobian sparsity pattern vs FD", "[Operator],[RadialFlow],[Residual],[Jacobian],[SparseMatrix]")
+TEST_CASE("RadialConvectionDispersionKernelFV Jacobian sparsity pattern vs FD", "[Operator],[RadialFlow],[Residual],[Jacobian],[SparseMatrix],[CI]")
 {
 	SECTION("Forward flow")
 	{
@@ -739,7 +753,7 @@ TEST_CASE("RadialConvectionDispersionKernelFV Jacobian sparsity pattern vs FD", 
 	}
 }
 
-TEST_CASE("RadialConvectionDispersionKernelFV Jacobian sparse vs banded", "[Operator],[RadialFlow],[Jacobian],[SparseMatrix]")
+TEST_CASE("RadialConvectionDispersionKernelFV Jacobian sparse vs banded", "[Operator],[RadialFlow],[Jacobian],[SparseMatrix],[CI]")
 {
 	SECTION("Forward flow")
 	{
@@ -909,7 +923,7 @@ void testBulkJacobianSparseBandedKoren(bool forwardFlow)
 	}
 }
 
-TEST_CASE("RadialConvectionDispersionKernelFV Koren Jacobian sparsity pattern vs FD", "[Operator],[RadialFlow],[Residual],[Jacobian],[SparseMatrix],[Koren]")
+TEST_CASE("RadialConvectionDispersionKernelFV Koren Jacobian sparsity pattern vs FD", "[Operator],[RadialFlow],[Residual],[Jacobian],[SparseMatrix],[Koren],[CI]")
 {
 	SECTION("Forward flow")
 	{
@@ -921,7 +935,7 @@ TEST_CASE("RadialConvectionDispersionKernelFV Koren Jacobian sparsity pattern vs
 	}
 }
 
-TEST_CASE("RadialConvectionDispersionKernelFV Koren Jacobian sparse vs banded", "[Operator],[RadialFlow],[Jacobian],[SparseMatrix],[Koren]")
+TEST_CASE("RadialConvectionDispersionKernelFV Koren Jacobian sparse vs banded", "[Operator],[RadialFlow],[Jacobian],[SparseMatrix],[Koren],[CI]")
 {
 	SECTION("Forward flow")
 	{

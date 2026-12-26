@@ -19,6 +19,7 @@
 #include "SimulationTypes.hpp"
 #include "AutoDiff.hpp"
 #include <algorithm>
+#include <cmath>
 #include <vector>
 #include <string>
 #include <json.hpp>
@@ -1377,6 +1378,56 @@ TEST_CASE("BI_STERIC_MASS_ACTION consistent initialization of salt with unequal 
 	CHECK(stateAfter[3] == Approx(q[1]).margin(1e-12));
 }
 
+TEST_CASE("STERIC_MASS_ACTION reports a state it cannot evaluate as recoverable", "[BindingModel],[SMA],[ConsistentInit],[CI]")
+{
+	// The protein fluxes raise the free ligand concentration and the salt in the liquid phase to a
+	// fractional power, which is only defined while both are positive. A solver looking for an
+	// equilibrium reaches states where they are not, and the interface of a binding model provides
+	// for reporting one as a recoverable failure so that the solver shortens its step.
+	const unsigned int nBound[] = {1, 1, 1};
+	char const* const config = R"json({
+		"SMA_KA": [0.0, 3.55, 1.59],
+		"SMA_KD": [0.0, 10.0, 10.0],
+		"SMA_NU": [1.5, 2.0, 1.5],
+		"SMA_SIGMA": [0.0, 11.83, 10.6],
+		"SMA_LAMBDA": 100.0
+	})json";
+
+	cadet::test::binding::ConfiguredBindingModel cbm = cadet::test::binding::ConfiguredBindingModel::create("STERIC_MASS_ACTION", sizeof(nBound) / sizeof(unsigned int), nBound, true, config);
+	const cadet::ColumnPosition colPos{0.0, 0.0, 0.0};
+
+	const auto fluxAt = [&](double const* state, double* residual)
+	{
+		std::fill_n(residual, 3, 0.0);
+		return cbm.model().flux(0.0, 0u, colPos, state + cbm.nComp(), state, residual, cbm.buffer());
+	};
+
+	double residual[3] = {0.0, 0.0, 0.0};
+
+	// A state the isotherm is defined on is evaluated and reported as such
+	const double inside[] = {10.0, 1.0, 1.0, 100.0, 1.0, 1.0};
+	REQUIRE(fluxAt(inside, residual) == 0);
+	for (int i = 0; i < 3; ++i)
+		CHECK(std::isfinite(residual[i]));
+
+	// The ligand the proteins bind to is exhausted: nu_0 q_0 - sum_j sigma_j q_j is negative
+	const double noLigand[] = {10.0, 1.0, 1.0, 1.0, 10.0, 0.0};
+	CHECK(fluxAt(noLigand, residual) == 1);
+
+	// The salt the proteins are displaced by has left the liquid phase
+	const double noSalt[] = {-1.0, 1.0, 1.0, 100.0, 1.0, 1.0};
+	CHECK(fluxAt(noSalt, residual) == 1);
+
+	// A caller that does not read the status still has to see the state as one to step back from,
+	// which it does through the check for a finite residual that the system of units performs
+	for (const double* state : {noLigand, noSalt})
+	{
+		fluxAt(state, residual);
+		CHECK_FALSE(std::isfinite(residual[1]));
+		CHECK_FALSE(std::isfinite(residual[2]));
+	}
+}
+
 TEST_CASE("BI_STERIC_MASS_ACTION analytic Jacobian vs AD with unequal binding site types", "[Jacobian],[AD],[BindingModel],[BiSMA],[CI]")
 {
 	const unsigned int nBound[] = {2, 2};
@@ -1433,3 +1484,1191 @@ TEST_CASE("IS_KINETIC has the same meaning as a scalar and as a per-state array"
 		CHECK(quasiStationarity(mixedModel) == std::vector<int>{0, 1});
 	}
 }
+
+// The test batteries below were removed by accident and are restored unchanged.
+// They cover the binding models that no CADET_BINDINGTEST invocation reaches otherwise.
+
+CADET_BINDINGTEST("MULTI_COMPONENT_ANTILANGMUIR", "EXT_MULTI_COMPONENT_ANTILANGMUIR", (1,1), (1,0,1), (1.0, 2.0, 0.0, 0.0), (1.0, 3.0, 2.0, 0.0, 0.0), \
+	R"json( "MCAL_KA": [1.14, 2.0],
+	        "MCAL_KD": [0.004, 0.008],
+	        "MCAL_QMAX": [4.88, 3.5],
+	        "MCAL_ANTILANGMUIR": [1.0, -1.0]
+	)json", \
+	R"json( "MCAL_KA": [1.14, 1.0, 2.0],
+	        "MCAL_KD": [0.004, 2.0, 0.008],
+	        "MCAL_QMAX": [4.88, 3.0, 3.5],
+	        "MCAL_ANTILANGMUIR": [1.0, 0.0, -1.0]
+	)json", \
+	R"json( "EXT_MCAL_KA": [0.0, 0.0],
+	        "EXT_MCAL_KA_T": [1.14, 2.0],
+	        "EXT_MCAL_KA_TT": [0.0, 0.0],
+	        "EXT_MCAL_KA_TTT": [0.0, 0.0],
+	        "EXT_MCAL_KD": [0.0, 0.0],
+	        "EXT_MCAL_KD_T": [0.004, 0.008],
+	        "EXT_MCAL_KD_TT": [0.0, 0.0],
+	        "EXT_MCAL_KD_TTT": [0.0, 0.0],
+	        "EXT_MCAL_QMAX": [0.0, 0.0],
+	        "EXT_MCAL_QMAX_T": [4.88, 3.5],
+	        "EXT_MCAL_QMAX_TT": [0.0, 0.0],
+	        "EXT_MCAL_QMAX_TTT": [0.0, 0.0],
+	        "EXT_MCAL_ANTILANGMUIR": [1.0, -1.0],
+	        "EXT_MCAL_ANTILANGMUIR_T": [0.0, 0.0],
+	        "EXT_MCAL_ANTILANGMUIR_TT": [0.0, 0.0],
+	        "EXT_MCAL_ANTILANGMUIR_TTT": [0.0, 0.0]
+	)json", \
+	R"json( "EXT_MCAL_KA": [0.0, 0.0, 0.0],
+	        "EXT_MCAL_KA_T": [1.14, 1.0, 2.0],
+	        "EXT_MCAL_KA_TT": [0.0, 0.0, 0.0],
+	        "EXT_MCAL_KA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_MCAL_KD": [0.0, 0.0, 0.0],
+	        "EXT_MCAL_KD_T": [0.004, 2.0, 0.008],
+	        "EXT_MCAL_KD_TT": [0.0, 0.0, 0.0],
+	        "EXT_MCAL_KD_TTT": [0.0, 0.0, 0.0],
+	        "EXT_MCAL_QMAX": [0.0, 0.0, 0.0],
+	        "EXT_MCAL_QMAX_T": [4.88, 3.0, 3.5],
+	        "EXT_MCAL_QMAX_TT": [0.0, 0.0, 0.0],
+	        "EXT_MCAL_QMAX_TTT": [0.0, 0.0, 0.0],
+	        "EXT_MCAL_ANTILANGMUIR": [1.0, 0.0, -1.0],
+	        "EXT_MCAL_ANTILANGMUIR_T": [0.0, 0.0, 0.0],
+	        "EXT_MCAL_ANTILANGMUIR_TT": [0.0, 0.0, 0.0],
+	        "EXT_MCAL_ANTILANGMUIR_TTT": [0.0, 0.0, 0.0]
+	)json", \
+	1e-10, 1e-10, CADET_NONBINDING_LIQUIDPHASE_COMP_UNUSED, CADET_COMPARE_BINDING_VS_NONBINDING)
+
+CADET_BINDINGTEST("MOBILE_PHASE_MODULATOR", "EXT_MOBILE_PHASE_MODULATOR", (1,1,1), (1,1,0,1), (1.2, 1.5, 2.0, 0.5, 1.5, 1.8), (1.2, 1.5, 1.0, 2.0, 0.5, 1.5, 1.8), \
+	R"json( "MPM_KA": [0.0, 1.14, 2.0],
+	        "MPM_KD": [0.0, 0.004, 0.008],
+	        "MPM_QMAX": [0.0, 4.88, 3.5],
+	        "MPM_GAMMA": [0.0, 0.5, -1.0],
+	        "MPM_BETA": [0.0, 1.5, 2.0],
+			"MPM_LINEAR_THRESHOLD": 1e-10
+	)json", \
+	R"json( "MPM_KA": [0.0, 1.14, 1.0, 2.0],
+	        "MPM_KD": [0.0, 0.004, 2.0, 0.008],
+	        "MPM_QMAX": [0.0, 4.88, 3.0, 3.5],
+	        "MPM_GAMMA": [0.0, 0.5, 0.0, -1.0],
+	        "MPM_BETA": [0.0, 1.5, 0.0, 2.0],
+			"MPM_LINEAR_THRESHOLD": 1e-10
+	)json", \
+	R"json( "EXT_MPM_KA": [0.0, 0.0, 0.0],
+	        "EXT_MPM_KA_T": [0.0, 1.14, 2.0],
+	        "EXT_MPM_KA_TT": [0.0, 0.0, 0.0],
+	        "EXT_MPM_KA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_MPM_KD": [0.0, 0.0, 0.0],
+	        "EXT_MPM_KD_T": [0.0, 0.004, 0.008],
+	        "EXT_MPM_KD_TT": [0.0, 0.0, 0.0],
+	        "EXT_MPM_KD_TTT": [0.0, 0.0, 0.0],
+	        "EXT_MPM_QMAX": [0.0, 0.0, 0.0],
+	        "EXT_MPM_QMAX_T": [0.0, 4.88, 3.5],
+	        "EXT_MPM_QMAX_TT": [0.0, 0.0, 0.0],
+	        "EXT_MPM_QMAX_TTT": [0.0, 0.0, 0.0],
+	        "EXT_MPM_GAMMA": [0.0, 0.0, 0.0],
+	        "EXT_MPM_GAMMA_T": [0.0, 0.5, -1.0],
+	        "EXT_MPM_GAMMA_TT": [0.0, 0.0, 0.0],
+	        "EXT_MPM_GAMMA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_MPM_BETA": [0.0, 0.0, 0.0],
+	        "EXT_MPM_BETA_T": [0.0, 1.5, 2.0],
+	        "EXT_MPM_BETA_TT": [0.0, 0.0, 0.0],
+	        "EXT_MPM_BETA_TTT": [0.0, 0.0, 0.0],
+			"MPM_LINEAR_THRESHOLD": 1e-10
+	)json", \
+	R"json( "EXT_MPM_KA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MPM_KA_T": [0.0, 1.14, 1.0, 2.0],
+	        "EXT_MPM_KA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MPM_KA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MPM_KD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MPM_KD_T": [0.0, 0.004, 2.0, 0.008],
+	        "EXT_MPM_KD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MPM_KD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MPM_QMAX": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MPM_QMAX_T": [0.0, 4.88, 3.0, 3.5],
+	        "EXT_MPM_QMAX_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MPM_QMAX_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MPM_GAMMA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MPM_GAMMA_T": [0.0, 0.5, 0.0, -1.0],
+	        "EXT_MPM_GAMMA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MPM_GAMMA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MPM_BETA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MPM_BETA_T": [0.0, 1.5, 0.0, 2.0],
+	        "EXT_MPM_BETA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MPM_BETA_TTT": [0.0, 0.0, 0.0, 0.0],
+			"MPM_LINEAR_THRESHOLD": 1e-10
+	)json", \
+	1e-10, 1e-10, CADET_NONBINDING_LIQUIDPHASE_COMP_UNUSED, CADET_COMPARE_BINDING_VS_NONBINDING)
+
+CADET_BINDINGTEST_MULTI("EXTENDED_MOBILE_PHASE_MODULATOR", "EXT_EXTENDED_MOBILE_PHASE_MODULATOR", " all linear", (1,1,1), (1,1,0,1), (1.2, 1.5, 2.0, 0.5, 1.5, 1.8), (1.2, 1.5, 0.0, 2.0, 0.5, 1.5, 1.8), \
+	R"json( "EMPM_KA": [0.0, 1.14, 2.0],
+	        "EMPM_KD": [0.0, 0.004, 0.008],
+	        "EMPM_QMAX": [0.0, 4.88, 3.5],
+	        "EMPM_GAMMA": [0.0, 0.5, -1.0],
+	        "EMPM_BETA": [0.0, 1.5, 2.0],
+	        "EMPM_COMP_MODE": [1,1,1]
+	)json", \
+	R"json( "EMPM_KA": [0.0, 1.14, 1.0, 2.0],
+	        "EMPM_KD": [0.0, 0.004, 2.0, 0.008],
+	        "EMPM_QMAX": [0.0, 4.88, 3.0, 3.5],
+	        "EMPM_GAMMA": [0.0, 0.5, 0.0, -1.0],
+	        "EMPM_BETA": [0.0, 1.5, 0.0, 2.0],
+	        "EMPM_COMP_MODE": [1,1,1,1]
+	)json", \
+	R"json( "EXT_EMPM_KA": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_T": [0.0, 1.14, 2.0],
+	        "EXT_EMPM_KA_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_T": [0.0, 0.004, 0.008],
+	        "EXT_EMPM_KD_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_T": [0.0, 4.88, 3.5],
+	        "EXT_EMPM_QMAX_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_T": [0.0, 0.5, -1.0],
+	        "EXT_EMPM_GAMMA_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_T": [0.0, 1.5, 2.0],
+	        "EXT_EMPM_BETA_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_TTT": [0.0, 0.0, 0.0],
+	        "EMPM_COMP_MODE": [1,1,1]
+	)json", \
+	R"json( "EXT_EMPM_KA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_T": [0.0, 1.14, 1.0, 2.0],
+	        "EXT_EMPM_KA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_T": [0.0, 0.004, 2.0, 0.008],
+	        "EXT_EMPM_KD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_T": [0.0, 4.88, 3.0, 3.5],
+	        "EXT_EMPM_QMAX_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_T": [0.0, 0.5, 0.0, -1.0],
+	        "EXT_EMPM_GAMMA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_T": [0.0, 1.5, 0.0, 2.0],
+	        "EXT_EMPM_BETA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EMPM_COMP_MODE": [1,1,1,1]
+	)json", \
+	1e-10, 1e-10, CADET_NONBINDING_LIQUIDPHASE_COMP_UNUSED, CADET_COMPARE_BINDING_VS_NONBINDING)
+
+CADET_BINDINGTEST_MULTI("EXTENDED_MOBILE_PHASE_MODULATOR", "EXT_EXTENDED_MOBILE_PHASE_MODULATOR", " all Langmuir", (1,1,1), (1,1,0,1), (1.2, 1.5, 2.0, 0.5, 1.5, 1.8), (1.2, 1.5, 0.0, 2.0, 0.5, 1.5, 1.8), \
+	R"json( "EMPM_KA": [1.6, 1.14, 2.0],
+	        "EMPM_KD": [0.006, 0.004, 0.008],
+	        "EMPM_QMAX": [1.0, 4.88, 3.5],
+	        "EMPM_GAMMA": [1.5, 0.5, -1.0],
+	        "EMPM_BETA": [0.8, 1.5, 2.0],
+	        "EMPM_COMP_MODE": [2,2,2]
+	)json", \
+	R"json( "EMPM_KA": [1.6, 1.14, 1.0, 2.0],
+	        "EMPM_KD": [0.006, 0.004, 2.0, 0.008],
+	        "EMPM_QMAX": [1.0, 4.88, 3.0, 3.5],
+	        "EMPM_GAMMA": [1.5, 0.5, 0.0, -1.0],
+	        "EMPM_BETA": [0.8, 1.5, 0.0, 2.0],
+	        "EMPM_COMP_MODE": [2,2,2,2]
+	)json", \
+	R"json( "EXT_EMPM_KA": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_T": [1.6, 1.14, 2.0],
+	        "EXT_EMPM_KA_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_T": [0.006, 0.004, 0.008],
+	        "EXT_EMPM_KD_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_T": [1.0, 4.88, 3.5],
+	        "EXT_EMPM_QMAX_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_T": [1.5, 0.5, -1.0],
+	        "EXT_EMPM_GAMMA_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_T": [0.8, 1.5, 2.0],
+	        "EXT_EMPM_BETA_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_TTT": [0.0, 0.0, 0.0],
+	        "EMPM_COMP_MODE": [2,2,2]
+	)json", \
+	R"json( "EXT_EMPM_KA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_T": [1.6, 1.14, 1.0, 2.0],
+	        "EXT_EMPM_KA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_T": [0.006, 0.004, 2.0, 0.008],
+	        "EXT_EMPM_KD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_T": [1.0, 4.88, 3.0, 3.5],
+	        "EXT_EMPM_QMAX_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_T": [1.5, 0.5, 0.0, -1.0],
+	        "EXT_EMPM_GAMMA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_T": [0.8, 1.5, 0.0, 2.0],
+	        "EXT_EMPM_BETA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EMPM_COMP_MODE": [2,2,2,2]
+	)json", \
+	1e-10, 1e-10, CADET_NONBINDING_LIQUIDPHASE_COMP_UNUSED, CADET_COMPARE_BINDING_VS_NONBINDING)
+
+CADET_BINDINGTEST_MULTI("EXTENDED_MOBILE_PHASE_MODULATOR", "EXT_EXTENDED_MOBILE_PHASE_MODULATOR", " mixed", (1,1,1), (1,1,0,1), (1.2, 1.5, 2.0, 0.5, 1.5, 1.8), (1.2, 1.5, 0.0, 2.0, 0.5, 1.5, 1.8), \
+	R"json( "EMPM_KA": [1.6, 1.14, 2.0],
+	        "EMPM_KD": [0.006, 0.004, 0.008],
+	        "EMPM_QMAX": [1.0, 4.88, 3.5],
+	        "EMPM_GAMMA": [1.5, 0.5, -1.0],
+	        "EMPM_BETA": [0.8, 1.5, 2.0],
+	        "EMPM_COMP_MODE": [2,1,2]
+	)json", \
+	R"json( "EMPM_KA": [1.6, 1.14, 1.0, 2.0],
+	        "EMPM_KD": [0.006, 0.004, 2.0, 0.008],
+	        "EMPM_QMAX": [1.0, 4.88, 3.0, 3.5],
+	        "EMPM_GAMMA": [1.5, 0.5, 0.0, -1.0],
+	        "EMPM_BETA": [0.8, 1.5, 0.0, 2.0],
+	        "EMPM_COMP_MODE": [2,1,2,2]
+	)json", \
+	R"json( "EXT_EMPM_KA": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_T": [1.6, 1.14, 2.0],
+	        "EXT_EMPM_KA_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_T": [0.006, 0.004, 0.008],
+	        "EXT_EMPM_KD_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_T": [1.0, 4.88, 3.5],
+	        "EXT_EMPM_QMAX_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_T": [1.5, 0.5, -1.0],
+	        "EXT_EMPM_GAMMA_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_T": [0.8, 1.5, 2.0],
+	        "EXT_EMPM_BETA_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_TTT": [0.0, 0.0, 0.0],
+	        "EMPM_COMP_MODE": [2,1,2]
+	)json", \
+	R"json( "EXT_EMPM_KA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_T": [1.6, 1.14, 1.0, 2.0],
+	        "EXT_EMPM_KA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_T": [0.006, 0.004, 2.0, 0.008],
+	        "EXT_EMPM_KD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_T": [1.0, 4.88, 3.0, 3.5],
+	        "EXT_EMPM_QMAX_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_T": [1.5, 0.5, 0.0, -1.0],
+	        "EXT_EMPM_GAMMA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_T": [0.8, 1.5, 0.0, 2.0],
+	        "EXT_EMPM_BETA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EMPM_COMP_MODE": [2,1,2,2]
+	)json", \
+	1e-10, 1e-10, CADET_NONBINDING_LIQUIDPHASE_COMP_UNUSED, CADET_COMPARE_BINDING_VS_NONBINDING)
+
+CADET_BINDINGTEST_MULTI("EXTENDED_MOBILE_PHASE_MODULATOR", "EXT_EXTENDED_MOBILE_PHASE_MODULATOR", " Langmuir modified", (1,1,1), (1,1,0,1), (1.2, 1.5, 2.0, 0.5, 1.5, 1.8), (1.2, 1.5, 0.0, 2.0, 0.5, 1.5, 1.8), \
+	R"json( "EMPM_KA": [1.6, 1.14, 2.0],
+	        "EMPM_KD": [0.006, 0.004, 0.008],
+	        "EMPM_QMAX": [1.0, 4.88, 3.5],
+	        "EMPM_GAMMA": [1.5, 0.5, -1.0],
+	        "EMPM_BETA": [0.8, 1.5, 2.0],
+	        "EMPM_COMP_MODE": [2,2,0]
+	)json", \
+	R"json( "EMPM_KA": [1.6, 1.14, 1.0, 2.0],
+	        "EMPM_KD": [0.006, 0.004, 2.0, 0.008],
+	        "EMPM_QMAX": [1.0, 4.88, 3.0, 3.5],
+	        "EMPM_GAMMA": [1.5, 0.5, 0.0, -1.0],
+	        "EMPM_BETA": [0.8, 1.5, 0.0, 2.0],
+	        "EMPM_COMP_MODE": [2,2,2,0]
+	)json", \
+	R"json( "EXT_EMPM_KA": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_T": [1.6, 1.14, 2.0],
+	        "EXT_EMPM_KA_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_T": [0.006, 0.004, 0.008],
+	        "EXT_EMPM_KD_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_T": [1.0, 4.88, 3.5],
+	        "EXT_EMPM_QMAX_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_T": [1.5, 0.5, -1.0],
+	        "EXT_EMPM_GAMMA_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_T": [0.8, 1.5, 2.0],
+	        "EXT_EMPM_BETA_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_TTT": [0.0, 0.0, 0.0],
+	        "EMPM_COMP_MODE": [2,2,0]
+	)json", \
+	R"json( "EXT_EMPM_KA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_T": [1.6, 1.14, 1.0, 2.0],
+	        "EXT_EMPM_KA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_T": [0.006, 0.004, 2.0, 0.008],
+	        "EXT_EMPM_KD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_T": [1.0, 4.88, 3.0, 3.5],
+	        "EXT_EMPM_QMAX_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_T": [1.5, 0.5, 0.0, -1.0],
+	        "EXT_EMPM_GAMMA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_T": [0.8, 1.5, 0.0, 2.0],
+	        "EXT_EMPM_BETA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EMPM_COMP_MODE": [2,2,2,0]
+	)json", \
+	1e-10, 1e-10, CADET_NONBINDING_LIQUIDPHASE_COMP_UNUSED, CADET_COMPARE_BINDING_VS_NONBINDING)
+
+CADET_BINDINGTEST_MULTI("EXTENDED_MOBILE_PHASE_MODULATOR", "EXT_EXTENDED_MOBILE_PHASE_MODULATOR", " mixed modified", (1,1,1), (1,1,0,1), (1.2, 1.5, 2.0, 0.5, 1.5, 1.8), (1.2, 1.5, 0.0, 2.0, 0.5, 1.5, 1.8), \
+	R"json( "EMPM_KA": [1.6, 1.14, 2.0],
+	        "EMPM_KD": [0.006, 0.004, 0.008],
+	        "EMPM_QMAX": [1.0, 4.88, 3.5],
+	        "EMPM_GAMMA": [1.5, 0.5, -1.0],
+	        "EMPM_BETA": [0.8, 1.5, 2.0],
+	        "EMPM_COMP_MODE": [2,1,0]
+	)json", \
+	R"json( "EMPM_KA": [1.6, 1.14, 1.0, 2.0],
+	        "EMPM_KD": [0.006, 0.004, 2.0, 0.008],
+	        "EMPM_QMAX": [1.0, 4.88, 3.0, 3.5],
+	        "EMPM_GAMMA": [1.5, 0.5, 0.0, -1.0],
+	        "EMPM_BETA": [0.8, 1.5, 0.0, 2.0],
+	        "EMPM_COMP_MODE": [2,1,2,0]
+	)json", \
+	R"json( "EXT_EMPM_KA": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_T": [1.6, 1.14, 2.0],
+	        "EXT_EMPM_KA_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_T": [0.006, 0.004, 0.008],
+	        "EXT_EMPM_KD_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_T": [1.0, 4.88, 3.5],
+	        "EXT_EMPM_QMAX_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_T": [1.5, 0.5, -1.0],
+	        "EXT_EMPM_GAMMA_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_T": [0.8, 1.5, 2.0],
+	        "EXT_EMPM_BETA_TT": [0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_TTT": [0.0, 0.0, 0.0],
+	        "EMPM_COMP_MODE": [2,1,0]
+	)json", \
+	R"json( "EXT_EMPM_KA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_T": [1.6, 1.14, 1.0, 2.0],
+	        "EXT_EMPM_KA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_T": [0.006, 0.004, 2.0, 0.008],
+	        "EXT_EMPM_KD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_KD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_T": [1.0, 4.88, 3.0, 3.5],
+	        "EXT_EMPM_QMAX_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_QMAX_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_T": [1.5, 0.5, 0.0, -1.0],
+	        "EXT_EMPM_GAMMA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_GAMMA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_T": [0.8, 1.5, 0.0, 2.0],
+	        "EXT_EMPM_BETA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_EMPM_BETA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EMPM_COMP_MODE": [2,1,2,0]
+	)json", \
+	1e-10, 1e-10, CADET_NONBINDING_LIQUIDPHASE_COMP_UNUSED, CADET_COMPARE_BINDING_VS_NONBINDING)
+
+CADET_BINDINGTEST("KUMAR_MULTI_COMPONENT_LANGMUIR", "EXT_KUMAR_MULTI_COMPONENT_LANGMUIR", (0,1,1), (0,1,0,1), (1.2, 1.5, 2.0, 0.75, 1.5), (1.2, 1.5, 0.0, 2.0, 0.75, 1.5), \
+	R"json( "KMCL_KA": [0.0, 1.14, 2.0],
+	        "KMCL_KD": [0.0, 0.004, 0.008],
+	        "KMCL_QMAX": [0.0, 4.88, 3.5],
+	        "KMCL_TEMP": 0.5,
+	        "KMCL_NU": [0.0, 1.2, 2.2],
+	        "KMCL_KACT": [0.0, 1.5, 2.0]
+	)json", \
+	R"json( "KMCL_KA": [0.0, 1.14, 1.0, 2.0],
+	        "KMCL_KD": [0.0, 0.004, 2.0, 0.008],
+	        "KMCL_QMAX": [0.0, 4.88, 3.0, 3.5],
+	        "KMCL_TEMP": 0.5,
+	        "KMCL_NU": [0.0, 1.2, 0.0, 2.2],
+	        "KMCL_KACT": [0.0, 1.5, 0.0, 2.0]
+	)json", \
+	R"json( "EXT_KMCL_KA": [0.0, 0.0, 0.0],
+	        "EXT_KMCL_KA_T": [0.0, 1.14, 2.0],
+	        "EXT_KMCL_KA_TT": [0.0, 0.0, 0.0],
+	        "EXT_KMCL_KA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_KMCL_KD": [0.0, 0.0, 0.0],
+	        "EXT_KMCL_KD_T": [0.0, 0.004, 0.008],
+	        "EXT_KMCL_KD_TT": [0.0, 0.0, 0.0],
+	        "EXT_KMCL_KD_TTT": [0.0, 0.0, 0.0],
+	        "EXT_KMCL_TEMP": 0.0,
+	        "EXT_KMCL_TEMP_T": 0.5,
+	        "EXT_KMCL_TEMP_TT": 0.0,
+	        "EXT_KMCL_TEMP_TTT": 0.0,
+	        "EXT_KMCL_QMAX": [0.0, 0.0, 0.0],
+	        "EXT_KMCL_QMAX_T": [0.0, 4.88, 3.5],
+	        "EXT_KMCL_QMAX_TT": [0.0, 0.0, 0.0],
+	        "EXT_KMCL_QMAX_TTT": [0.0, 0.0, 0.0],
+	        "EXT_KMCL_NU": [0.0, 0.0, 0.0],
+	        "EXT_KMCL_NU_T": [0.0, 1.2, 2.2],
+	        "EXT_KMCL_NU_TT": [0.0, 0.0, 0.0],
+	        "EXT_KMCL_NU_TTT": [0.0, 0.0, 0.0],
+	        "EXT_KMCL_KACT": [0.0, 0.0, 0.0],
+	        "EXT_KMCL_KACT_T": [0.0, 1.5, 2.0],
+	        "EXT_KMCL_KACT_TT": [0.0, 0.0, 0.0],
+	        "EXT_KMCL_KACT_TTT": [0.0, 0.0, 0.0]
+	)json", \
+	R"json( "EXT_KMCL_KA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_KMCL_KA_T": [0.0, 1.14, 1.0, 2.0],
+	        "EXT_KMCL_KA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_KMCL_KA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_KMCL_KD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_KMCL_KD_T": [0.0, 0.004, 2.0, 0.008],
+	        "EXT_KMCL_KD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_KMCL_KD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_KMCL_QMAX": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_KMCL_QMAX_T": [0.0, 4.88, 3.0, 3.5],
+	        "EXT_KMCL_QMAX_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_KMCL_QMAX_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_KMCL_TEMP": 0.0,
+	        "EXT_KMCL_TEMP_T": 0.5,
+	        "EXT_KMCL_TEMP_TT": 0.0,
+	        "EXT_KMCL_TEMP_TTT": 0.0,
+	        "EXT_KMCL_NU": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_KMCL_NU_T": [0.0, 1.2, 0.0, 2.2],
+	        "EXT_KMCL_NU_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_KMCL_NU_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_KMCL_KACT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_KMCL_KACT_T": [0.0, 1.5, 0.0, 2.0],
+	        "EXT_KMCL_KACT_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_KMCL_KACT_TTT": [0.0, 0.0, 0.0, 0.0]
+	)json", \
+	1e-10, 1e-10, CADET_NONBINDING_LIQUIDPHASE_COMP_USED, CADET_DONT_COMPARE_BINDING_VS_NONBINDING)
+
+CADET_BINDINGTEST_ALLBINDING("MULTI_COMPONENT_BILANGMUIR", "EXT_MULTI_COMPONENT_BILANGMUIR", (2,2), (1.0, 2.0, 0.0, 0.0, 0.0, 0.0), \
+	R"json( "MCBL_KA": [1.14, 2.0, 2.28, 4.0],
+	        "MCBL_KD": [0.004, 0.008, 0.002, 0.003],
+	        "MCBL_QMAX": [4.88, 3.5, 3.88, 2.5]
+	)json", \
+	R"json( "EXT_MCBL_KA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBL_KA_T": [1.14, 2.0, 2.28, 4.0],
+	        "EXT_MCBL_KA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBL_KA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBL_KD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBL_KD_T": [0.004, 0.008, 0.002, 0.003],
+	        "EXT_MCBL_KD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBL_KD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBL_QMAX": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBL_QMAX_T": [4.88, 3.5, 3.88, 2.5],
+	        "EXT_MCBL_QMAX_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBL_QMAX_TTT": [0.0, 0.0, 0.0, 0.0]
+	)json", \
+	1e-10, 1e-10)
+
+CADET_BINDINGTEST_ALLBINDING("MULTI_COMPONENT_BILANGMUIR_LDF", "EXT_MULTI_COMPONENT_BILANGMUIR_LDF", (2, 2), (1.0, 2.0, 0.0, 0.0, 0.0, 0.0), \
+		R"json( "MCBLLDF_KEQ": [1.14, 2.0, 2.28, 4.0],
+	        "MCBLLDF_KKIN": [0.004, 0.008, 0.002, 0.003],
+	        "MCBLLDF_QMAX": [4.88, 3.5, 3.88, 2.5]
+	)json", \
+		R"json( "EXT_MCBLLDF_KEQ": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBLLDF_KEQ_T": [1.14, 2.0, 2.28, 4.0],
+	        "EXT_MCBLLDF_KEQ_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBLLDF_KEQ_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBLLDF_KKIN": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBLLDF_KKIN_T": [0.004, 0.008, 0.002, 0.003],
+	        "EXT_MCBLLDF_KKIN_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBLLDF_KKIN_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBLLDF_QMAX": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBLLDF_QMAX_T": [4.88, 3.5, 3.88, 2.5],
+	        "EXT_MCBLLDF_QMAX_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCBLLDF_QMAX_TTT": [0.0, 0.0, 0.0, 0.0]
+	)json", \
+		1e-10, 1e-10)
+
+CADET_BINDINGTEST("STERIC_MASS_ACTION", "EXT_STERIC_MASS_ACTION", (1,1,1), (1,1,0,1), (1.2, 2.0, 1.5, 80.0, 3.5, 2.7), (1.2, 2.0, 3.0, 1.5, 80.0, 3.5, 2.7), \
+	R"json( "SMA_KA": [0.0, 3.55, 1.59],
+	        "SMA_KD": [0.0, 10.0, 10.0],
+	        "SMA_NU": [1.5, 2.0, 1.5],
+	        "SMA_SIGMA": [0.0, 11.83, 10.6],
+	        "SMA_LAMBDA": 100.0,
+	        "SMA_REFC0": 2.0,
+	        "SMA_REFQ": 1.1
+	)json", \
+	R"json( "SMA_KA": [0.0, 3.55, 7.7, 1.59],
+	        "SMA_KD": [0.0, 10.0, 10.0, 10.0],
+	        "SMA_NU": [1.5, 2.0, 3.7, 1.5],
+	        "SMA_SIGMA": [0.0, 11.83, 10.0, 10.6],
+	        "SMA_LAMBDA": 100.0,
+	        "SMA_REFC0": 2.0,
+	        "SMA_REFQ": 1.1
+	)json", \
+	R"json( "EXT_SMA_KA": [0.0, 0.0, 0.0],
+	        "EXT_SMA_KA_T": [0.0, 3.55, 1.59],
+	        "EXT_SMA_KA_TT": [0.0, 0.0, 0.0],
+	        "EXT_SMA_KA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_SMA_KD": [0.0, 0.0, 0.0],
+	        "EXT_SMA_KD_T": [0.0, 10.0, 10.0],
+	        "EXT_SMA_KD_TT": [0.0, 0.0, 0.0],
+	        "EXT_SMA_KD_TTT": [0.0, 0.0, 0.0],
+	        "EXT_SMA_NU": [1.5, 0.0, 0.0],
+	        "EXT_SMA_NU_T": [0.0, 2.0, 1.5],
+	        "EXT_SMA_NU_TT": [0.0, 0.0, 0.0],
+	        "EXT_SMA_NU_TTT": [0.0, 0.0, 0.0],
+	        "EXT_SMA_SIGMA": [0.0, 0.0, 0.0],
+	        "EXT_SMA_SIGMA_T": [0.0, 11.83, 10.6],
+	        "EXT_SMA_SIGMA_TT": [0.0, 0.0, 0.0],
+	        "EXT_SMA_SIGMA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_SMA_LAMBDA": 0.0,
+	        "EXT_SMA_LAMBDA_T": 100.0,
+	        "EXT_SMA_LAMBDA_TT": 0.0,
+	        "EXT_SMA_LAMBDA_TTT": 0.0,
+	        "EXT_SMA_REFC0": 2.0,
+	        "EXT_SMA_REFQ": 1.1
+	)json", \
+	R"json( "EXT_SMA_KA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SMA_KA_T": [0.0, 3.55, 7.7, 1.59],
+	        "EXT_SMA_KA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SMA_KA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SMA_KD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SMA_KD_T": [0.0, 10.0, 10.0, 10.0],
+	        "EXT_SMA_KD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SMA_KD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SMA_NU": [1.5, 0.0, 0.0, 0.0],
+	        "EXT_SMA_NU_T": [0.0, 2.0, 3.7, 1.5],
+	        "EXT_SMA_NU_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SMA_NU_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SMA_SIGMA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SMA_SIGMA_T": [0.0, 11.83, 10.0, 10.6],
+	        "EXT_SMA_SIGMA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SMA_SIGMA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SMA_LAMBDA": 0.0,
+	        "EXT_SMA_LAMBDA_T": 100.0,
+	        "EXT_SMA_LAMBDA_TT": 0.0,
+	        "EXT_SMA_LAMBDA_TTT": 0.0,
+	        "EXT_SMA_REFC0": 2.0,
+	        "EXT_SMA_REFQ": 1.1
+	)json", \
+	1e-10, 1e-8, CADET_NONBINDING_LIQUIDPHASE_COMP_UNUSED, CADET_COMPARE_BINDING_VS_NONBINDING)
+
+CADET_BINDINGTEST_ALLBINDING("BI_STERIC_MASS_ACTION", "EXT_BI_STERIC_MASS_ACTION", (2,2,2), (1.2, 2.0, 1.5, 80.0, 80.0, 3.5, 3.5, 2.7, 2.7), \
+	R"json( "BISMA_KA": [0.0, 3.55, 1.59, 0.0, 3.55, 1.59],
+	        "BISMA_KD": [0.0, 10.0, 10.0, 0.0, 10.0, 10.0],
+	        "BISMA_NU": [1.2, 2.0, 1.5, 1.5, 2.0, 1.5],
+	        "BISMA_SIGMA": [0.0, 11.83, 10.6, 0.0, 11.83, 10.6],
+	        "BISMA_LAMBDA": [100.0, 100.0]
+	)json", \
+	R"json( "EXT_BISMA_KA": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_BISMA_KA_T": [0.0, 3.55, 1.59, 0.0, 3.55, 1.59],
+	        "EXT_BISMA_KA_TT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_BISMA_KA_TTT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_BISMA_KD": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_BISMA_KD_T": [0.0, 10.0, 10.0, 0.0, 10.0, 10.0],
+	        "EXT_BISMA_KD_TT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_BISMA_KD_TTT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_BISMA_NU": [1.2, 0.0, 0.0, 1.5, 0.0, 0.0],
+	        "EXT_BISMA_NU_T": [0.0, 2.0, 1.5, 0.0, 2.0, 1.5],
+	        "EXT_BISMA_NU_TT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_BISMA_NU_TTT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_BISMA_SIGMA": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_BISMA_SIGMA_T": [0.0, 11.83, 10.6, 0.0, 11.83, 10.6],
+	        "EXT_BISMA_SIGMA_TT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_BISMA_SIGMA_TTT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_BISMA_LAMBDA": [0.0, 0.0],
+	        "EXT_BISMA_LAMBDA_T": [100.0, 100.0],
+	        "EXT_BISMA_LAMBDA_TT": [0.0, 0.0],
+	        "EXT_BISMA_LAMBDA_TTT": [0.0, 0.0]
+	)json", \
+	1e-10, 1e-8)
+
+CADET_BINDINGTEST("SELF_ASSOCIATION", "EXT_SELF_ASSOCIATION", (1,1,1), (1,1,0,1), (1.2, 2.0, 1.5, 80.0, 3.5, 2.7), (1.2, 2.0, 3.0, 1.5, 80.0, 3.5, 2.7), \
+	R"json( "SAI_KA1": [0.0, 3.55, 1.59],
+	        "SAI_KA2": [0.0, 1.5, 2.5],
+	        "SAI_KD": [0.0, 10.0, 10.0],
+	        "SAI_NU": [1.5, 2.0, 1.5],
+	        "SAI_SIGMA": [0.0, 11.83, 10.6],
+	        "SAI_LAMBDA": 100.0
+	)json", \
+	R"json( "SAI_KA1": [0.0, 3.55, 7.7, 1.59],
+	        "SAI_KA2": [0.0, 1.5, 2.0, 2.5],
+	        "SAI_KD": [0.0, 10.0, 10.0, 10.0],
+	        "SAI_NU": [1.5, 2.0, 3.7, 1.5],
+	        "SAI_SIGMA": [0.0, 11.83, 10.0, 10.6],
+	        "SAI_LAMBDA": 100.0
+	)json", \
+	R"json( "EXT_SAI_KA1": [0.0, 0.0, 0.0],
+	        "EXT_SAI_KA1_T": [0.0, 3.55, 1.59],
+	        "EXT_SAI_KA1_TT": [0.0, 0.0, 0.0],
+	        "EXT_SAI_KA1_TTT": [0.0, 0.0, 0.0],
+	        "EXT_SAI_KA2": [0.0, 0.0, 0.0],
+	        "EXT_SAI_KA2_T": [0.0, 1.5, 2.5],
+	        "EXT_SAI_KA2_TT": [0.0, 0.0, 0.0],
+	        "EXT_SAI_KA2_TTT": [0.0, 0.0, 0.0],
+	        "EXT_SAI_KD": [0.0, 0.0, 0.0],
+	        "EXT_SAI_KD_T": [0.0, 10.0, 10.0],
+	        "EXT_SAI_KD_TT": [0.0, 0.0, 0.0],
+	        "EXT_SAI_KD_TTT": [0.0, 0.0, 0.0],
+	        "EXT_SAI_NU": [1.5, 0.0, 0.0],
+	        "EXT_SAI_NU_T": [0.0, 2.0, 1.5],
+	        "EXT_SAI_NU_TT": [0.0, 0.0, 0.0],
+	        "EXT_SAI_NU_TTT": [0.0, 0.0, 0.0],
+	        "EXT_SAI_SIGMA": [0.0, 0.0, 0.0],
+	        "EXT_SAI_SIGMA_T": [0.0, 11.83, 10.6],
+	        "EXT_SAI_SIGMA_TT": [0.0, 0.0, 0.0],
+	        "EXT_SAI_SIGMA_TTT": [0.0, 0.0, 0.0],
+	        "EXT_SAI_LAMBDA": 0.0,
+	        "EXT_SAI_LAMBDA_T": 100.0,
+	        "EXT_SAI_LAMBDA_TT": 0.0,
+	        "EXT_SAI_LAMBDA_TTT": 0.0
+	)json", \
+	R"json( "EXT_SAI_KA1": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SAI_KA1_T": [0.0, 3.55, 7.7, 1.59],
+	        "EXT_SAI_KA1_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SAI_KA1_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SAI_KA2": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SAI_KA2_T": [0.0, 1.5, 2.0, 2.5],
+	        "EXT_SAI_KA2_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SAI_KA2_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SAI_KD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SAI_KD_T": [0.0, 10.0, 10.0, 10.0],
+	        "EXT_SAI_KD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SAI_KD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SAI_NU": [1.5, 0.0, 0.0, 0.0],
+	        "EXT_SAI_NU_T": [0.0, 2.0, 3.7, 1.5],
+	        "EXT_SAI_NU_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SAI_NU_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SAI_SIGMA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SAI_SIGMA_T": [0.0, 11.83, 10.0, 10.6],
+	        "EXT_SAI_SIGMA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SAI_SIGMA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SAI_LAMBDA": 0.0,
+	        "EXT_SAI_LAMBDA_T": 100.0,
+	        "EXT_SAI_LAMBDA_TT": 0.0,
+	        "EXT_SAI_LAMBDA_TTT": 0.0
+	)json", \
+	1e-10, 1e-4, CADET_NONBINDING_LIQUIDPHASE_COMP_UNUSED, CADET_COMPARE_BINDING_VS_NONBINDING)
+
+CADET_BINDINGTEST("SASKA", "EXT_SASKA", (1,1), (1,0,1), (1.0, 2.0, 0.0, 0.0), (1.0, 3.0, 2.0, 0.0, 0.0), \
+	R"json( "SASKA_H": [1.5, 2.0],
+	        "SASKA_K": [0.1, 0.3, 0.4, 0.5]
+	)json", \
+	R"json( "SASKA_H": [1.5, 3.0, 2.0],
+	        "SASKA_K": [0.1, 0.0, 0.3, 0.0, 0.0, 0.0, 0.4, 0.0, 0.5]
+	)json", \
+	R"json( "EXT_SASKA_H": [0.0, 0.0],
+	        "EXT_SASKA_H_T": [1.5, 2.0],
+	        "EXT_SASKA_H_TT": [0.0, 0.0],
+	        "EXT_SASKA_H_TTT": [0.0, 0.0],
+	        "EXT_SASKA_K": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SASKA_K_T": [0.1, 0.3, 0.4, 0.5],
+	        "EXT_SASKA_K_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SASKA_K_TTT": [0.0, 0.0, 0.0, 0.0]
+	)json", \
+	R"json( "EXT_SASKA_H": [0.0, 0.0, 0.0],
+	        "EXT_SASKA_H_T": [1.5, 3.0, 2.0],
+	        "EXT_SASKA_H_TT": [0.0, 0.0, 0.0],
+	        "EXT_SASKA_H_TTT": [0.0, 0.0, 0.0],
+	        "EXT_SASKA_K": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_SASKA_K_T": [0.1, 0.0, 0.3, 0.0, 0.0, 0.0, 0.4, 0.0, 0.5],
+	        "EXT_SASKA_K_TT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_SASKA_K_TTT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	)json", \
+	1e-10, 1e-10, CADET_NONBINDING_LIQUIDPHASE_COMP_USED, CADET_COMPARE_BINDING_VS_NONBINDING)
+
+CADET_BINDINGTEST("MULTI_COMPONENT_LDF_FREUNDLICH", "EXT_MULTI_COMPONENT_LDF_FREUNDLICH", (1,1), (1,0,1), (1.0, 2.0, 0.0, 0.0), (1.0, 3.0, 2.0, 0.0, 0.0), \
+	R"json( "MCLDFFRL_KLDF": [1.14, 2.0],
+	        "MCLDFFRL_KF": [1.3, 0.9],
+	        "MCLDFFRL_EXP": [0.8, 3.5],
+	        "MCLDFFRL_A": [3.0, 2.2, 1.5, 0.5],
+	        "MCLDFFRL_TAU": 0.1
+	)json", \
+	R"json( "MCLDFFRL_KLDF": [1.14, 1.0, 2.0],
+	        "MCLDFFRL_KF": [1.3, 2.0, 0.9],
+	        "MCLDFFRL_EXP": [0.8, 3.0, 3.5],
+	        "MCLDFFRL_A": [2.2, 1.1, 0.4, 0.1, 0.94, 2.8, 0.5, 1.2, 2.4],
+	        "MCLDFFRL_TAU": 0.1
+	)json", \
+	R"json( "EXT_MCLDFFRL_KLDF": [0.0, 0.0],
+	        "EXT_MCLDFFRL_KLDF_T": [1.14, 2.0],
+	        "EXT_MCLDFFRL_KLDF_TT": [0.0, 0.0],
+	        "EXT_MCLDFFRL_KLDF_TTT": [0.0, 0.0],
+	        "EXT_MCLDFFRL_KF": [0.0, 0.0],
+	        "EXT_MCLDFFRL_KF_T": [1.3, 0.9],
+	        "EXT_MCLDFFRL_KF_TT": [0.0, 0.0],
+	        "EXT_MCLDFFRL_KF_TTT": [0.0, 0.0],
+	        "EXT_MCLDFFRL_EXP": [0.0, 0.0],
+	        "EXT_MCLDFFRL_EXP_T": [0.8, 3.5],
+	        "EXT_MCLDFFRL_EXP_TT": [0.0, 0.0],
+	        "EXT_MCLDFFRL_EXP_TTT": [0.0, 0.0],
+	        "EXT_MCLDFFRL_A": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCLDFFRL_A_T": [3.0, 2.2, 1.5, 0.5],
+	        "EXT_MCLDFFRL_A_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCLDFFRL_A_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "MCLDFFRL_TAU": 0.1
+	)json", \
+	R"json( "EXT_MCLDFFRL_KLDF": [0.0, 0.0, 0.0],
+	        "EXT_MCLDFFRL_KLDF_T": [1.14, 1.0, 2.0],
+	        "EXT_MCLDFFRL_KLDF_TT": [0.0, 0.0, 0.0],
+	        "EXT_MCLDFFRL_KLDF_TTT": [0.0, 0.0, 0.0],
+	        "EXT_MCLDFFRL_KF": [0.0, 0.0, 0.0],
+	        "EXT_MCLDFFRL_KF_T": [1.3, 2.0, 0.9],
+	        "EXT_MCLDFFRL_KF_TT": [0.0, 0.0, 0.0],
+	        "EXT_MCLDFFRL_KF_TTT": [0.0, 0.0, 0.0],
+	        "EXT_MCLDFFRL_EXP": [0.0, 0.0, 0.0],
+	        "EXT_MCLDFFRL_EXP_T": [0.8, 3.0, 3.5],
+	        "EXT_MCLDFFRL_EXP_TT": [0.0, 0.0, 0.0],
+	        "EXT_MCLDFFRL_EXP_TTT": [0.0, 0.0, 0.0],
+	        "EXT_MCLDFFRL_A": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCLDFFRL_A_T": [2.2, 1.1, 0.4, 0.1, 0.94, 2.8, 0.5, 1.2, 2.4],
+	        "EXT_MCLDFFRL_A_TT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_MCLDFFRL_A_TTT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "MCLDFFRL_TAU": 0.1
+	)json", \
+	1e-10, 1e-10, CADET_NONBINDING_LIQUIDPHASE_COMP_USED, CADET_DONT_COMPARE_BINDING_VS_NONBINDING)
+
+CADET_BINDINGTEST("MULTI_COMPONENT_SIPS", "EXT_MULTI_COMPONENT_SIPS", (1, 1, 1, 1), (1, 0, 1, 1, 1), (1.0, 0.0, 2.0, -1e-4, 0.0, 0.0, 0.0, 0.0), (1.0, 3.0, 0.0, 2.0, -1e-4, 0.0, 0.0, 0.0, 0.0), \
+	R"json( "SIPS_KA": [1.14, 2.0, 1.14, 2.0],
+	        "SIPS_KD": [0.004, 0.008, 0.004, 0.008],
+	        "SIPS_QMAX": [4.88, 3.5, 4.88, 3.5],
+	        "SIPS_EXP": [1.2, 1.6, 1.2, 1.6],
+	        "SIPS_REFC0": 2.0,
+	        "SIPS_REFQ": 1.1,
+	        "SIPS_LINEAR_THRESHOLD": 1e-10
+	)json", \
+	R"json( "SIPS_KA": [1.14, 1.0, 2.0, 1.14, 2.0],
+	        "SIPS_KD": [0.004, 2.0, 0.008, 0.004, 0.008],
+	        "SIPS_QMAX": [4.88, 3.0, 3.5, 4.88, 3.5],
+	        "SIPS_EXP": [1.2, 1.5,  1.6, 1.2, 1.6],
+	        "SIPS_REFC0": 2.0,
+	        "SIPS_REFQ": 1.1,
+	        "SIPS_LINEAR_THRESHOLD": 1e-10
+	)json", \
+	R"json( "EXT_SIPS_KA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_KA_T": [1.14, 2.0, 1.14, 2.0],
+	        "EXT_SIPS_KA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_KA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_KD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_KD_T": [0.004, 0.008, 0.004, 0.008],
+	        "EXT_SIPS_KD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_KD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_QMAX": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_QMAX_T": [4.88, 3.5, 4.88, 3.5],
+	        "EXT_SIPS_QMAX_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_QMAX_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_EXP": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_EXP_T": [1.2, 1.6, 1.2, 1.6],
+	        "EXT_SIPS_EXP_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_EXP_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_REFC0": 2.0,
+	        "EXT_SIPS_REFQ": 1.1,
+	        "SIPS_LINEAR_THRESHOLD": 1e-10
+	)json", \
+	R"json( "EXT_SIPS_KA": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_KA_T": [1.14, 1.0, 2.0, 1.14, 2.0],
+	        "EXT_SIPS_KA_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_KA_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_KD": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_KD_T": [0.004, 2.0, 0.008, 0.004, 0.008],
+	        "EXT_SIPS_KD_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_KD_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_QMAX": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_QMAX_T": [4.88, 3.0, 3.5, 4.88, 3.5],
+	        "EXT_SIPS_QMAX_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_QMAX_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_EXP": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_EXP_T": [1.2, 1.5, 1.6, 1.2, 1.6],
+	        "EXT_SIPS_EXP_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_EXP_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_SIPS_REFC0": 2.0,
+	        "EXT_SIPS_REFQ": 1.1,
+	        "SIPS_LINEAR_THRESHOLD": 1e-10
+	)json", \
+	1e-10, 1e-10, CADET_NONBINDING_LIQUIDPHASE_COMP_UNUSED, CADET_COMPARE_BINDING_VS_NONBINDING)
+
+// @todo Find a better starting point for consistent initialization
+CADET_BINDINGTEST("MULTISTATE_STERIC_MASS_ACTION", "EXT_MULTISTATE_STERIC_MASS_ACTION", (1,2,1), (1,2,0,1), (1.2, 2.0, 1.5, 80.0, 2.5, 2.7, 1.8), (1.2, 2.0, 3.0, 1.5, 80.0, 2.5, 2.7, 1.8), \
+	R"json( "MSSMA_KA": [0.0, 3.55, 1.59, 4.0],
+	        "MSSMA_KD": [0.0, 10.0, 10.0, 10.0],
+	        "MSSMA_NU": [1.2, 1.5, 2.0, 1.9],
+	        "MSSMA_SIGMA": [0.0, 11.83, 10.6, 9.8],
+	        "MSSMA_RATES": [0.0, 0.9, 0.8, 1.2, 1.1, 1.4],
+	        "MSSMA_LAMBDA": 100.0
+	)json", \
+	R"json( "MSSMA_KA": [0.0, 3.55, 1.59, 4.0],
+	        "MSSMA_KD": [0.0, 10.0, 10.0, 10.0],
+	        "MSSMA_NU": [1.2, 1.5, 2.0, 1.9],
+	        "MSSMA_SIGMA": [0.0, 11.83, 10.6, 9.8],
+	        "MSSMA_RATES": [0.0, 0.9, 0.8, 1.2, 1.1, 1.4],
+	        "MSSMA_LAMBDA": 100.0
+	)json", \
+	R"json( "EXT_MSSMA_KA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_KA_T": [0.0, 3.55, 1.59, 4.0],
+	        "EXT_MSSMA_KA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_KA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_KD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_KD_T": [0.0, 10.0, 10.0, 10.0],
+	        "EXT_MSSMA_KD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_KD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_NU": [1.2, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_NU_T": [0.0, 1.5, 2.0, 1.9],
+	        "EXT_MSSMA_NU_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_NU_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_SIGMA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_SIGMA_T": [0.0, 11.83, 10.6, 9.8],
+	        "EXT_MSSMA_SIGMA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_SIGMA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_RATES": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_RATES_T": [0.0, 0.9, 0.8, 1.2, 1.1, 1.4],
+	        "EXT_MSSMA_RATES_TT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_RATES_TTT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_LAMBDA": 0.0,
+	        "EXT_MSSMA_LAMBDA_T": 100.0,
+	        "EXT_MSSMA_LAMBDA_TT": 0.0,
+	        "EXT_MSSMA_LAMBDA_TTT": 0.0
+	)json", \
+	R"json( "EXT_MSSMA_KA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_KA_T": [0.0, 3.55, 1.59, 4.0],
+	        "EXT_MSSMA_KA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_KA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_KD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_KD_T": [0.0, 10.0, 10.0, 10.0],
+	        "EXT_MSSMA_KD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_KD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_NU": [1.2, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_NU_T": [0.0, 1.5, 2.0, 1.9],
+	        "EXT_MSSMA_NU_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_NU_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_SIGMA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_SIGMA_T": [0.0, 11.83, 10.6, 9.8],
+	        "EXT_MSSMA_SIGMA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_SIGMA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_RATES": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_RATES_T": [0.0, 0.9, 0.8, 1.2, 1.1, 1.4],
+	        "EXT_MSSMA_RATES_TT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_RATES_TTT": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_MSSMA_LAMBDA": 0.0,
+	        "EXT_MSSMA_LAMBDA_T": 100.0,
+	        "EXT_MSSMA_LAMBDA_TT": 0.0,
+	        "EXT_MSSMA_LAMBDA_TTT": 0.0
+	)json", \
+	1e-10, 5e-2, CADET_NONBINDING_LIQUIDPHASE_COMP_UNUSED, CADET_COMPARE_BINDING_VS_NONBINDING)
+
+CADET_BINDINGTEST_SINGLE("SIMPLIFIED_MULTISTATE_STERIC_MASS_ACTION", (1,2,1), (1,2,0,1), (1.2, 2.0, 1.5, 80.0, 2.5, 2.7, 1.8), (1.2, 2.0, 3.0, 1.5, 80.0, 2.5, 2.7, 1.8), \
+	R"json( "SMSSMA_KA": [0.0, 3.55, 1.59, 4.0],
+	        "SMSSMA_KD": [0.0, 10.0, 10.0, 10.0],
+	        "SMSSMA_NU_MIN": [0.0, 1.5, 1.9],
+	        "SMSSMA_NU_MAX": [0.0, 2.0, 2.1],
+	        "SMSSMA_NU_QUAD": [0.0, 0.1, 0.1],
+	        "SMSSMA_SIGMA_MIN": [0.0, 10.6, 9.8],
+	        "SMSSMA_SIGMA_MAX": [0.0, 11.83, 10.1],
+	        "SMSSMA_SIGMA_QUAD": [0.0, -0.1, -0.8],
+	        "SMSSMA_KSW": [0.0, 0.9, 1.4],
+	        "SMSSMA_KSW_LIN": [0.0, 0.1, 0.1],
+	        "SMSSMA_KSW_QUAD": [0.0, -0.2, -0.1],
+	        "SMSSMA_KWS": [0.0, 0.8, 1.1],
+	        "SMSSMA_KWS_LIN": [0.0, 0.2, 0.3],
+	        "SMSSMA_KWS_QUAD": [0.0, -0.1, -0.1],
+	        "SMSSMA_LAMBDA": 100.0,
+	        "SMSSMA_NU_SALT": 1.2
+	)json", \
+	R"json( "SMSSMA_KA": [0.0, 3.55, 1.59, 4.0],
+	        "SMSSMA_KD": [0.0, 10.0, 10.0, 10.0],
+	        "SMSSMA_NU_MIN": [0.0, 1.5, 0.0, 1.9],
+	        "SMSSMA_NU_MAX": [0.0, 2.0, 0.0, 2.1],
+	        "SMSSMA_NU_QUAD": [0.0, 0.1, 0.0, 0.1],
+	        "SMSSMA_SIGMA_MIN": [0.0, 10.6, 0.0, 9.8],
+	        "SMSSMA_SIGMA_MAX": [0.0, 11.83, 0.0, 10.1],
+	        "SMSSMA_SIGMA_QUAD": [0.0, -0.1, 0.0, -0.8],
+	        "SMSSMA_KSW": [0.0, 0.9, 0.0, 1.4],
+	        "SMSSMA_KSW_LIN": [0.0, 0.1, 0.0, 0.1],
+	        "SMSSMA_KSW_QUAD": [0.0, -0.2, 0.0, -0.1],
+	        "SMSSMA_KWS": [0.0, 0.8, 0.0, 1.1],
+	        "SMSSMA_KWS_LIN": [0.0, 0.2, 0.0, 0.3],
+	        "SMSSMA_KWS_QUAD": [0.0, -0.1, 0.0, -0.1],
+	        "SMSSMA_LAMBDA": 100.0,
+	        "SMSSMA_NU_SALT": 1.2
+	)json", \
+	1e-10, 1e-10, CADET_NONBINDING_LIQUIDPHASE_COMP_UNUSED, CADET_COMPARE_BINDING_VS_NONBINDING)
+
+CADET_BINDINGTEST("GENERALIZED_ION_EXCHANGE", "EXT_GENERALIZED_ION_EXCHANGE", (1,0,1,1), (1,0,1,0,1), (1.2, 0.5, 2.0, 1.5, 80.0, 3.5, 2.7), (1.2, 0.5, 2.0, 3.0, 1.5, 80.0, 3.5, 2.7), \
+	R"json( "GIEX_KA": [0.0, 0.0, 3.55, 1.59],
+	        "GIEX_KA_LIN": [0.0, 0.0, 0.8, 0.9],
+	        "GIEX_KA_QUAD": [0.0, 0.0, 0.5, 0.6],
+	        "GIEX_KA_SALT": [0.0, 0.0, 1.2, 0.8],
+	        "GIEX_KA_PROT": [0.0, 0.0, 1.1, 0.9],
+	        "GIEX_KD": [0.0, 0.0, 10.0, 10.0],
+	        "GIEX_KD_LIN": [0.0, 0.0, 0.6, 0.5],
+	        "GIEX_KD_QUAD": [0.0, 0.0, 0.9, 0.7],
+	        "GIEX_KD_SALT": [0.0, 0.0, 1.0, 1.2],
+	        "GIEX_KD_PROT": [0.0, 0.0, 0.9, 1.1],
+	        "GIEX_NU": [1.2, 0.0, 2.0, 1.5],
+	        "GIEX_NU_LIN": [0.0, 0.0, 0.5, 1.1],
+	        "GIEX_NU_QUAD": [0.0, 0.0, 0.8, 0.9],
+	        "GIEX_SIGMA": [0.0, 0.0, 11.83, 10.6],
+	        "GIEX_LAMBDA": 100.0,
+	        "GIEX_REFC0": 2.0,
+	        "GIEX_REFQ": 50.0,
+	        "GIEX_PHREFC0": 2.5,
+	        "GIEX_PHREFQ": 45.0
+	)json", \
+	R"json( "GIEX_KA": [0.0, 0.0, 3.55, 7.7, 1.59],
+	        "GIEX_KA_LIN": [0.0, 0.0, 0.8, 1.2, 0.9],
+	        "GIEX_KA_QUAD": [0.0, 0.0, 0.5, 3.2, 0.6],
+	        "GIEX_KA_SALT": [0.0, 0.0, 1.2, 4.1, 0.8],
+	        "GIEX_KA_PROT": [0.0, 0.0, 1.1, 6.1, 0.9],
+	        "GIEX_KD": [0.0, 0.0, 10.0, 10.0, 10.0],
+	        "GIEX_KD_LIN": [0.0, 0.0, 0.6, 0.9, 0.5],
+	        "GIEX_KD_QUAD": [0.0, 0.0, 0.9, 2.1, 0.7],
+	        "GIEX_KD_SALT": [0.0, 0.0, 1.0, 3.7, 1.2],
+	        "GIEX_KD_PROT": [0.0, 0.0, 0.9, 4.8, 1.1],
+	        "GIEX_NU": [1.2, 0.0, 2.0, 3.7, 1.5],
+	        "GIEX_NU_LIN": [0.0, 0.0, 0.5, 1.3, 1.1],
+	        "GIEX_NU_QUAD": [0.0, 0.0, 0.8, 4.7, 0.9],
+	        "GIEX_SIGMA": [0.0, 0.0, 11.83, 10.0, 10.6],
+	        "GIEX_LAMBDA": 100.0,
+	        "GIEX_REFC0": 2.0,
+	        "GIEX_REFQ": 50.0,
+	        "GIEX_PHREFC0": 2.5,
+	        "GIEX_PHREFQ": 45.0
+	)json", \
+	R"json( "EXT_GIEX_KA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_T": [0.0, 0.0, 3.55, 1.59],
+	        "EXT_GIEX_KA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_LIN": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_LIN_T": [0.0, 0.0, 0.8, 0.9],
+	        "EXT_GIEX_KA_LIN_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_LIN_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_QUAD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_QUAD_T": [0.0, 0.0, 0.5, 0.6],
+	        "EXT_GIEX_KA_QUAD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_QUAD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_SALT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_SALT_T": [0.0, 0.0, 1.2, 0.8],
+	        "EXT_GIEX_KA_SALT_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_SALT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_PROT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_PROT_T": [0.0, 0.0, 1.1, 0.9],
+	        "EXT_GIEX_KA_PROT_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_PROT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_T": [0.0, 0.0, 10.0, 10.0],
+	        "EXT_GIEX_KD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_LIN": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_LIN_T": [0.0, 0.0, 0.6, 0.5],
+	        "EXT_GIEX_KD_LIN_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_LIN_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_QUAD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_QUAD_T": [0.0, 0.0, 0.9, 0.7],
+	        "EXT_GIEX_KD_QUAD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_QUAD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_SALT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_SALT_T": [0.0, 0.0, 1.0, 1.2],
+	        "EXT_GIEX_KD_SALT_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_SALT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_PROT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_PROT_T": [0.0, 0.0, 0.9, 1.1],
+	        "EXT_GIEX_KD_PROT_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_PROT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU": [1.2, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_T": [0.0, 0.0, 2.0, 1.5],
+	        "EXT_GIEX_NU_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_LIN": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_LIN_T": [0.0, 0.0, 0.5, 1.1],
+	        "EXT_GIEX_NU_LIN_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_LIN_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_QUAD": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_QUAD_T": [0.0, 0.0, 0.8, 0.9],
+	        "EXT_GIEX_NU_QUAD_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_QUAD_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_SIGMA": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_SIGMA_T": [0.0, 0.0, 11.83, 10.6],
+	        "EXT_GIEX_SIGMA_TT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_SIGMA_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_LAMBDA": 0.0,
+	        "EXT_GIEX_LAMBDA_T": 100.0,
+	        "EXT_GIEX_LAMBDA_TT": 0.0,
+	        "EXT_GIEX_LAMBDA_TTT": 0.0,
+	        "EXT_GIEX_REFC0": 2.0,
+	        "EXT_GIEX_REFQ": 50.0,
+	        "EXT_GIEX_PHREFC0": 2.5,
+	        "EXT_GIEX_PHREFQ": 45.0
+	)json", \
+	R"json( "EXT_GIEX_KA": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_T": [0.0, 0.0, 3.55, 7.7, 1.59],
+	        "EXT_GIEX_KA_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_LIN": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_LIN_T": [0.0, 0.0, 0.8, 5.5, 0.9],
+	        "EXT_GIEX_KA_LIN_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_LIN_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_QUAD": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_QUAD_T": [0.0, 0.0, 0.5, 4.2, 0.6],
+	        "EXT_GIEX_KA_QUAD_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_QUAD_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_SALT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_SALT_T": [0.0, 0.0, 1.2, 6.3, 0.8],
+	        "EXT_GIEX_KA_SALT_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_SALT_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_PROT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_PROT_T": [0.0, 0.0, 1.1, 3.6, 0.9],
+	        "EXT_GIEX_KA_PROT_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KA_PROT_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_T": [0.0, 0.0, 10.0, 10.0, 10.0],
+	        "EXT_GIEX_KD_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_LIN": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_LIN_T": [0.0, 0.0, 0.6, 2.4, 0.5],
+	        "EXT_GIEX_KD_LIN_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_LIN_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_QUAD": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_QUAD_T": [0.0, 0.0, 0.9, 2.1, 0.7],
+	        "EXT_GIEX_KD_QUAD_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_QUAD_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_SALT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_SALT_T": [0.0, 0.0, 1.0, 3.4, 1.2],
+	        "EXT_GIEX_KD_SALT_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_SALT_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_PROT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_PROT_T": [0.0, 0.0, 0.9, 8.0, 1.1],
+	        "EXT_GIEX_KD_PROT_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_KD_PROT_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU": [1.2, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_T": [0.0, 0.0, 2.0, 3.7, 1.5],
+	        "EXT_GIEX_NU_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_LIN": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_LIN_T": [0.0, 0.0, 0.5, 3.0, 1.1],
+	        "EXT_GIEX_NU_LIN_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_LIN_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_QUAD": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_QUAD_T": [0.0, 0.0, 0.8, 2.2, 0.9],
+	        "EXT_GIEX_NU_QUAD_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_NU_QUAD_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_SIGMA": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_SIGMA_T": [0.0, 0.0, 11.83, 10.0, 10.6],
+	        "EXT_GIEX_SIGMA_TT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_SIGMA_TTT": [0.0, 0.0, 0.0, 0.0, 0.0],
+	        "EXT_GIEX_LAMBDA": 0.0,
+	        "EXT_GIEX_LAMBDA_T": 100.0,
+	        "EXT_GIEX_LAMBDA_TT": 0.0,
+	        "EXT_GIEX_LAMBDA_TTT": 0.0,
+	        "EXT_GIEX_REFC0": 2.0,
+	        "EXT_GIEX_REFQ": 50.0,
+	        "EXT_GIEX_PHREFC0": 2.5,
+	        "EXT_GIEX_PHREFQ": 45.0
+	)json", \
+	1e-10, 1e-8, CADET_NONBINDING_LIQUIDPHASE_COMP_USED, CADET_COMPARE_BINDING_VS_NONBINDING)
+
+// The colloidal model needs its salt non-binding, and reads its liquid phase concentration in every
+// flux, so the zero column test does not apply to it. The parameters put the exponential terms near
+// unity: a Debye length of 2 nm against protein radii of the same order.
+CADET_BINDINGTEST("MULTI_COMPONENT_COLLOIDAL", "EXT_MULTI_COMPONENT_COLLOIDAL", (0,1,1), (0,1,1,0), \
+	(2.0, 0.5, 0.3, 6.0, 4.0), (2.0, 0.5, 0.3, 0.7, 6.0, 4.0), \
+	R"json( "COL_PHI": 1.3e8,
+	        "COL_KAPPA_EXP": 1.0,
+	        "COL_KAPPA_FACT": 8.0e-10,
+	        "COL_KAPPA_CONST": 4.0e-10,
+	        "COL_CORDNUM": 6.0,
+	        "COL_LOGKEQ_PH_EXP": [0.0, 1.0, 1.0],
+	        "COL_LOGKEQ_SALT_POWEXP": [0.0, 0.5, 0.4],
+	        "COL_LOGKEQ_SALT_POWFACT": [0.0, 2.0, 1.6],
+	        "COL_LOGKEQ_SALT_EXPFACT": [0.0, 0.5, 0.4],
+	        "COL_LOGKEQ_SALT_EXPARGMULT": [0.0, 0.1, 0.12],
+	        "COL_BPP_PH_EXP": [0.0, 1.0, 1.0],
+	        "COL_BPP_SALT_POWEXP": [0.0, 1.0, 0.8],
+	        "COL_BPP_SALT_POWFACT": [0.0, 0.3, 0.25],
+	        "COL_BPP_SALT_EXPFACT": [0.0, 0.2, 0.15],
+	        "COL_BPP_SALT_EXPARGMULT": [0.0, 0.1, 0.08],
+	        "COL_PROTEIN_RADIUS": [0.0, 2.0e-9, 2.5e-9],
+	        "COL_KKIN": [0.0, 1.0, 1.5],
+	        "COL_LINEAR_THRESHOLD": 1e-8,
+	        "COL_USE_PH": 0
+	)json", \
+	R"json( "COL_PHI": 1.3e8,
+	        "COL_KAPPA_EXP": 1.0,
+	        "COL_KAPPA_FACT": 8.0e-10,
+	        "COL_KAPPA_CONST": 4.0e-10,
+	        "COL_CORDNUM": 6.0,
+	        "COL_LOGKEQ_PH_EXP": [0.0, 1.0, 1.0, 1.0],
+	        "COL_LOGKEQ_SALT_POWEXP": [0.0, 0.5, 0.4, 0.3],
+	        "COL_LOGKEQ_SALT_POWFACT": [0.0, 2.0, 1.6, 1.0],
+	        "COL_LOGKEQ_SALT_EXPFACT": [0.0, 0.5, 0.4, 0.2],
+	        "COL_LOGKEQ_SALT_EXPARGMULT": [0.0, 0.1, 0.12, 0.05],
+	        "COL_BPP_PH_EXP": [0.0, 1.0, 1.0, 1.0],
+	        "COL_BPP_SALT_POWEXP": [0.0, 1.0, 0.8, 0.5],
+	        "COL_BPP_SALT_POWFACT": [0.0, 0.3, 0.25, 0.1],
+	        "COL_BPP_SALT_EXPFACT": [0.0, 0.2, 0.15, 0.1],
+	        "COL_BPP_SALT_EXPARGMULT": [0.0, 0.1, 0.08, 0.05],
+	        "COL_PROTEIN_RADIUS": [0.0, 2.0e-9, 2.5e-9, 3.0e-9],
+	        "COL_KKIN": [0.0, 1.0, 1.5, 1.0],
+	        "COL_LINEAR_THRESHOLD": 1e-8,
+	        "COL_USE_PH": 0
+	)json", \
+	R"json( "EXT_COL_PHI": 0.0, "EXT_COL_PHI_T": 1.3e8, "EXT_COL_PHI_TT": 0.0, "EXT_COL_PHI_TTT": 0.0,
+	        "EXT_COL_KAPPA_EXP": 0.0, "EXT_COL_KAPPA_EXP_T": 1.0, "EXT_COL_KAPPA_EXP_TT": 0.0, "EXT_COL_KAPPA_EXP_TTT": 0.0,
+	        "EXT_COL_KAPPA_FACT": 0.0, "EXT_COL_KAPPA_FACT_T": 8.0e-10, "EXT_COL_KAPPA_FACT_TT": 0.0, "EXT_COL_KAPPA_FACT_TTT": 0.0,
+	        "EXT_COL_KAPPA_CONST": 0.0, "EXT_COL_KAPPA_CONST_T": 4.0e-10, "EXT_COL_KAPPA_CONST_TT": 0.0, "EXT_COL_KAPPA_CONST_TTT": 0.0,
+	        "EXT_COL_CORDNUM": 0.0, "EXT_COL_CORDNUM_T": 6.0, "EXT_COL_CORDNUM_TT": 0.0, "EXT_COL_CORDNUM_TTT": 0.0,
+	        "EXT_COL_LOGKEQ_PH_EXP": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_PH_EXP_T": [0.0, 1.0, 1.0], "EXT_COL_LOGKEQ_PH_EXP_TT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_PH_EXP_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_POWEXP": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWEXP_T": [0.0, 0.5, 0.4], "EXT_COL_LOGKEQ_SALT_POWEXP_TT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWEXP_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_POWFACT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWFACT_T": [0.0, 2.0, 1.6], "EXT_COL_LOGKEQ_SALT_POWFACT_TT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWFACT_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_EXPFACT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPFACT_T": [0.0, 0.5, 0.4], "EXT_COL_LOGKEQ_SALT_EXPFACT_TT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPFACT_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_EXPARGMULT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPARGMULT_T": [0.0, 0.1, 0.12], "EXT_COL_LOGKEQ_SALT_EXPARGMULT_TT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPARGMULT_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_PH_EXP": [0.0, 0.0, 0.0], "EXT_COL_BPP_PH_EXP_T": [0.0, 1.0, 1.0], "EXT_COL_BPP_PH_EXP_TT": [0.0, 0.0, 0.0], "EXT_COL_BPP_PH_EXP_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_POWEXP": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWEXP_T": [0.0, 1.0, 0.8], "EXT_COL_BPP_SALT_POWEXP_TT": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWEXP_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_POWFACT": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWFACT_T": [0.0, 0.3, 0.25], "EXT_COL_BPP_SALT_POWFACT_TT": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWFACT_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_EXPFACT": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPFACT_T": [0.0, 0.2, 0.15], "EXT_COL_BPP_SALT_EXPFACT_TT": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPFACT_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_EXPARGMULT": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPARGMULT_T": [0.0, 0.1, 0.08], "EXT_COL_BPP_SALT_EXPARGMULT_TT": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPARGMULT_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_PROTEIN_RADIUS": [0.0, 0.0, 0.0], "EXT_COL_PROTEIN_RADIUS_T": [0.0, 2.0e-9, 2.5e-9], "EXT_COL_PROTEIN_RADIUS_TT": [0.0, 0.0, 0.0], "EXT_COL_PROTEIN_RADIUS_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_KKIN": [0.0, 0.0, 0.0], "EXT_COL_KKIN_T": [0.0, 1.0, 1.5], "EXT_COL_KKIN_TT": [0.0, 0.0, 0.0], "EXT_COL_KKIN_TTT": [0.0, 0.0, 0.0],
+	        "COL_LINEAR_THRESHOLD": 1e-8,
+	        "COL_USE_PH": 0
+	)json", \
+	R"json( "EXT_COL_PHI": 0.0, "EXT_COL_PHI_T": 1.3e8, "EXT_COL_PHI_TT": 0.0, "EXT_COL_PHI_TTT": 0.0,
+	        "EXT_COL_KAPPA_EXP": 0.0, "EXT_COL_KAPPA_EXP_T": 1.0, "EXT_COL_KAPPA_EXP_TT": 0.0, "EXT_COL_KAPPA_EXP_TTT": 0.0,
+	        "EXT_COL_KAPPA_FACT": 0.0, "EXT_COL_KAPPA_FACT_T": 8.0e-10, "EXT_COL_KAPPA_FACT_TT": 0.0, "EXT_COL_KAPPA_FACT_TTT": 0.0,
+	        "EXT_COL_KAPPA_CONST": 0.0, "EXT_COL_KAPPA_CONST_T": 4.0e-10, "EXT_COL_KAPPA_CONST_TT": 0.0, "EXT_COL_KAPPA_CONST_TTT": 0.0,
+	        "EXT_COL_CORDNUM": 0.0, "EXT_COL_CORDNUM_T": 6.0, "EXT_COL_CORDNUM_TT": 0.0, "EXT_COL_CORDNUM_TTT": 0.0,
+	        "EXT_COL_LOGKEQ_PH_EXP": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_PH_EXP_T": [0.0, 1.0, 1.0, 1.0], "EXT_COL_LOGKEQ_PH_EXP_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_PH_EXP_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_POWEXP": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWEXP_T": [0.0, 0.5, 0.4, 0.3], "EXT_COL_LOGKEQ_SALT_POWEXP_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWEXP_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_POWFACT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWFACT_T": [0.0, 2.0, 1.6, 1.0], "EXT_COL_LOGKEQ_SALT_POWFACT_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWFACT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_EXPFACT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPFACT_T": [0.0, 0.5, 0.4, 0.2], "EXT_COL_LOGKEQ_SALT_EXPFACT_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPFACT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_EXPARGMULT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPARGMULT_T": [0.0, 0.1, 0.12, 0.05], "EXT_COL_LOGKEQ_SALT_EXPARGMULT_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPARGMULT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_PH_EXP": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_PH_EXP_T": [0.0, 1.0, 1.0, 1.0], "EXT_COL_BPP_PH_EXP_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_PH_EXP_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_POWEXP": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWEXP_T": [0.0, 1.0, 0.8, 0.5], "EXT_COL_BPP_SALT_POWEXP_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWEXP_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_POWFACT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWFACT_T": [0.0, 0.3, 0.25, 0.1], "EXT_COL_BPP_SALT_POWFACT_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWFACT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_EXPFACT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPFACT_T": [0.0, 0.2, 0.15, 0.1], "EXT_COL_BPP_SALT_EXPFACT_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPFACT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_EXPARGMULT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPARGMULT_T": [0.0, 0.1, 0.08, 0.05], "EXT_COL_BPP_SALT_EXPARGMULT_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPARGMULT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_PROTEIN_RADIUS": [0.0, 0.0, 0.0, 0.0], "EXT_COL_PROTEIN_RADIUS_T": [0.0, 2.0e-9, 2.5e-9, 3.0e-9], "EXT_COL_PROTEIN_RADIUS_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_PROTEIN_RADIUS_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_KKIN": [0.0, 0.0, 0.0, 0.0], "EXT_COL_KKIN_T": [0.0, 1.0, 1.5, 1.0], "EXT_COL_KKIN_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_KKIN_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "COL_LINEAR_THRESHOLD": 1e-8,
+	        "COL_USE_PH": 0
+	)json", \
+	1e-10, 1e-10, CADET_NONBINDING_LIQUIDPHASE_COMP_USED, CADET_COMPARE_BINDING_VS_NONBINDING)
+

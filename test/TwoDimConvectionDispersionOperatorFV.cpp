@@ -31,11 +31,10 @@ namespace
 		// Obtain parameters from some test case
 		cadet::JsonParameterProvider jpp(R"json({
 				"BED_LENGTH": 10,
-				"COL_RADIUS_INNER": 0.001,
-				"COL_RADIUS_OUTER": 0.004,
 				"CROSS_SECTION_AREA": 3.141592653589793,
+				"NPARTYPE": 1,
 				"COL_POROSITY": 0.37,
-				"COL_DISPERSION": 1e-6,
+				"COL_DISPERSION_AXIAL": 1e-6,
 				"COL_DISPERSION_RADIAL": [1e-4, 1e-4, 1e-4, 1e-4, 1e-4],
 				"discretization":
 				{
@@ -52,7 +51,7 @@ namespace
 		cadet::test::column::setWenoOrder(jpp, wenoOrder);
 
 		std::vector<double> cd(nRad * nComp, 1e-6);
-		jpp.set("COL_DISPERSION", cd);
+		jpp.set("COL_DISPERSION_AXIAL", cd);
 
 		std::vector<double> cdr(nRad * nComp, 1e-4);
 		jpp.set("COL_DISPERSION_RADIAL", cdr);
@@ -206,14 +205,14 @@ void testBulk2DJacobianSparsityWeno(int wenoOrder, bool forwardFlow)
 	}
 }
 
-TEST_CASE("TwoDimensionalConvectionDispersionOperatorFV Jacobian forward vs backward flow", "[2D],[Operator],[Residual],[Jacobian]")
+TEST_CASE("TwoDimensionalConvectionDispersionOperatorFV Jacobian forward vs backward flow", "[2D],[Operator],[Residual],[Jacobian],[CI]")
 {
 	// Test all WENO orders
 	for (unsigned int i = 1; i <= cadet::Weno::maxOrder(); ++i)
 		testBulk2DJacobianWenoForwardBackward(i);
 }
 
-TEST_CASE("TwoDimensionalConvectionDispersionOperatorFV Jacobian sparsity pattern vs FD", "[2D],[Operator],[Residual],[Jacobian],[SparseMatrix]")
+TEST_CASE("TwoDimensionalConvectionDispersionOperatorFV Jacobian sparsity pattern vs FD", "[2D],[Operator],[Residual],[Jacobian],[SparseMatrix],[CI]")
 {
 	SECTION("Forward flow")
 	{

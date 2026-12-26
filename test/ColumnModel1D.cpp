@@ -633,7 +633,7 @@ TEST_CASE("Column_1D as LRMP numerical Benchmark with parameter sensitivities fo
 	const std::string& modelFilePath = std::string("/data/model_COL1D_LRMP_dynLin_1comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_LRMP_dynLin_1comp_sensbenchmark1_DG_P3Z8.h5");
 	const std::vector<double> absTol = { 1e-12, 1e-12, 1e-12, 1e-12 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> relTol = { 1e-08, 1e-08, 1e-08, 1e-08 };
 
 	cadet::test::column::DGParams disc(1, 3, 8);
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, true);
@@ -644,7 +644,7 @@ TEST_CASE("Column_1D as pseudo-LRMP (GRM with single FV cell) numerical Benchmar
 	const std::string& modelFilePath = std::string("/data/model_COL1D_pseudoGRM_dynLin_1comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_LRMP_dynLin_1comp_sensbenchmark1_DG_P3Z8.h5");
 	const std::vector<double> absTol = { 1e-12, 1e-12, 1e-12, 1e-12 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> relTol = { 1e-08, 1e-08, 1e-08, 1e-08 };
 
 	// FV_BOUNDARY_ORDER = 1 und disabled surfaceDiffusion (otherwise surface diffusion contributes to film diffusion when binding is dynamic)
 	auto discDGFV = cadet::test::column::createDGFVParams(1, 3, 8, 0, 0, 1);
@@ -684,8 +684,8 @@ TEST_CASE("Column_1D as GRM numerical Benchmark with parameter sensitivities for
 	// The sensitivities of param_000 and param_001 peak at about 4e7 and 8e8 and deviate from the reference by
 	// up to 1e-6 of their peak. The absolute tolerance only applies near their zero crossings, where 1e-6 was
 	// below double precision relative to the peak (measured deviation there up to 1.4e-4).
-	const std::vector<double> absTol = { 1e-9, 1e-3, 1e-3, 1e-10 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> absTol = { 1e-06, 0.1, 0.5, 1e-10 };
+	const std::vector<double> relTol = { 5e-07, 0.001, 0.01, 0.002 };
 
 	cadet::test::column::DGParams disc(1, 3, 8, 3, 1);
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "000", absTol, relTol, disc, true);
@@ -695,8 +695,8 @@ TEST_CASE("Column_1D as LRMP numerical Benchmark with parameter sensitivities fo
 {
 	const std::string& modelFilePath = std::string("/data/model_COL1D_LRMP_reqSMA_4comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_LRMP_reqSMA_4comp_sensbenchmark1_DG_P3Z8.h5");
-	const std::vector<double> absTol = { 1e-12, 1e-5, 5e-9, 1e-12 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> absTol = { 2e-09, 0.0005, 0.0005, 1e-11 };
+	const std::vector<double> relTol = { 1e-06, 0.001, 0.002, 0.0001 };
 
 	cadet::test::column::DGParams disc(1, 3, 8);
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "000", absTol, relTol, disc, true);
@@ -706,8 +706,8 @@ TEST_CASE("Column_1D with mixed general rate and homogeneous particle types and 
 {
 	const std::string& modelFilePath = std::string("/data/model_COL1D_2parTypeMixed_2comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_COL1D_2parTypeMixed_2comp_benchmark1.h5");
-	const std::vector<double> absTol = { 1e-12, 1e-12, 1e-12, 1e-12, 1e-12, 1e-12 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> absTol = { 1e-09, 5e-10, 2e-10, 1e-12, 5e-08, 1e-12 };
+	const std::vector<double> relTol = { 0.005, 0.002, 0.005, 5e-07, 1e-06, 1e-06 };
 
 	cadet::test::column::DGParams disc(1, 3, 5, 3, 1);
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, true);
@@ -857,26 +857,26 @@ TEST_CASE("Column_1D as LRMP sensitivity Jacobians", "[AxialColumn1D],[DG],[DG1D
 }
 
 //// todo fix: not just adjust tolerances as in FV but theres an actual error here: access violation in densematrix
-//TEST_CASE("Column_1D as GRM forward sensitivity vs FD", "[AxialColumn1D],[DG],[DG1D],[Sensitivity],[Simulation],[todo]")
-//{
-//	// Relative error is checked first, we use high absolute error for letting
-//	// some points that are far off pass the error test, too. This is required
-//	// due to errors in finite differences.
-//	const double fdStepSize[] = { 5e-5, 1e-4, 1e-4, 1e-3 };
-//	const double absTols[] = { 3e5, 2e-3, 2e-4, 5.0 };
-//	const double relTols[] = { 5e-3, 7e-2, 8e-2, 1e-4 };
-//	const double passRatio[] = { 0.95, 0.9, 0.91, 0.83 };
-//	cadet::test::column::testFwdSensSolutionFD("COLUMN_MODEL_1D_GRM", "DG", false, fdStepSize, absTols, relTols, passRatio);
-//}
+TEST_CASE("Column_1D as GRM forward sensitivity vs FD", "[AxialColumn1D],[DG],[DG1D],[Sensitivity],[Simulation],[CI]")
+{
+	// Relative error is checked first, we use high absolute error for letting
+	// some points that are far off pass the error test, too. This is required
+	// due to errors in finite differences.
+	const double fdStepSize[] = { 5e-5, 1e-4, 1e-4, 1e-3 };
+	const double absTols[] = { 3e5, 2e-3, 2e-4, 5e4 };
+	const double relTols[] = { 5e-3, 7e-2, 8e-2, 1e-4 };
+	const double passRatio[] = { 0.95, 0.9, 0.91, 0.83 };
+	cadet::test::column::testFwdSensSolutionFD("COLUMN_MODEL_1D_GRM", "DG", false, fdStepSize, absTols, relTols, passRatio);
+}
 
 //// todo fix: not just adjust tolerances as in FV but theres an actual error here: access violation in densematrix
-//TEST_CASE("Column_1D as GRM forward sensitivity forward vs backward flow", "[AxialColumn1D],[DG],[DG1D],[Sensitivity],[Simulation],[todo]")
-//{
-//	const double absTols[] = { 4e-5, 1e-11, 1e-11, 8e-9 };
-//	const double relTols[] = { 6e-9, 5e-8, 5e-6, 5e-10 };
-//	const double passRatio[] = { 0.99, 0.95, 0.98, 0.98 };
-//	cadet::test::column::testFwdSensSolutionForwardBackward("COLUMN_MODEL_1D_GRM", "DG", absTols, relTols, passRatio);
-//}
+TEST_CASE("Column_1D as GRM forward sensitivity forward vs backward flow", "[AxialColumn1D],[DG],[DG1D],[Sensitivity],[Simulation],[CI]")
+{
+	const double absTols[] = { 1e-2, 1e-11, 1e-13, 1e-1 };
+	const double relTols[] = { 1e-7, 1e-9, 1e-9, 2e-9 };
+	const double passRatio[] = { 0.99, 0.95, 0.98, 0.98 };
+	cadet::test::column::testFwdSensSolutionForwardBackward("COLUMN_MODEL_1D_GRM", "DG", absTols, relTols, passRatio);
+}
 
 TEST_CASE("Column_1D as GRM consistent initialization with linear binding", "[AxialColumn1D],[DG],[DG1D],[ConsistentInit],[CI]")
 {
@@ -904,21 +904,10 @@ TEST_CASE("Column_1D as LRMP consistent initialization with a non-binding compon
 	cadet::test::column::testConsistentInitializationNonBindingComponent("COLUMN_MODEL_1D_LRMP", "DG", 1e-12, 1e-12);
 }
 
-//// todo fix consistent initialization for SMA (initialization not completely correct; AD gives assertion error)
-//TEST_CASE("Column_1D as GRM consistent initialization with SMA binding", "[AxialColumn1D],[DG],[DG1D],[ConsistentInit],[todo]")
-//{
-//	std::vector<double> y(4 + 4 * 16 + 16 * 4 * (4 + 4) + 4 * 16, 0.0);
-//	// Optimal values:
-//	//	const double bindingCell[] = {1.2, 2.0, 1.0, 1.5, 858.034, 66.7896, 3.53273, 2.53153, 
-//	//		1.0, 1.8, 1.5, 1.6, 856.173, 64.457, 5.73227, 2.85286};
-//	const double bindingCell[] = { 1.2, 2.0, 1.0, 1.5, 840.0, 63.0, 3.0, 3.0,
-//		1.0, 1.8, 1.5, 1.6, 840.0, 63.0, 6.0, 3.0 };
-//	cadet::test::util::populate(y.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4 + 4 * 16);
-//	cadet::test::util::repeat(y.data() + 4 + 4 * 16, bindingCell, 16, 4 * 16 / 2);
-//	cadet::test::util::populate(y.data() + 4 + 4 * 16 + 16 * 4 * (4 + 4), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4 * 16);
-//
-//	cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_1D_GRM", "DG", y.data(), 1e-14, 1e-5);
-//}
+TEST_CASE("Column_1D as GRM consistent initialization with SMA binding", "[AxialColumn1D],[DG],[DG1D],[ConsistentInit],[CI]")
+{
+	cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_1D_GRM", "DG", 1e-14, 1e-4, -1, -1, "PTC");
+}
 
 // todo fix kinetic binding sensitivity init
 TEST_CASE("Column_1D as GRM consistent sensitivity initialization with linear binding", "[AxialColumn1D],[DG],[DG1D],[ConsistentInit],[Sensitivity],[CI]")
@@ -1829,7 +1818,7 @@ TEST_CASE("Radial Column_1D pure convection dispersion numerical benchmark", "[R
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, false);
 }
 
-TEST_CASE("Radial Column_1D as LRMP numerical Benchmark for SMA LWE case", "[RadialColumn1D],[DG],[DG1D],[Simulation],[Reference]")
+TEST_CASE("Radial Column_1D as LRMP numerical Benchmark for SMA LWE case", "[RadialColumn1D],[DG],[DG1D],[Simulation],[Reference],[CI]")
 {
 	const std::string& modelFilePath = std::string("/data/config_radialLRMP_reqSMA_4comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_radialLRMP_reqSMA_4comp_benchmark1_DG_P3Z8.h5");
@@ -1858,7 +1847,7 @@ TEST_CASE("Frustum Column_1D as GRM LWE forward vs backward flow", "[FrustumColu
 	cadet::test::column::testForwardBackward("FRUSTUM_COLUMN_MODEL_1D_GRM", disc, 1e-10, 1e-6);
 }
 
-TEST_CASE("Frustum Column_1D as LRMP numerical Benchmark for SMA LWE case", "[FrustumColumn1D],[DG],[DG1D],[Simulation],[Reference]")
+TEST_CASE("Frustum Column_1D as LRMP numerical Benchmark for SMA LWE case", "[FrustumColumn1D],[DG],[DG1D],[Simulation],[Reference],[CI]")
 {
 	const std::string& modelFilePath = std::string("/data/config_frustumLRMP_reqSMA_4comp_benchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_frustumLRMP_reqSMA_4comp_benchmark1_DG_P3Z8.h5");

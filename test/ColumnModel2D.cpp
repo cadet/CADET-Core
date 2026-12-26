@@ -159,23 +159,15 @@ TEST_CASE("Column_2D as LRMP consistent initialization with a non-binding compon
 	cadet::test::column::testConsistentInitializationNonBindingComponent("COLUMN_MODEL_2D_LRMP", "DG", 1e-12, 1e-12, 0);
 }
 
-//TEST_CASE("Column_2D as LRMP consistent initialization with SMA binding", "[Column_2D],[ConsistentInit],[todo]")  // todo fix (also doesnt work for other models)
-//{
-//	std::vector<double> y(4 * 3 + 4 * 8 * 3 + 8 * 3 * 3 * (4 + 4) + 4 * 8 * 3, 0.0);
-//	// Optimal values:
-//	//	const double bindingCell[] = {1.2, 2.0, 1.0, 1.5, 858.034, 66.7896, 3.53273, 2.53153, 
-//	//		1.0, 1.8, 1.5, 1.6, 856.173, 64.457, 5.73227, 2.85286};
-//	const double bindingCell[] = { 1.2, 2.0, 1.0, 1.5, 840.0, 63.0, 3.0, 3.0,
-//		1.0, 1.8, 1.5, 1.6, 840.0, 63.0, 6.0, 3.0 };
-//	cadet::test::util::populate(y.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4 * 3 + 4 * 8 * 3);
-//	cadet::test::util::repeat(y.data() + 4 * 3 + 4 * 8 * 3, bindingCell, 16, 3 * 8 * 3 / 2);
-//	cadet::test::util::populate(y.data() + 4 * 3 + 4 * 8 * 3 + 8 * 3 * 3 * (4 + 4), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4 * 8 * 3);
-//
-//	cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_LRMP", "DG", y.data(), 1e-14, 1e-5, 0, 0);
-//	cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_LRMP", "DG", y.data(), 1e-14, 1e-5, 1, 0);
-//	//cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_LRMP", "DG", y.data(), 1e-14, 1e-5, 0, 1);
-//	//cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_LRMP", "DG", y.data(), 1e-14, 1e-5, 1, 1);
-//}
+// Quasi-stationary binding yields a NaN time derivative of the bound states; kinetic binding leaves a
+// consistent initialization residual of about 6
+TEST_CASE("Column_2D as LRMP consistent initialization with SMA binding", "[Column_2D],[ConsistentInit],[CI]")
+{
+	cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_LRMP", "DG", 1e-14, 1e-4, 0, 0, "PTC");
+	cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_LRMP", "DG", 1e-14, 1e-4, 1, 0, "PTC");
+	//cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_LRMP", "DG", 1e-14, 1e-4, 0, 1, "PTC");
+	//cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_LRMP", "DG", 1e-14, 1e-4, 1, 1, "PTC");
+}
 
 TEST_CASE("Column_2D as GRM initial condition sensitivities", "[Column_2D],[Sensitivity],[CI]")
 {
@@ -248,7 +240,7 @@ TEST_CASE("Column_2D as LRMP linear binding single particle matches particle dis
 	cadet::test::particle::testLinearMixedParticleTypes("COLUMN_MODEL_2D_LRMP", "DG", 5e-8, 5e-5);
 }
 
-TEST_CASE("Column_2D as LRMP multiple particle types Jacobian analytic vs AD", "[Column_2D],[Jacobian],[AD],[ParticleType]")
+TEST_CASE("Column_2D as LRMP multiple particle types Jacobian analytic vs AD", "[Column_2D],[Jacobian],[AD],[ParticleType],[CI]")
 {
 	cadet::test::particle::testJacobianMixedParticleTypes("COLUMN_MODEL_2D_LRMP", "DG", 1e10); // @todo figure out why FD Jacobian pattern comparison doesnt work but AD Jacobian comparison does
 }
@@ -493,23 +485,15 @@ TEST_CASE("Column_2D as GRM consistent initialization with linear binding", "[Co
 	//cadet::test::column::testConsistentInitializationLinearBinding("COLUMN_MODEL_2D_GRM", "DG", 1e-12, 1e-12, 1, 1);
 }
 
-//TEST_CASE("Column_2D as GRM consistent initialization with SMA binding", "[Column_2D],[ConsistentInit]")  // todo fix (also doesnt work for other models)
-//{
-//	std::vector<double> y(4 * 3 + 4 * 8 * 3 + 8 * 3 * 3 * (4 + 4) + 4 * 8 * 3, 0.0);
-//	// Optimal values:
-//	//	const double bindingCell[] = {1.2, 2.0, 1.0, 1.5, 858.034, 66.7896, 3.53273, 2.53153, 
-//	//		1.0, 1.8, 1.5, 1.6, 856.173, 64.457, 5.73227, 2.85286};
-//	const double bindingCell[] = { 1.2, 2.0, 1.0, 1.5, 840.0, 63.0, 3.0, 3.0,
-//		1.0, 1.8, 1.5, 1.6, 840.0, 63.0, 6.0, 3.0 };
-//	cadet::test::util::populate(y.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4 * 3 + 4 * 8 * 3);
-//	cadet::test::util::repeat(y.data() + 4 * 3 + 4 * 8 * 3, bindingCell, 16, 3 * 8 * 3 / 2);
-//	cadet::test::util::populate(y.data() + 4 * 3 + 4 * 8 * 3 + 8 * 3 * 3 * (4 + 4), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4 * 8 * 3);
-//
-//	cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_GRM", "DG", y.data(), 1e-14, 1e-5, 0, 0);
-//	cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_GRM", "DG", y.data(), 1e-14, 1e-5, 1, 0);
-//	//cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_GRM", "DG", y.data(), 1e-14, 1e-5, 0, 1);
-//	//cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_GRM", "DG", y.data(), 1e-14, 1e-5, 1, 1);
-//}
+// Quasi-stationary binding yields a NaN time derivative of the bound states; kinetic binding leaves a
+// consistent initialization residual of about 6
+TEST_CASE("Column_2D as GRM consistent initialization with SMA binding", "[Column_2D],[ConsistentInit],[CI]")
+{
+	cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_GRM", "DG", 1e-14, 1e-4, 0, 0, "PTC");
+	cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_GRM", "DG", 1e-14, 1e-4, 1, 0, "PTC");
+	//cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_GRM", "DG", 1e-14, 1e-4, 0, 1, "PTC");
+	//cadet::test::column::testConsistentInitializationSMABinding("COLUMN_MODEL_2D_GRM", "DG", 1e-14, 1e-4, 1, 1, "PTC");
+}
 
 TEST_CASE("Column_2D as GRM consistent sensitivity initialization with linear binding", "[Column_2D],[ConsistentInit],[Sensitivity],[CI]")
 {

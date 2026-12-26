@@ -42,27 +42,27 @@ namespace cell
 	namespace
 	{
 		template <typename KernelParamsType>
-		void bindingFlux(double t, unsigned int secIdx, const ColumnPosition& colPos, active const* y, active* res, const KernelParamsType& params, LinearBufferAllocator buffer, WithParamSensitivity)
+		int bindingFlux(double t, unsigned int secIdx, const ColumnPosition& colPos, active const* y, active* res, const KernelParamsType& params, LinearBufferAllocator buffer, WithParamSensitivity)
 		{
-			params.binding->flux(t, secIdx, colPos, y, y - params.nComp, res, buffer, WithParamSensitivity());
+			return params.binding->flux(t, secIdx, colPos, y, y - params.nComp, res, buffer, WithParamSensitivity());
 		}
 
 		template <typename KernelParamsType>
-		void bindingFlux(double t, unsigned int secIdx, const ColumnPosition& colPos, active const* y, active* res, const KernelParamsType& params, LinearBufferAllocator buffer, WithoutParamSensitivity)
+		int bindingFlux(double t, unsigned int secIdx, const ColumnPosition& colPos, active const* y, active* res, const KernelParamsType& params, LinearBufferAllocator buffer, WithoutParamSensitivity)
 		{
-			params.binding->flux(t, secIdx, colPos, y, y - params.nComp, res, buffer, WithoutParamSensitivity());
+			return params.binding->flux(t, secIdx, colPos, y, y - params.nComp, res, buffer, WithoutParamSensitivity());
 		}
 
 		template <typename KernelParamsType>
-		void bindingFlux(double t, unsigned int secIdx, const ColumnPosition& colPos, double const* y, active* res, const KernelParamsType& params, LinearBufferAllocator buffer, WithParamSensitivity)
+		int bindingFlux(double t, unsigned int secIdx, const ColumnPosition& colPos, double const* y, active* res, const KernelParamsType& params, LinearBufferAllocator buffer, WithParamSensitivity)
 		{
-			params.binding->flux(t, secIdx, colPos, y, y - params.nComp, res, buffer);
+			return params.binding->flux(t, secIdx, colPos, y, y - params.nComp, res, buffer);
 		}
 
 		template <typename KernelParamsType>
-		void bindingFlux(double t, unsigned int secIdx, const ColumnPosition& colPos, double const* y, double* res, const KernelParamsType& params, LinearBufferAllocator buffer, WithoutParamSensitivity)
+		int bindingFlux(double t, unsigned int secIdx, const ColumnPosition& colPos, double const* y, double* res, const KernelParamsType& params, LinearBufferAllocator buffer, WithoutParamSensitivity)
 		{
-			params.binding->flux(t, secIdx, colPos, y, y - params.nComp, res, buffer);
+			return params.binding->flux(t, secIdx, colPos, y, y - params.nComp, res, buffer);
 		}
 	}
 
@@ -80,7 +80,7 @@ namespace cell
 	};
 
 	template <typename StateType, typename ResidualType, typename ParamType, typename KernelParamsType, typename RowIteratorType, bool wantJac, bool handleMobilePhaseDerivative, bool wantRes = true>
-	void residualKernel(double t, unsigned int secIdx, const ColumnPosition& colPos, StateType const* y,
+	int residualKernel(double t, unsigned int secIdx, const ColumnPosition& colPos, StateType const* y,
 		double const* yDot, ResidualType* res, RowIteratorType jacBase, const KernelParamsType& params, LinearBufferAllocator buffer)
 	{
 		// Mobile phase
@@ -132,8 +132,9 @@ namespace cell
 		// Solid phase
 
 		// Binding
+		int bindingStatus = 0;
 		if (wantRes)
-			bindingFlux(t, secIdx, colPos, y, res, params, buffer, typename ParamSens<ParamType>::enabled());
+			bindingStatus = bindingFlux(t, secIdx, colPos, y, res, params, buffer, typename ParamSens<ParamType>::enabled());
 
 		if (wantJac)
 		{
@@ -315,6 +316,8 @@ namespace cell
 				}
 			}
 		}
+
+		return bindingStatus;
 	}
 
 	/**

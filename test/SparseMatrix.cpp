@@ -111,7 +111,7 @@ namespace
 	}
 }
 
-TEST_CASE("CompressedSparseMatrix assembly and iterator access", "[SparseMatrix],[LinAlg]")
+TEST_CASE("CompressedSparseMatrix assembly and iterator access", "[SparseMatrix],[LinAlg],[CI]")
 {
 	// Create matrix with pattern
 	cadet::linalg::CompressedSparseMatrix mat = createSmallMatrix();
@@ -139,7 +139,7 @@ TEST_CASE("CompressedSparseMatrix assembly and iterator access", "[SparseMatrix]
 	}
 }
 
-TEST_CASE("CompressedSparseMatrix assembly and direct access", "[SparseMatrix],[LinAlg]")
+TEST_CASE("CompressedSparseMatrix assembly and direct access", "[SparseMatrix],[LinAlg],[CI]")
 {
 	// Create matrix with pattern
 	cadet::linalg::CompressedSparseMatrix mat = createSmallMatrix();
@@ -165,7 +165,7 @@ TEST_CASE("CompressedSparseMatrix assembly and direct access", "[SparseMatrix],[
 	}
 }
 
-TEST_CASE("CompressedSparseMatrix matrix-vector multiplication", "[SparseMatrix],[LinAlg]")
+TEST_CASE("CompressedSparseMatrix matrix-vector multiplication", "[SparseMatrix],[LinAlg],[CI]")
 {
 	// Create matrix with pattern
 	cadet::linalg::CompressedSparseMatrix mat = createSmallMatrix();
@@ -193,7 +193,7 @@ TEST_CASE("CompressedSparseMatrix matrix-vector multiplication", "[SparseMatrix]
 	}
 }
 
-TEST_CASE("CompressedSparseMatrix matrix-vector multiplication with factor", "[SparseMatrix],[LinAlg]")
+TEST_CASE("CompressedSparseMatrix matrix-vector multiplication with factor", "[SparseMatrix],[LinAlg],[CI]")
 {
 	// Create matrix with pattern
 	cadet::linalg::CompressedSparseMatrix mat = createSmallMatrix();

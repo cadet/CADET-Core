@@ -1910,10 +1910,13 @@ namespace cadet
 						std::copy_n(qShell - _disc.nComp, mask.len, fullX);
 						linalg::applyVectorSubset(x, mask, fullX);
 
-						// Call residual function
-						parts::cell::residualKernel<double, double, double, parts::cell::CellParameters, linalg::DenseBandedRowIterator, false, true>(
+						// Call residual function. A binding model that reports the point as one it cannot
+						// evaluate is passed on, so that the solver shortens its step instead of carrying a
+						// residual that is not a number into the next iterate.
+						if (parts::cell::residualKernel<double, double, double, parts::cell::CellParameters, linalg::DenseBandedRowIterator, false, true>(
 							simTime.t, simTime.secIdx, colPos, fullX, nullptr, fullResidual, fullJacobianMatrix.row(0), cellResParams, tlmAlloc
-							);
+							) != 0)
+							return false;
 
 						// Extract values from residual
 						linalg::selectVectorSubset(fullResidual, mask, r);

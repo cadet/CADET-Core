@@ -531,7 +531,7 @@ namespace column
 	 * @param [in] useTotalPorosity Determines whether TOTAL_POROSITY is used (@c true) or COL_POROSITY (@c false)
 	 * @param [in] dir Flow direction in unit operation (@c 0 removes field, @c 1 standard direction, @c -1 flow reversal) 
 	 */
-	void setCrossSectionArea(JsonParameterProvider& jpp, bool useTotalPorosity, int dir);
+	void setFlowDirection(JsonParameterProvider& jpp, bool forward);
 
 	/**
 	 * @brief Returns the offset to the flux part in the local state vector
@@ -677,6 +677,8 @@ namespace column
 	 */
 	void testTimeDerivativeJacobianFD(const std::string& uoType, const std::string& spatialMethod, double h = 1e-6, double absTol = 0.0, double relTol = std::numeric_limits<float>::epsilon() * 100.0);
 
+	void testTimeDerivativeJacobianFD(JsonParameterProvider& jpp, double h = 1e-6, double absTol = 0.0, double relTol = std::numeric_limits<float>::epsilon() * 100.0);
+
 	/**
 	 * @brief Checks the bottom macro row and right macro column of the Jacobian against FD
 	 * @details Uses centered finite differences to check the flux part of the Jacobian.
@@ -745,8 +747,10 @@ namespace column
 	 * @param [in] absTols Array with absolute error tolerances
 	 * @param [in] relTols Array with relative error tolerances
 	 * @param [in] passRates Array with rates of relative error test passes
+	 * @param [in] integratorAbsTol Absolute error tolerance of the time integrator
+	 * @param [in] integratorRelTol Relative error tolerance of the time integrator
 	 */
-	void testFwdSensSolutionFD(const std::string& uoType, const std::string& spatialMethod, bool disableSensErrorTest, double const* fdStepSize, double const* absTols, double const* relTols, double const* passRates);
+	void testFwdSensSolutionFD(const std::string& uoType, const std::string& spatialMethod, bool disableSensErrorTest, double const* fdStepSize, double const* absTols, double const* relTols, double const* passRates, double integratorAbsTol = 1e-12, double integratorRelTol = 1e-10);
 
 	/**
 	 * @brief Checks the forward sensitivity solution with forward flow against the one using backward flow
@@ -788,6 +792,13 @@ namespace column
 	void testConsistentInitializationNonBindingComponent(const std::string& uoType, const std::string& spatialMethod, double consTol, double absTol, const int useAD = -1);
 
 	/**
+	 * @brief Replaces the binding model of a column by a multi state steric mass action isotherm
+	 * @param [in,out] jpp ParameterProvider to modify
+	 */
+	void scaleSMAAdsorptionRates(JsonParameterProvider& jpp, double factor);
+
+	void setMultiStateSMABinding(JsonParameterProvider& jpp);
+	/**
 	 * @brief Checks consistent initialization using a model with SMA binding
 	 * @details Assumes column-like unit models and checks the residual of the model equations after
 	 *          consistent initialization. Both binding modes and both AD and analytic Jacobians are checked.
@@ -798,7 +809,7 @@ namespace column
 	 * @param [in] reqBnd specifies binding mode, defaults to using both kinetic and equilibrium
 	 * @param [in] useAD specifies Jacobian mode, defaults to using both analytical and AD
 	 */
-	void testConsistentInitializationSMABinding(const std::string& uoType, const std::string& spatialMethod, double const* const initState, double consTol, double absTol, const int reqBnd = -1, const int useAD = -1);
+	void testConsistentInitializationSMABinding(const std::string& uoType, const std::string& spatialMethod, double consTol, double absTol, const int reqBnd = -1, const int useAD = -1, char const* const consistencySolver = nullptr);
 
 	/**
 	 * @brief Checks consistent initialization of sensitivities in a column-like model
@@ -847,20 +858,6 @@ namespace column
 	 * @param [in] outletDataOffset offset to outlet data entry (eg to specific component), applied to simulation and reference data
 	 */
 	void testReferenceBenchmark(const std::string& modelFileRelPath, const std::string& refFileRelPath, const std::string& unitID, const std::vector<double> absTol, const std::vector<double> relTol, const cadet::test::column::DiscParams& disc, const bool compare_sens = false, const int simDataStride = 1, const int outletDataStride = 1, const int outletDataOffset = 0);
-
-	/**
-	 * @brief Runs an EOC test comparing against numerical reference data (outlet data)
-	 * @param [in] setupFileRelPath Path to the setup data file from the directory of this file. Model configuration is sufficient, rest will be copied from reference file.
-	 * @param [in] refFileRelPath Path to the reference data file from the directory of this file
-	 * @param [in] convFileRelPath Path to the convergence reference data file from the directory of this file
-	 * @param [in] unitID ID of the unit of interest
-	 * @param [in] absTol Absolute error tolerance
-	 * @param [in] relTol Relative error tolerance
-	 * @param [in] nDisc number of discretizations to be computed for EOC
-	 * @param [in] disc Numerical discretization parameters with starting resolution
-	 * @param [in] compare_sens Specifies whether sensitivities are included
-	 */
-	void testEOCReferenceBenchmark(const std::string& modelFileRelPath, const std::string& refFileRelPath, const std::string& convFileRelPath, const std::string& unitID, const std::vector<double> absTol, const std::vector<double> relTol, const unsigned int nDisc, const cadet::test::column::DiscParams& disc, const bool compare_sens = false);
 
 	/**
 	 * @brief Runs a simulation test comparing against numerical reference data (outlet data), generated by a foreign source
