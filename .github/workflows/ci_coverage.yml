@@ -158,7 +158,7 @@ jobs:
         run: |
           gcovr \
             --root "${{ github.workspace }}" \
-            --filter "${{ github.workspace }}/(src|include|build/src)" \
+            --filter "${{ github.workspace }}/(src|include)" \
             --exclude-directories '.*ThirdParty.*' \
             --gcov-ignore-parse-errors=suspicious_hits.warn_once_per_file \
             --cobertura -o coverage.xml \
