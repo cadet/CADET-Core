@@ -44,6 +44,8 @@ namespace cadet
 	namespace model
 	{
 
+		namespace tk = cadet_tk::tk;
+
 		inline const char* SplineParamHandler::identifier() CADET_NOEXCEPT { return "SPLINE_INTERPOLATION"; }
 
 		inline bool SplineParamHandler::validateConfig(unsigned int nComp, unsigned int const* nBoundStates)
