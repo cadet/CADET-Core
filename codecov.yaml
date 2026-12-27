@@ -18,8 +18,5 @@ ignore:
     - "ThirdParty"
     - "test"
 
-fixes:
-  - "build/src/::src/"
-
 github_checks:
   annotations: false
