@@ -241,13 +241,22 @@ if (ENABLE_2D_MODELS)
 endif()
 
 # Preprocess binding and reaction models
+# The generated sources are rebuilt when the generator itself changes, which a target level
+# dependency does not express: it orders the two but leaves a generated file that is newer than its
+# data file untouched, so a changed generator would otherwise reach only a clean build.
+if (TARGET templateCodeGen)
+	set(TEMPLATE_CODEGEN_DEP "$<TARGET_FILE:templateCodeGen>")
+else()
+	set(TEMPLATE_CODEGEN_DEP "${TEMPLATE_CODEGEN_CMD}")
+endif()
+
 foreach(BM IN LISTS LIBCADET_BINDINGMODEL_SOURCES)
 	get_filename_component(BMFILEWE ${BM} NAME_WE)
 	get_filename_component(BMFILE ${BM} NAME)
 	add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${BMFILE}
 		COMMAND ${TEMPLATE_CODEGEN_CMD} ${CMAKE_SOURCE_DIR}/src/libcadet/model/binding/ExternalFunctionTemplate.cpp ${BM} ${CMAKE_CURRENT_BINARY_DIR}/${BMFILE}
 		MAIN_DEPENDENCY ${BM}
-		DEPENDS ${CMAKE_SOURCE_DIR}/src/libcadet/model/binding/ExternalFunctionTemplate.cpp
+		DEPENDS ${CMAKE_SOURCE_DIR}/src/libcadet/model/binding/ExternalFunctionTemplate.cpp ${TEMPLATE_CODEGEN_DEP}
 		COMMENT "Generating code for ${BMFILEWE}"
 	)
 	list (APPEND LIBCADET_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/${BMFILE}")
@@ -259,7 +268,7 @@ foreach(RM IN LISTS LIBCADET_REACTIONMODEL_SOURCES)
 	add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/${RMFILE}
 		COMMAND ${TEMPLATE_CODEGEN_CMD} ${CMAKE_SOURCE_DIR}/src/libcadet/model/reaction/ExternalFunctionTemplate.cpp ${RM} ${CMAKE_CURRENT_BINARY_DIR}/${RMFILE}
 		MAIN_DEPENDENCY ${RM}
-		DEPENDS ${CMAKE_SOURCE_DIR}/src/libcadet/model/reaction/ExternalFunctionTemplate.cpp
+		DEPENDS ${CMAKE_SOURCE_DIR}/src/libcadet/model/reaction/ExternalFunctionTemplate.cpp ${TEMPLATE_CODEGEN_DEP}
 		COMMENT "Generating code for ${RMFILEWE}"
 	)
 	list (APPEND LIBCADET_SOURCES "${CMAKE_CURRENT_BINARY_DIR}/${RMFILE}")
