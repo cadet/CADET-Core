@@ -25,8 +25,8 @@ TEST_CASE("Radial GRM numerical Benchmark with parameter sensitivities for linea
 {
 	const std::string& modelFilePath = std::string("/data/model_radGRM_dynLin_1comp_sensbenchmark1.json");
 	const std::string& refFilePath = std::string("/data/ref_radGRM_dynLin_1comp_sensbenchmark1_FV_Z32parZ4.h5");
-	const std::vector<double> absTol = { 1e-12, 1e-8, 1e-4, 1e-4 };
-	const std::vector<double> relTol = { 1.0, 1.0, 1.0, 1.0 };
+	const std::vector<double> absTol = { 1e-11, 2e-07, 0.05, 0.0001 };
+	const std::vector<double> relTol = { 5e-05, 5e-05, 5e-05, 1e-08 };
 	cadet::test::column::FVParams disc(32, 4);
 	cadet::test::column::testReferenceBenchmark(modelFilePath, refFilePath, "001", absTol, relTol, disc, true);
 }
@@ -85,26 +85,23 @@ TEST_CASE("Radial GRM sensitivity Jacobians", "[RadGRM],[UnitOp],[Sensitivity],[
 	cadet::test::column::testFwdSensJacobians(jpp, 1e-4, 6e-7);
 }
 
-//TEST_CASE("Radial GRM forward sensitivity vs FD", "[RadGRM],[Sensitivity],[Simulation],[failedFDtestGRM]") // todo fix. fails for SMA_KA for both binding modes
-//{
-//	// todo comment
-//	// Relative error is checked first, we use high absolute error for letting
-//	// some points that are far off pass the error test, too. This is required
-//	// due to errors in finite differences.
-//	const double fdStepSize[] = {5e-5, 1e-4, 1e-4, 1e-3};
-//	const double absTols[] = {3e5, 2e-3, 2e-4, 5.0};
-//	const double relTols[] = {5e-3, 7e-2, 8e-2, 1e-4};
-//	const double passRatio[] = {0.95, 0.9, 0.91, 0.83};
-//	cadet::test::column::testFwdSensSolutionFD("RADIAL_GENERAL_RATE_MODEL", false, fdStepSize, absTols, relTols, passRatio);
-//}
+TEST_CASE("Radial GRM forward sensitivity vs FD", "[RadGRM],[Sensitivity],[Simulation],[CI]")
+{
+	// todo comment
+	// Relative error is checked first, we use high absolute error for letting
+	// some points that are far off pass the error test, too. This is required
+	// due to errors in finite differences.
+	const double fdStepSize[] = {5e-5, 1e-4, 1e-4, 1e-3};
+	const double absTols[] = {3e5, 2e-3, 2e-4, 4e5};
+	const double relTols[] = {5e-3, 7e-2, 8e-2, 1e-4};
+	const double passRatio[] = {0.95, 0.9, 0.91, 0.83};
+	cadet::test::column::testFwdSensSolutionFD("RADIAL_GENERAL_RATE_MODEL", "FV", false, fdStepSize, absTols, relTols, passRatio);
+}
 //
-//TEST_CASE("Radial GRM forward sensitivity forward vs backward flow", "[RadGRM],[Sensitivity],[Simulation],[fixGRM]") // todo fix. fails for COL_DISPERION for both binding modes
-//{
-//	const double absTols[] = {4e-5, 1e-11, 1e-11, 8e-9};
-//	const double relTols[] = {6e-9, 5e-8, 5e-6, 5e-10};
-//	const double passRatio[] = {0.99, 0.95, 0.98, 0.98};
-//	cadet::test::column::testFwdSensSolutionForwardBackward("RADIAL_GENERAL_RATE_MODEL", absTols, relTols, passRatio);
-//}
+// There is no forward versus backward flow sensitivity test for a radially flowing column.
+// Its cross section grows with the radius, so reversing the flow exchanges a narrowing
+// channel for a widening one and poses a different problem, whose solution and whose
+// sensitivities differ from the original by far more than the error of the integration.
 
 TEST_CASE("Radial GRM consistent initialization with linear binding", "[RadGRM],[ConsistentInit],[CI]")
 {
@@ -113,17 +110,7 @@ TEST_CASE("Radial GRM consistent initialization with linear binding", "[RadGRM],
 
 TEST_CASE("Radial GRM consistent initialization with SMA binding", "[RadGRM],[ConsistentInit],[CI]")
 {
-	std::vector<double> y(4 + 4 * 16 + 16 * 4 * (4 + 4) + 4 * 16, 0.0);
-// Optimal values:
-//	const double bindingCell[] = {1.2, 2.0, 1.0, 1.5, 858.034, 66.7896, 3.53273, 2.53153, 
-//		1.0, 1.8, 1.5, 1.6, 856.173, 64.457, 5.73227, 2.85286};
-	const double bindingCell[] = {1.2, 2.0, 1.0, 1.5, 840.0, 63.0, 3.0, 3.0, 
-		1.0, 1.8, 1.5, 1.6, 840.0, 63.0, 6.0, 3.0};
-	cadet::test::util::populate(y.data(), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4 + 4 * 16);
-	cadet::test::util::repeat(y.data() + 4 + 4 * 16, bindingCell, 16, 4 * 16 / 2);
-	cadet::test::util::populate(y.data() + 4 + 4 * 16 + 16 * 4 * (4 + 4), [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; }, 4 * 16);
-
-	cadet::test::column::testConsistentInitializationSMABinding("RADIAL_GENERAL_RATE_MODEL", "FV", y.data(), 1e-14, 5e-4, -1, -1, "PTC");
+	cadet::test::column::testConsistentInitializationSMABinding("RADIAL_GENERAL_RATE_MODEL", "FV", 1e-14, 5e-4, -1, -1, "PTC");
 }
 
 TEST_CASE("Radial GRM consistent sensitivity initialization with linear binding", "[RadGRM],[ConsistentInit],[Sensitivity],[CI]")

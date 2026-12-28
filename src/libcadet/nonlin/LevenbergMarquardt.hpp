@@ -187,9 +187,20 @@ namespace nonlin
 			for (unsigned int i = 0; i < size; ++i)
 				trialPoint[i] = point[i] + dx[i];
 
-			// Evaluate residual at new position
+			// Evaluate residual at new position. A trial point the residual is not defined at, such
+			// as one a binding model rejects because a concentration it takes a fractional power of
+			// turned negative, is treated like a step that failed to reduce the residual: the damping
+			// is raised so that the next step stays closer to the current point.
 			if (!residual(trialPoint, newResidual))
-				return false;
+			{
+				damping *= dampingMultiplier;
+				++nTrials;
+
+				if (nTrials >= maxTrials)
+					break;
+
+				continue;
+			}
 
 			const double trialSumSq = linalg::l2NormSquared(newResidual, size);
 			if (trialSumSq < residualSumSq)

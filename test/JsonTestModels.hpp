@@ -20,6 +20,8 @@
 
 #include "common/JsonParameterProvider.hpp"
 
+bool isTwoDimensionalBulk(const std::string& uoType);
+
 cadet::JsonParameterProvider createColumnWithSMA(const std::string& uoType, const std::string& spatialScheme);
 cadet::JsonParameterProvider createColumnWithTwoCompLinearBinding(const std::string& uoType, const std::string& spatialScheme);
 cadet::JsonParameterProvider createColumnWithTwoCompBiLangmuirBinding(const std::string& uoType, const std::string& spatialScheme);

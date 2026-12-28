@@ -161,8 +161,15 @@ namespace nonlin
 					trialPoint[i] = point[i] - damping * dx[i];
 
 				// Evaluate residual
+				// A trial point the residual is not defined at, such as one a binding model rejects
+				// because a concentration it takes a fractional power of turned negative, says that the
+				// step overshot rather than that the problem has no solution. It is rejected like any
+				// other step the line search turns down, and a shorter one is tried.
 				if (!residual(trialPoint, residualMem))
-					return false;
+				{
+					damping *= 0.5;
+					continue;
+				}
 
 				residualNorm = linalg::l2Norm(residualMem, size);
 
@@ -377,8 +384,15 @@ namespace nonlin
 					trialPoint[i] = point[i] - damping * dx[i];
 
 				// Evaluate residual and solve linear system
+				// A trial point the residual is not defined at, such as one a binding model rejects
+				// because a concentration it takes a fractional power of turned negative, says that the
+				// step overshot rather than that the problem has no solution. It is rejected like any
+				// other step the line search turns down, and a shorter one is tried.
 				if (!residual(trialPoint, lastResidual))
-					return false;
+				{
+					damping *= 0.5;
+					continue;
+				}
 
 				std::copy(lastResidual, lastResidual + size, lastDxBar);
 

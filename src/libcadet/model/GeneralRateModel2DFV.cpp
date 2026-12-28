@@ -962,7 +962,7 @@ bool GeneralRateModel2DFV::configure(IParameterProvider& paramProvider)
 	updateRadialDisc();
 
 	// Register initial conditions parameters
-	registerParam1DArray(_parameters, _initC, [=, this](bool multi, unsigned int comp) { return makeParamId(hashString("INIT_C"), _unitOpIdx, comp, ParTypeIndep, BoundStateIndep, ReactionIndep, SectionIndep); });
+	registerParam1DArray(_parameters, _initC.data(), _disc.nComp, [=, this](bool multi, unsigned int comp) { return makeParamId(hashString("INIT_C"), _unitOpIdx, comp, ParTypeIndep, BoundStateIndep, ReactionIndep, SectionIndep); });
 	if (_disc.nRad > 1)
 		registerParam2DArray(_parameters, _initC, [=, this](bool multi, unsigned int rad, unsigned int comp) { return makeParamId(hashString("INIT_C"), _unitOpIdx, comp, ParTypeIndep, BoundStateIndep, rad, SectionIndep); }, _disc.nComp);
 
@@ -982,7 +982,7 @@ bool GeneralRateModel2DFV::configure(IParameterProvider& paramProvider)
 	}
 	else
 	{
-		registerParam2DArray(_parameters, _initCp, [=, this](bool multi, unsigned int type, unsigned int comp) { return makeParamId(hashString("INIT_CP"), _unitOpIdx, comp, type, BoundStateIndep, ReactionIndep, SectionIndep); }, _disc.nComp);
+		registerParam2DArray(_parameters, _initCp.data(), _disc.nComp * _disc.nParType, [=, this](bool multi, unsigned int type, unsigned int comp) { return makeParamId(hashString("INIT_CP"), _unitOpIdx, comp, type, BoundStateIndep, ReactionIndep, SectionIndep); }, _disc.nComp);
 		if (_disc.nRad > 1)
 			registerParam3DArray(_parameters, _initCp, [=, this](bool multi, unsigned int rad, unsigned int type, unsigned int comp) { return makeParamId(hashString("INIT_CP"), _unitOpIdx, comp, type, BoundStateIndep, rad, SectionIndep); }, _disc.nComp, _disc.nParType);
 	}
@@ -1429,6 +1429,11 @@ int GeneralRateModel2DFV::residual(const SimulationTime& simTime, const ConstSim
 
 			// Extract Jacobian
 			extractJacobianFromAD(adJac.adRes, adJac.adDirOffset);
+
+			// Automatic differentiation yields the particle blocks alone, so the Jacobian of the bulk
+			// transport is assembled from the state here, as the analytic path does. Without it the
+			// bulk block stays zero and every solve with it is wrong.
+			residualBulk<double, double, double, true>(simTime.t, simTime.secIdx, simState.vecStateY, simState.vecStateYdot, _tempState, threadLocalMem);
 
 			return retCode;
 		}

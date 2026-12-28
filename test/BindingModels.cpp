@@ -19,6 +19,7 @@
 #include "SimulationTypes.hpp"
 #include "AutoDiff.hpp"
 #include <algorithm>
+#include <cmath>
 #include <vector>
 #include <string>
 #include <json.hpp>
@@ -1377,6 +1378,56 @@ TEST_CASE("BI_STERIC_MASS_ACTION consistent initialization of salt with unequal 
 	CHECK(stateAfter[3] == Approx(q[1]).margin(1e-12));
 }
 
+TEST_CASE("STERIC_MASS_ACTION reports a state it cannot evaluate as recoverable", "[BindingModel],[SMA],[ConsistentInit],[CI]")
+{
+	// The protein fluxes raise the free ligand concentration and the salt in the liquid phase to a
+	// fractional power, which is only defined while both are positive. A solver looking for an
+	// equilibrium reaches states where they are not, and the interface of a binding model provides
+	// for reporting one as a recoverable failure so that the solver shortens its step.
+	const unsigned int nBound[] = {1, 1, 1};
+	char const* const config = R"json({
+		"SMA_KA": [0.0, 3.55, 1.59],
+		"SMA_KD": [0.0, 10.0, 10.0],
+		"SMA_NU": [1.5, 2.0, 1.5],
+		"SMA_SIGMA": [0.0, 11.83, 10.6],
+		"SMA_LAMBDA": 100.0
+	})json";
+
+	cadet::test::binding::ConfiguredBindingModel cbm = cadet::test::binding::ConfiguredBindingModel::create("STERIC_MASS_ACTION", sizeof(nBound) / sizeof(unsigned int), nBound, true, config);
+	const cadet::ColumnPosition colPos{0.0, 0.0, 0.0};
+
+	const auto fluxAt = [&](double const* state, double* residual)
+	{
+		std::fill_n(residual, 3, 0.0);
+		return cbm.model().flux(0.0, 0u, colPos, state + cbm.nComp(), state, residual, cbm.buffer());
+	};
+
+	double residual[3] = {0.0, 0.0, 0.0};
+
+	// A state the isotherm is defined on is evaluated and reported as such
+	const double inside[] = {10.0, 1.0, 1.0, 100.0, 1.0, 1.0};
+	REQUIRE(fluxAt(inside, residual) == 0);
+	for (int i = 0; i < 3; ++i)
+		CHECK(std::isfinite(residual[i]));
+
+	// The ligand the proteins bind to is exhausted: nu_0 q_0 - sum_j sigma_j q_j is negative
+	const double noLigand[] = {10.0, 1.0, 1.0, 1.0, 10.0, 0.0};
+	CHECK(fluxAt(noLigand, residual) == 1);
+
+	// The salt the proteins are displaced by has left the liquid phase
+	const double noSalt[] = {-1.0, 1.0, 1.0, 100.0, 1.0, 1.0};
+	CHECK(fluxAt(noSalt, residual) == 1);
+
+	// A caller that does not read the status still has to see the state as one to step back from,
+	// which it does through the check for a finite residual that the system of units performs
+	for (const double* state : {noLigand, noSalt})
+	{
+		fluxAt(state, residual);
+		CHECK_FALSE(std::isfinite(residual[1]));
+		CHECK_FALSE(std::isfinite(residual[2]));
+	}
+}
+
 TEST_CASE("BI_STERIC_MASS_ACTION analytic Jacobian vs AD with unequal binding site types", "[Jacobian],[AD],[BindingModel],[BiSMA],[CI]")
 {
 	const unsigned int nBound[] = {2, 2};
@@ -2533,3 +2584,91 @@ CADET_BINDINGTEST("GENERALIZED_ION_EXCHANGE", "EXT_GENERALIZED_ION_EXCHANGE", (1
 	        "EXT_GIEX_PHREFQ": 45.0
 	)json", \
 	1e-10, 1e-8, CADET_NONBINDING_LIQUIDPHASE_COMP_USED, CADET_COMPARE_BINDING_VS_NONBINDING)
+
+// The colloidal model needs its salt non-binding, and reads its liquid phase concentration in every
+// flux, so the zero column test does not apply to it. The parameters put the exponential terms near
+// unity: a Debye length of 2 nm against protein radii of the same order.
+CADET_BINDINGTEST("MULTI_COMPONENT_COLLOIDAL", "EXT_MULTI_COMPONENT_COLLOIDAL", (0,1,1), (0,1,1,0), \
+	(2.0, 0.5, 0.3, 6.0, 4.0), (2.0, 0.5, 0.3, 0.7, 6.0, 4.0), \
+	R"json( "COL_PHI": 1.3e8,
+	        "COL_KAPPA_EXP": 1.0,
+	        "COL_KAPPA_FACT": 8.0e-10,
+	        "COL_KAPPA_CONST": 4.0e-10,
+	        "COL_CORDNUM": 6.0,
+	        "COL_LOGKEQ_PH_EXP": [0.0, 1.0, 1.0],
+	        "COL_LOGKEQ_SALT_POWEXP": [0.0, 0.5, 0.4],
+	        "COL_LOGKEQ_SALT_POWFACT": [0.0, 2.0, 1.6],
+	        "COL_LOGKEQ_SALT_EXPFACT": [0.0, 0.5, 0.4],
+	        "COL_LOGKEQ_SALT_EXPARGMULT": [0.0, 0.1, 0.12],
+	        "COL_BPP_PH_EXP": [0.0, 1.0, 1.0],
+	        "COL_BPP_SALT_POWEXP": [0.0, 1.0, 0.8],
+	        "COL_BPP_SALT_POWFACT": [0.0, 0.3, 0.25],
+	        "COL_BPP_SALT_EXPFACT": [0.0, 0.2, 0.15],
+	        "COL_BPP_SALT_EXPARGMULT": [0.0, 0.1, 0.08],
+	        "COL_PROTEIN_RADIUS": [0.0, 2.0e-9, 2.5e-9],
+	        "COL_KKIN": [0.0, 1.0, 1.5],
+	        "COL_LINEAR_THRESHOLD": 1e-8,
+	        "COL_USE_PH": 0
+	)json", \
+	R"json( "COL_PHI": 1.3e8,
+	        "COL_KAPPA_EXP": 1.0,
+	        "COL_KAPPA_FACT": 8.0e-10,
+	        "COL_KAPPA_CONST": 4.0e-10,
+	        "COL_CORDNUM": 6.0,
+	        "COL_LOGKEQ_PH_EXP": [0.0, 1.0, 1.0, 1.0],
+	        "COL_LOGKEQ_SALT_POWEXP": [0.0, 0.5, 0.4, 0.3],
+	        "COL_LOGKEQ_SALT_POWFACT": [0.0, 2.0, 1.6, 1.0],
+	        "COL_LOGKEQ_SALT_EXPFACT": [0.0, 0.5, 0.4, 0.2],
+	        "COL_LOGKEQ_SALT_EXPARGMULT": [0.0, 0.1, 0.12, 0.05],
+	        "COL_BPP_PH_EXP": [0.0, 1.0, 1.0, 1.0],
+	        "COL_BPP_SALT_POWEXP": [0.0, 1.0, 0.8, 0.5],
+	        "COL_BPP_SALT_POWFACT": [0.0, 0.3, 0.25, 0.1],
+	        "COL_BPP_SALT_EXPFACT": [0.0, 0.2, 0.15, 0.1],
+	        "COL_BPP_SALT_EXPARGMULT": [0.0, 0.1, 0.08, 0.05],
+	        "COL_PROTEIN_RADIUS": [0.0, 2.0e-9, 2.5e-9, 3.0e-9],
+	        "COL_KKIN": [0.0, 1.0, 1.5, 1.0],
+	        "COL_LINEAR_THRESHOLD": 1e-8,
+	        "COL_USE_PH": 0
+	)json", \
+	R"json( "EXT_COL_PHI": 0.0, "EXT_COL_PHI_T": 1.3e8, "EXT_COL_PHI_TT": 0.0, "EXT_COL_PHI_TTT": 0.0,
+	        "EXT_COL_KAPPA_EXP": 0.0, "EXT_COL_KAPPA_EXP_T": 1.0, "EXT_COL_KAPPA_EXP_TT": 0.0, "EXT_COL_KAPPA_EXP_TTT": 0.0,
+	        "EXT_COL_KAPPA_FACT": 0.0, "EXT_COL_KAPPA_FACT_T": 8.0e-10, "EXT_COL_KAPPA_FACT_TT": 0.0, "EXT_COL_KAPPA_FACT_TTT": 0.0,
+	        "EXT_COL_KAPPA_CONST": 0.0, "EXT_COL_KAPPA_CONST_T": 4.0e-10, "EXT_COL_KAPPA_CONST_TT": 0.0, "EXT_COL_KAPPA_CONST_TTT": 0.0,
+	        "EXT_COL_CORDNUM": 0.0, "EXT_COL_CORDNUM_T": 6.0, "EXT_COL_CORDNUM_TT": 0.0, "EXT_COL_CORDNUM_TTT": 0.0,
+	        "EXT_COL_LOGKEQ_PH_EXP": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_PH_EXP_T": [0.0, 1.0, 1.0], "EXT_COL_LOGKEQ_PH_EXP_TT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_PH_EXP_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_POWEXP": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWEXP_T": [0.0, 0.5, 0.4], "EXT_COL_LOGKEQ_SALT_POWEXP_TT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWEXP_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_POWFACT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWFACT_T": [0.0, 2.0, 1.6], "EXT_COL_LOGKEQ_SALT_POWFACT_TT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWFACT_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_EXPFACT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPFACT_T": [0.0, 0.5, 0.4], "EXT_COL_LOGKEQ_SALT_EXPFACT_TT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPFACT_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_EXPARGMULT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPARGMULT_T": [0.0, 0.1, 0.12], "EXT_COL_LOGKEQ_SALT_EXPARGMULT_TT": [0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPARGMULT_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_PH_EXP": [0.0, 0.0, 0.0], "EXT_COL_BPP_PH_EXP_T": [0.0, 1.0, 1.0], "EXT_COL_BPP_PH_EXP_TT": [0.0, 0.0, 0.0], "EXT_COL_BPP_PH_EXP_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_POWEXP": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWEXP_T": [0.0, 1.0, 0.8], "EXT_COL_BPP_SALT_POWEXP_TT": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWEXP_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_POWFACT": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWFACT_T": [0.0, 0.3, 0.25], "EXT_COL_BPP_SALT_POWFACT_TT": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWFACT_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_EXPFACT": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPFACT_T": [0.0, 0.2, 0.15], "EXT_COL_BPP_SALT_EXPFACT_TT": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPFACT_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_EXPARGMULT": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPARGMULT_T": [0.0, 0.1, 0.08], "EXT_COL_BPP_SALT_EXPARGMULT_TT": [0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPARGMULT_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_PROTEIN_RADIUS": [0.0, 0.0, 0.0], "EXT_COL_PROTEIN_RADIUS_T": [0.0, 2.0e-9, 2.5e-9], "EXT_COL_PROTEIN_RADIUS_TT": [0.0, 0.0, 0.0], "EXT_COL_PROTEIN_RADIUS_TTT": [0.0, 0.0, 0.0],
+	        "EXT_COL_KKIN": [0.0, 0.0, 0.0], "EXT_COL_KKIN_T": [0.0, 1.0, 1.5], "EXT_COL_KKIN_TT": [0.0, 0.0, 0.0], "EXT_COL_KKIN_TTT": [0.0, 0.0, 0.0],
+	        "COL_LINEAR_THRESHOLD": 1e-8,
+	        "COL_USE_PH": 0
+	)json", \
+	R"json( "EXT_COL_PHI": 0.0, "EXT_COL_PHI_T": 1.3e8, "EXT_COL_PHI_TT": 0.0, "EXT_COL_PHI_TTT": 0.0,
+	        "EXT_COL_KAPPA_EXP": 0.0, "EXT_COL_KAPPA_EXP_T": 1.0, "EXT_COL_KAPPA_EXP_TT": 0.0, "EXT_COL_KAPPA_EXP_TTT": 0.0,
+	        "EXT_COL_KAPPA_FACT": 0.0, "EXT_COL_KAPPA_FACT_T": 8.0e-10, "EXT_COL_KAPPA_FACT_TT": 0.0, "EXT_COL_KAPPA_FACT_TTT": 0.0,
+	        "EXT_COL_KAPPA_CONST": 0.0, "EXT_COL_KAPPA_CONST_T": 4.0e-10, "EXT_COL_KAPPA_CONST_TT": 0.0, "EXT_COL_KAPPA_CONST_TTT": 0.0,
+	        "EXT_COL_CORDNUM": 0.0, "EXT_COL_CORDNUM_T": 6.0, "EXT_COL_CORDNUM_TT": 0.0, "EXT_COL_CORDNUM_TTT": 0.0,
+	        "EXT_COL_LOGKEQ_PH_EXP": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_PH_EXP_T": [0.0, 1.0, 1.0, 1.0], "EXT_COL_LOGKEQ_PH_EXP_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_PH_EXP_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_POWEXP": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWEXP_T": [0.0, 0.5, 0.4, 0.3], "EXT_COL_LOGKEQ_SALT_POWEXP_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWEXP_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_POWFACT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWFACT_T": [0.0, 2.0, 1.6, 1.0], "EXT_COL_LOGKEQ_SALT_POWFACT_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_POWFACT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_EXPFACT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPFACT_T": [0.0, 0.5, 0.4, 0.2], "EXT_COL_LOGKEQ_SALT_EXPFACT_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPFACT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_LOGKEQ_SALT_EXPARGMULT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPARGMULT_T": [0.0, 0.1, 0.12, 0.05], "EXT_COL_LOGKEQ_SALT_EXPARGMULT_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_LOGKEQ_SALT_EXPARGMULT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_PH_EXP": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_PH_EXP_T": [0.0, 1.0, 1.0, 1.0], "EXT_COL_BPP_PH_EXP_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_PH_EXP_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_POWEXP": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWEXP_T": [0.0, 1.0, 0.8, 0.5], "EXT_COL_BPP_SALT_POWEXP_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWEXP_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_POWFACT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWFACT_T": [0.0, 0.3, 0.25, 0.1], "EXT_COL_BPP_SALT_POWFACT_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_POWFACT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_EXPFACT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPFACT_T": [0.0, 0.2, 0.15, 0.1], "EXT_COL_BPP_SALT_EXPFACT_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPFACT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_BPP_SALT_EXPARGMULT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPARGMULT_T": [0.0, 0.1, 0.08, 0.05], "EXT_COL_BPP_SALT_EXPARGMULT_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_BPP_SALT_EXPARGMULT_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_PROTEIN_RADIUS": [0.0, 0.0, 0.0, 0.0], "EXT_COL_PROTEIN_RADIUS_T": [0.0, 2.0e-9, 2.5e-9, 3.0e-9], "EXT_COL_PROTEIN_RADIUS_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_PROTEIN_RADIUS_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "EXT_COL_KKIN": [0.0, 0.0, 0.0, 0.0], "EXT_COL_KKIN_T": [0.0, 1.0, 1.5, 1.0], "EXT_COL_KKIN_TT": [0.0, 0.0, 0.0, 0.0], "EXT_COL_KKIN_TTT": [0.0, 0.0, 0.0, 0.0],
+	        "COL_LINEAR_THRESHOLD": 1e-8,
+	        "COL_USE_PH": 0
+	)json", \
+	1e-10, 1e-10, CADET_NONBINDING_LIQUIDPHASE_COMP_USED, CADET_COMPARE_BINDING_VS_NONBINDING)
+

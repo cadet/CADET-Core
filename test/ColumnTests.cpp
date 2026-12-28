@@ -125,8 +125,41 @@ namespace
 		}
 
 		inline unsigned int fluxOffset() const CADET_NOEXCEPT { return _fluxOffset; }
+		protected:
+			unsigned int _fluxOffset;
+	};
+
+	// The sections of a column state vector, as the model itself reports them. A model without a
+	// particle mobile phase stores the solid phase alongside the bulk, node by node, so there the
+	// bulk and particle sections are one contiguous block.
+	struct ColumnStateLayout
+	{
+		unsigned int nComp = 0;
+		unsigned int strideBound = 0;
+		unsigned int inletDofs = 0;
+		unsigned int bulkDofs = 0;
+		unsigned int particleDofs = 0;
+		unsigned int totalDofs = 0;
+		bool lumpedSolidPhase = false;
+	};
+
+	class StateLayoutRecorder : public FluxOffsetExtractionRecorder
+	{
+	public:
+		virtual void unitOperationStructure(cadet::UnitOpIdx idx, const cadet::IModel& model, const cadet::ISolutionExporter& exporter)
+		{
+			_layout.nComp = exporter.numComponents();
+			_layout.strideBound = exporter.numBoundStates(0);
+			_layout.inletDofs = exporter.numComponents() * exporter.numInletPorts();
+			_layout.bulkDofs = exporter.numMobilePhaseDofs();
+			_layout.particleDofs = exporter.numParticleMobilePhaseDofs() + exporter.numSolidPhaseDofs();
+			_layout.totalDofs = reinterpret_cast<cadet::IUnitOperation const*>(&model)->numDofs();
+			_layout.lumpedSolidPhase = !exporter.hasParticleMobilePhase();
+		}
+
+		inline const ColumnStateLayout& layout() const CADET_NOEXCEPT { return _layout; }
 	protected:
-		unsigned int _fluxOffset;
+		ColumnStateLayout _layout;
 	};
 }
 
@@ -609,7 +642,7 @@ namespace column
 			jpp.popScope();
 	}
 
-	void setCrossSectionArea(cadet::JsonParameterProvider& jpp, bool useTotalPorosity, int dir)
+	void setFlowDirection(cadet::JsonParameterProvider& jpp, bool forward)
 	{
 		int level = 0;
 
@@ -624,21 +657,7 @@ namespace column
 			++level;
 		}
 
-		// The interstitial velocity is not an input any more: it follows from the volumetric flow
-		// rate and the area, which is what this helper sets. The value below is the one the
-		// benchmarks were built around, so the area it yields is the historical one.
-		const double velocity = 5.75e-4;
-
-		double por = 0.0;
-		if (useTotalPorosity && (jpp.exists("TOTAL_POROSITY")))
-			por = jpp.getDouble("TOTAL_POROSITY");
-		else
-			por = jpp.getDouble("COL_POROSITY");
-
-		// Assume a volumetric flow rate of 1.0 m^3/s
-		jpp.set("CROSS_SECTION_AREA", 1.0 / (velocity * por));
-
-		jpp.set("FLOW_DIRECTION", (dir > 0) ? 1.0 : -1.0);
+		jpp.set("FLOW_DIRECTION", forward ? 1.0 : -1.0);
 
 		for (int l = 0; l < level; ++l)
 			jpp.popScope();
@@ -1324,11 +1343,14 @@ namespace column
 
 	void testTimeDerivativeJacobianFD(const std::string& uoType, const std::string& spatialMethod, double h, double absTol, double relTol)
 	{
+		cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding(uoType, spatialMethod);
+		testTimeDerivativeJacobianFD(jpp, h, absTol, relTol);
+	}
+
+	void testTimeDerivativeJacobianFD(cadet::JsonParameterProvider& jpp, double h, double absTol, double relTol)
+	{
 		cadet::IModelBuilder* const mb = cadet::createModelBuilder();
 		REQUIRE(nullptr != mb);
-
-		// Use some test case parameters
-		cadet::JsonParameterProvider jpp = createColumnWithTwoCompLinearBinding(uoType, spatialMethod);
 
 		for (int bindMode = 0; bindMode < 2; ++bindMode)
 		{
@@ -1669,15 +1691,49 @@ namespace column
 		destroyModelBuilder(mb);
 	}
 
-	void testFwdSensSolutionFD(const std::string& uoType, const std::string& spatialMethod, bool disableSensErrorTest, double const* fdStepSize, double const* absTols, double const* relTols, double const* passRates)
+	// Exact integration DG does not provide a sensitivity with respect to the dispersion
+	// coefficient and refers to collocation DG or FV instead, so the model is built with the
+	// variant that supports every parameter under test.
+	namespace
 	{
+		cadet::JsonParameterProvider createSensitivityLWE(const std::string& uoType, const std::string& spatialMethod)
+		{
+			cadet::JsonParameterProvider jpp = createLWE(uoType, spatialMethod);
+
+			if (spatialMethod == "DG")
+			{
+				jpp.pushScope("model");
+				jpp.pushScope("unit_000");
+				jpp.pushScope("discretization");
+				jpp.set("USE_COLLOCATION_DG", 1);
+				jpp.popScope();
+				jpp.popScope();
+				jpp.popScope();
+			}
+
+			return jpp;
+		}
+	}
+
+	void testFwdSensSolutionFD(const std::string& uoType, const std::string& spatialMethod, bool disableSensErrorTest, double const* fdStepSize, double const* absTols, double const* relTols, double const* passRates, double integratorAbsTol, double integratorRelTol)
+	{
+		// A two dimensional bulk names its dispersion per direction
+		char const* const dispersionField = isTwoDimensionalBulk(uoType) ? "COL_DISPERSION_AXIAL" : "COL_DISPERSION";
+
+		// A connection names its ports in the parameter id. A one dimensional column has a single
+		// port, which is addressed by the port independent id, a two dimensional one has one per
+		// radial zone and registers each pair separately.
+		const cadet::ParameterId connectionParam = isTwoDimensionalBulk(uoType)
+			? cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, 0, 0, 1, 0, 0)
+			: cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, cadet::CompIndep, cadet::ParTypeIndep, 1, 0, 0);
+
 		const std::vector<cadet::ParameterId> params = {
-			cadet::makeParamId("COL_DISPERSION", 0, cadet::CompIndep, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep),
+			cadet::makeParamId(dispersionField, 0, cadet::CompIndep, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep),
 			cadet::makeParamId("CONST_COEFF", 1, 0, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, 0),
 			cadet::makeParamId("SMA_KA", 0, 1, cadet::ParTypeIndep, 0, cadet::ReactionIndep, cadet::SectionIndep),
-			cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, cadet::CompIndep, cadet::ParTypeIndep, 1, 0, 0),
+			connectionParam,
 		};
-		const std::vector<const char*> paramNames = {"COL_DISPERSION", "CONST_COEFF", "SMA_KA", "CONNECTION"};
+		const std::vector<const char*> paramNames = {dispersionField, "CONST_COEFF", "SMA_KA", "CONNECTION"};
 		const double absTolSens[] = {1e-12, 1e-6, 1e-6, 1e-6};
 
 		for (int bindMode = 0; bindMode < 2; ++bindMode)
@@ -1694,9 +1750,12 @@ namespace column
 					const double h = fdStepSize[n];
 
 					// Setup simulation including forward sensitivities
-					cadet::JsonParameterProvider jppAna = createLWE(uoType, spatialMethod);
+					cadet::JsonParameterProvider jppAna = createSensitivityLWE(uoType, spatialMethod);
 					cadet::test::setBindingMode(jppAna, isKinetic);
-					cadet::test::column::setCrossSectionArea(jppAna, uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES", 0);
+					cadet::test::column::setFlowDirection(jppAna, false);
+					// The reference is a difference of two simulated outlets, so it carries information
+					// only above the error the time integrator is allowed to make
+					cadet::test::setTimeIntegratorTolerances(jppAna, integratorAbsTol, integratorRelTol);
 					cadet::test::addSensitivity(jppAna, paramNames[n], curParam, absTolSens[n]);
 					cadet::test::returnSensitivities(jppAna, 0);
 					if (disableSensErrorTest)
@@ -1709,9 +1768,10 @@ namespace column
 					drv.run();
 
 					// Setup FD simulation
-					cadet::JsonParameterProvider jppFD = createLWE(uoType, spatialMethod);
+					cadet::JsonParameterProvider jppFD = createSensitivityLWE(uoType, spatialMethod);
 					cadet::test::setBindingMode(jppFD, isKinetic);
-					cadet::test::column::setCrossSectionArea(jppFD, uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES", 0);
+					cadet::test::setTimeIntegratorTolerances(jppFD, integratorAbsTol, integratorRelTol);
+					cadet::test::column::setFlowDirection(jppFD, false);
 
 					// Configure FD simulation
 					cadet::Driver drvLeft;
@@ -1755,8 +1815,11 @@ namespace column
 						INFO("Time " << time[timeIdx] << " Port " << port << " Component " << comp << " time point idx " << timeIdx);
 						CHECK(fdVal == makeApprox(*outlet, relTol, absTol));
 
-						const bool relativeOK = std::abs(*outlet - fdVal) <= relTol * std::abs(*outlet);
-						if (relativeOK)
+						// The same criterion the CHECK above applies: a point counts when it agrees
+						// absolutely or relatively, so that points carrying no signal are not counted as
+						// failures for disagreeing relatively at the level of the difference quotient
+						const double diff = std::abs(*outlet - fdVal);
+						if ((diff <= absTol) || (diff <= relTol * std::abs(*outlet)))
 							++numPassed;
 					}
 
@@ -1770,13 +1833,23 @@ namespace column
 
 	void testFwdSensSolutionForwardBackward(const std::string& uoType, const std::string& spatialMethod, double const* absTols, double const* relTols, double const* passRates)
 	{
+		// A two dimensional bulk names its dispersion per direction
+		char const* const dispersionField = isTwoDimensionalBulk(uoType) ? "COL_DISPERSION_AXIAL" : "COL_DISPERSION";
+
+		// A connection names its ports in the parameter id. A one dimensional column has a single
+		// port, which is addressed by the port independent id, a two dimensional one has one per
+		// radial zone and registers each pair separately.
+		const cadet::ParameterId connectionParam = isTwoDimensionalBulk(uoType)
+			? cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, 0, 0, 1, 0, 0)
+			: cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, cadet::CompIndep, cadet::ParTypeIndep, 1, 0, 0);
+
 		const std::vector<cadet::ParameterId> params = {
-			cadet::makeParamId("COL_DISPERSION", 0, cadet::CompIndep, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep),
+			cadet::makeParamId(dispersionField, 0, cadet::CompIndep, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, cadet::SectionIndep),
 			cadet::makeParamId("CONST_COEFF", 1, 0, cadet::ParTypeIndep, cadet::BoundStateIndep, cadet::ReactionIndep, 0),
 			cadet::makeParamId("SMA_KA", 0, 1, cadet::ParTypeIndep, 0, cadet::ReactionIndep, cadet::SectionIndep),
-			cadet::makeParamId("CONNECTION", cadet::UnitOpIndep, cadet::CompIndep, cadet::ParTypeIndep, 1, 0, 0),
+			connectionParam,
 		};
-		const std::vector<const char*> paramNames = {"COL_DISPERSION", "CONST_COEFF", "SMA_KA", "CONNECTION"};
+		const std::vector<const char*> paramNames = {dispersionField, "CONST_COEFF", "SMA_KA", "CONNECTION"};
 		const double absTolSens[] = {1e-12, 1e-6, 1e-6, 1e-6};
 
 		for (int bindMode = 0; bindMode < 2; ++bindMode)
@@ -1792,9 +1865,9 @@ namespace column
 					const cadet::ParameterId& curParam = params[n];
 
 					// Setup simulation including forward sensitivities
-					cadet::JsonParameterProvider jpp = createLWE(uoType, spatialMethod);
+					cadet::JsonParameterProvider jpp = createSensitivityLWE(uoType, spatialMethod);
 					cadet::test::setBindingMode(jpp, isKinetic);
-					cadet::test::column::setCrossSectionArea(jpp, uoType == "LUMPED_RATE_MODEL_WITHOUT_PORES", 1);
+					cadet::test::column::setFlowDirection(jpp, true);
 					cadet::test::addSensitivity(jpp, paramNames[n], curParam, absTolSens[n]);
 					cadet::test::returnSensitivities(jpp, 0, true);
 					cadet::test::disableSensitivityErrorTest(jpp);
@@ -1832,8 +1905,11 @@ namespace column
 						INFO("Time " << time[timeIdx] << " Port " << port << " Component " << comp << " time point idx " << timeIdx);
 						CHECK(*bwdOutlet == makeApprox(*fwdOutlet, relTol, absTol));
 
-						const bool relativeOK = std::abs(*bwdOutlet - *fwdOutlet) <= relTol * std::abs(*fwdOutlet);
-						if (relativeOK)
+						// The same criterion the CHECK above applies: a point counts when it agrees
+						// absolutely or relatively, so that points carrying no signal are not counted as
+						// failures for disagreeing relatively at the level of the integration error
+						const double diff = std::abs(*bwdOutlet - *fwdOutlet);
+						if ((diff <= absTol) || (diff <= relTol * std::abs(*fwdOutlet)))
 							++numPassed;
 					}
 
@@ -1926,7 +2002,117 @@ namespace column
 		destroyModelBuilder(mb);
 	}
 
-	void testConsistentInitializationSMABinding(const std::string& uoType, const std::string& spatialMethod, double const* const initState, double consTol, double absTol, const int reqBnd, const int useAD, char const* const consistencySolver)
+	// Builds a state vector for the steric mass action test from the layout the model reports.
+	// The bulk carries an arbitrary smooth profile, every particle cell the same pair of states
+	// close to the isotherm, so that the initialization starts near but not at equilibrium.
+	std::vector<double> createSMAInitialState(cadet::IUnitOperation* const unit, bool quasiStationary)
+	{
+		StateLayoutRecorder slr;
+		unit->reportSolutionStructure(slr);
+		const ColumnStateLayout& l = slr.layout();
+
+		REQUIRE(l.nComp == 4);
+		REQUIRE(l.strideBound == 4);
+
+		double bindingCell[] = {1.2, 2.0, 1.0, 1.5, 840.0, 63.0, 3.0, 3.0,
+			1.0, 1.8, 1.5, 1.6, 840.0, 63.0, 6.0, 3.0};
+
+		// A column that lumps its solid phase with the bulk weighs the two by the porosity of the
+		// whole bed rather than that of a particle, and the same bound concentrations then leave the
+		// equilibrium within a per cent of the ionic capacity of the resin. The window of states the
+		// isotherm is defined on is that narrow there, so a quasi-stationary binding, which has to be
+		// solved for that equilibrium, is given a lighter loading that puts it back inside the
+		// capacity. A kinetic binding keeps the loading it was given, since it is not solved for the
+		// equilibrium and a lighter one would only raise the free ligand concentration that its
+		// fluxes are a high power of.
+		if (l.lumpedSolidPhase && quasiStationary)
+		{
+			for (unsigned int cell = 0; cell < 2; ++cell)
+			{
+				for (unsigned int bnd = 1; bnd < 4; ++bnd)
+					bindingCell[cell * 8 + 4 + bnd] *= 0.25;
+			}
+		}
+		const auto smooth = [](unsigned int idx) { return std::abs(std::sin(idx * 0.13)) + 1e-4; };
+
+		std::vector<double> y(l.totalDofs, 0.0);
+		const unsigned int cellStart = l.lumpedSolidPhase ? l.inletDofs : l.inletDofs + l.bulkDofs;
+		const unsigned int cellDofs = l.lumpedSolidPhase ? l.bulkDofs + l.particleDofs : l.particleDofs;
+		REQUIRE(cellStart + cellDofs <= l.totalDofs);
+
+		cadet::test::util::populate(y.data(), smooth, cellStart);
+		for (unsigned int i = 0; i < cellDofs; ++i)
+			y[cellStart + i] = bindingCell[i % (sizeof(bindingCell) / sizeof(double))];
+		cadet::test::util::populate(y.data() + cellStart + cellDofs, smooth, l.totalDofs - cellStart - cellDofs);
+
+		return y;
+	}
+
+	void scaleSMAAdsorptionRates(cadet::JsonParameterProvider& jpp, double factor)
+	{
+		auto ms = util::makeOptionalGroupScope(jpp, "model");
+		auto us = util::makeOptionalGroupScope(jpp, "unit_000");
+		auto ps = util::makeOptionalGroupScope(jpp, "particle_type_000");
+		auto as = util::makeOptionalGroupScope(jpp, "adsorption");
+
+		std::vector<double> ka = jpp.getDoubleArray("SMA_KA");
+		for (std::size_t i = 1; i < ka.size(); ++i)
+			ka[i] *= factor;
+		jpp.set("SMA_KA", ka);
+	}
+
+	// Splits every binding component of a steric mass action column into two identical bound
+	// states. Both states adsorb and desorb with the parameters of the original one, so a pair
+	// takes up what one state does at twice the adsorption rate, and the column is equivalent to
+	// the single state one the caller builds beside it.
+	void setMultiStateSMABinding(cadet::JsonParameterProvider& jpp)
+	{
+		auto ms = util::makeOptionalGroupScope(jpp, "model");
+		auto us = util::makeOptionalGroupScope(jpp, "unit_000");
+		auto ps = util::makeOptionalGroupScope(jpp, "particle_type_000");
+
+		const std::vector<double> initCs = jpp.getDoubleArray("INIT_CS");
+
+		jpp.set("NBOUND", std::vector<int>{1, 2, 2, 2});
+		jpp.set("ADSORPTION_MODEL", std::string("MULTISTATE_STERIC_MASS_ACTION"));
+		jpp.set("INIT_CS", std::vector<double>{initCs[0],
+			initCs[1] * 0.5, initCs[1] * 0.5,
+			initCs[2] * 0.5, initCs[2] * 0.5,
+			initCs[3] * 0.5, initCs[3] * 0.5});
+
+		if (jpp.exists("SURFACE_DIFFUSION"))
+			jpp.set("SURFACE_DIFFUSION", std::vector<double>(7, 0.0));
+
+		jpp.pushScope("adsorption");
+
+		const std::vector<double> ka = jpp.getDoubleArray("SMA_KA");
+		const std::vector<double> kd = jpp.getDoubleArray("SMA_KD");
+		const std::vector<double> nu = jpp.getDoubleArray("SMA_NU");
+		const std::vector<double> sigma = jpp.getDoubleArray("SMA_SIGMA");
+		const double lambda = jpp.getDouble("SMA_LAMBDA");
+
+		const auto perState = [&](const std::vector<double>& v)
+		{
+			return std::vector<double>{v[0], v[1], v[1], v[2], v[2], v[3], v[3]};
+		};
+
+		jpp.set("MSSMA_LAMBDA", lambda);
+		jpp.set("MSSMA_KA", perState(ka));
+		jpp.set("MSSMA_KD", perState(kd));
+		jpp.set("MSSMA_NU", perState(nu));
+		jpp.set("MSSMA_SIGMA", perState(sigma));
+		// Conversion rates in component row major order: one entry for the salt, a two by two block
+		// for each split component. Equal states exchange nothing, whatever the rate, so the states
+		// stay equal and the pair keeps behaving like the state it was split from.
+		jpp.set("MSSMA_RATES", std::vector<double>{0.0,
+			0.0, 0.7, 0.7, 0.0,
+			0.0, 0.7, 0.7, 0.0,
+			0.0, 0.7, 0.7, 0.0});
+
+		jpp.popScope();
+	}
+
+	void testConsistentInitializationSMABinding(const std::string& uoType, const std::string& spatialMethod, double consTol, double absTol, const int reqBnd, const int useAD, char const* const consistencySolver)
 	{
 		cadet::IModelBuilder* const mb = cadet::createModelBuilder();
 		REQUIRE(nullptr != mb);
@@ -1952,8 +2138,7 @@ namespace column
 						cadet::ad::setDirections(cadet::ad::getMaxDirections());
 					cadet::IUnitOperation* const unit = createAndConfigureUnit(*mb, jpp);
 
-					// Fill state vector with given initial values
-					std::vector<double> y(initState, initState + unit->numDofs());
+					std::vector<double> y = createSMAInitialState(unit, !isKinetic);
 
 					unitoperation::testConsistentInitialization(unit, adEnabled, y.data(), consTol, absTol);
 
