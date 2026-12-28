@@ -84,6 +84,7 @@ If no analytical solution is available for your model, you can use a so-called "
 Manufactured solutions were implemented e.g. for the radial flow and the conical frustum geometry, in both the finite volume and the discontinuous Galerkin discretization, see `test/ManufacturedSolutions.cpp`.
 These tests drive the transport operator of a spatial discretization directly and integrate it in time with the small DAE solver in `test/TimeIntegrator.cpp`, so that neither a unit operation nor the simulator is involved.
 The error against the manufactured solution is measured on a sequence of refined grids, and the test asserts the resulting experimental order of convergence.
+Where a scheme reconstructs from a stencil that does not fit next to a column end, as the finite volume schemes do, the order away from the ends and the order including them are asserted separately, so that neither bound has to be relaxed to accommodate the other.
 The manufactured solution itself is written once per geometry, as the flow through area and its moments, and is shared by the discretizations: a finite volume scheme is given the cell averages, a discontinuous Galerkin scheme the point values at its interpolation nodes.
 
 ### General CADET-Core testing procedure
