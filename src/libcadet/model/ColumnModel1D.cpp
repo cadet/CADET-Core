@@ -1909,7 +1909,7 @@ bool ColumnModel1D<ConvDispOperator>::setParameter(const ParameterId& pId, doubl
 		if (_convDispOp.setParameter(pId, value))
 			return true;
 
-		if (model::setParameter(pId, value, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setParameter("liquid", pId, value))
 			return true;
 	}
 
@@ -1941,7 +1941,7 @@ bool ColumnModel1D<ConvDispOperator>::setParameter(const ParameterId& pId, int v
 
 	if (pId.unitOperation == _unitOpIdx)
 	{
-		if (model::setParameter(pId, value, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setParameter("liquid", pId, value))
 			return true;
 	}
 
@@ -1973,7 +1973,7 @@ bool ColumnModel1D<ConvDispOperator>::setParameter(const ParameterId& pId, bool 
 
 	if (pId.unitOperation == _unitOpIdx)
 	{
-		if (model::setParameter(pId, value, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setParameter("liquid", pId, value))
 			return true;
 	}
 
@@ -2046,7 +2046,7 @@ void ColumnModel1D<ConvDispOperator>::setSensitiveParameterValue(const Parameter
 		if (_convDispOp.setSensitiveParameterValue(_sensParams, pId, value))
 			return;
 
-		if (model::setSensitiveParameterValue(pId, value, _sensParams, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setSensitiveParameterValue("liquid", pId, value, _sensParams))
 			return;
 	}
 
@@ -2136,7 +2136,7 @@ bool ColumnModel1D<ConvDispOperator>::setSensitiveParameter(const ParameterId& p
 			return true;
 		}
 
-		if (model::setSensitiveParameter(pId, adDirection, adValue, _sensParams, _reaction.getDynReactionVector("liquid"), false))
+		if (_reaction.setSensitiveParameter("liquid", pId, adDirection, adValue, _sensParams))
 		{
 			LOG(Debug) << "Found parameter " << pId << " in DynamicBulkReactionModel: Dir " << adDirection << " is set to " << adValue;
 			return true;

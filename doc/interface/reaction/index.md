@@ -21,6 +21,10 @@ The number of reaction models is specified at the unit or particle level using t
 
 The input group for parameters of single reactions is given by `phase_reaction_YYY` where `phase` is one of `liquid` or `solid` and `YYY` is a 0-based index for the reaction group.
 
+Each group numbers its own reactions from zero, so a parameter of a group is addressed by the group index `YYY` and the reaction index within it.
+A sensitivity request names the group in `SENS_SECTION`, which no reaction parameter uses otherwise, and the reaction in `SENS_REACTION`, see {ref}`sensitivity`.
+Leaving `SENS_SECTION` at $-1$ addresses the one group that holds the parameter, which is the only group when there is one, and is rejected when several groups hold it.
+
 (ffreactioniskinetic)=
 ## Reaction dynamics
 
