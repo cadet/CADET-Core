@@ -157,8 +157,11 @@ void CompressedSparseMatrix::copyFromSubPattern(const CompressedSparseMatrix& ma
 
 void CompressedSparseMatrix::copyRowToRowSamePattern(const CompressedSparseMatrix& mat, int srcRow, int destRow)
 {
-	const sparse_int_t start = mat._rowStart[destRow];
-	const sparse_int_t end = mat._rowStart[destRow+1];
+	cadet_assert((srcRow >= 0) && (srcRow < mat.rows()));
+	cadet_assert((destRow >= 0) && (destRow < rows()));
+	const sparse_int_t start = mat._rowStart[srcRow];
+	const sparse_int_t end = mat._rowStart[srcRow+1];
+	cadet_assert((end - start) == (_rowStart[destRow+1] - _rowStart[destRow]));
 	std::copy(mat._values.begin() + start, mat._values.begin() + end, _values.begin() + _rowStart[destRow]);
 }
 

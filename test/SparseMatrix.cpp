@@ -220,6 +220,65 @@ TEST_CASE("CompressedSparseMatrix matrix-vector multiplication with factor", "[S
 	}
 }
 
+TEST_CASE("CompressedSparseMatrix copyRowToRowSamePattern", "[SparseMatrix],[LinAlg],[CI]")
+{
+	using cadet::linalg::SparsityPattern;
+	using cadet::linalg::CompressedSparseMatrix;
+
+	SparsityPattern pat(4, 2);
+	pat.add(0, 0);
+	pat.add(0, 2);
+	pat.add(1, 0);
+	pat.add(1, 2);
+	pat.add(2, 1);
+	pat.add(2, 3);
+	pat.add(3, 1);
+	pat.add(3, 3);
+
+	CompressedSparseMatrix src(pat);
+	src.native(0, 0) = 1.0;
+	src.native(0, 2) = 2.0;
+	src.native(1, 0) = 3.0;
+	src.native(1, 2) = 4.0;
+	src.native(2, 1) = 5.0;
+	src.native(2, 3) = 6.0;
+	src.native(3, 1) = 7.0;
+	src.native(3, 3) = 8.0;
+
+	CompressedSparseMatrix dst(pat);
+	dst.setAll(0.0);
+
+	// Copy from a different row index (srcRow != destRow)
+	dst.copyRowToRowSamePattern(src, 0, 1);
+	CHECK(dst.native(1, 0) == 1.0);
+	CHECK(dst.native(1, 2) == 2.0);
+	CHECK(dst.native(0, 0) == 0.0);
+	CHECK(dst.native(0, 2) == 0.0);
+
+	dst.copyRowToRowSamePattern(src, 3, 2);
+	CHECK(dst.native(2, 1) == 7.0);
+	CHECK(dst.native(2, 3) == 8.0);
+	CHECK(dst.native(3, 1) == 0.0);
+	CHECK(dst.native(3, 3) == 0.0);
+
+	// Copy from a matrix with fewer rows than destRow
+	SparsityPattern smallPat(1, 2);
+	smallPat.add(0, 1);
+	smallPat.add(0, 3);
+	CompressedSparseMatrix smallSrc(smallPat);
+	smallSrc.native(0, 1) = 9.0;
+	smallSrc.native(0, 3) = 10.0;
+
+	dst.copyRowToRowSamePattern(smallSrc, 0, 3);
+	CHECK(dst.native(3, 1) == 9.0);
+	CHECK(dst.native(3, 3) == 10.0);
+
+	// Copy when srcRow == destRow
+	dst.copyRowToRowSamePattern(src, 0, 0);
+	CHECK(dst.native(0, 0) == 1.0);
+	CHECK(dst.native(0, 2) == 2.0);
+}
+
 TEST_CASE("BandedEigenSparseRowIterator reaches the first row", "[SparseMatrix],[LinAlg],[CI]")
 {
 	// Walking an iterator down to the first row has to be possible: the particle Jacobian of a DG
